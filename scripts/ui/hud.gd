@@ -4,7 +4,10 @@ extends Control
 const SalesSystem = preload("res://scripts/systems/sales_system.gd")
 const CurrencyFormatter = preload("res://scripts/utils/currency_formatter.gd")
 
+@export var customer_system: CustomerSystem
+
 @onready var _money_label: Label = $MarginContainer/VBoxContainer/MoneyLabel
+@onready var _customer_label: Label = $MarginContainer/VBoxContainer/CustomerLabel
 @onready var _sell_button: Button = $MarginContainer/VBoxContainer/SellButton
 
 
@@ -15,13 +18,36 @@ func _ready() -> void:
 	_update_money_display(GameState.get_money())
 	_update_sell_button()
 
+	if customer_system == null:
+		push_error("CustomerSystem is not assigned to HUD.")
+		_sell_button.disabled = true
+		return
+
+	customer_system.customer_count_changed.connect(
+		_on_customer_count_changed
+	)
+
+	_on_customer_count_changed(
+		customer_system.get_waiting_customers(),
+		customer_system.get_capacity()
+	)
+
 
 func _on_sell_button_pressed() -> void:
-	SalesSystem.sell_iced_tea()
+	customer_system.try_serve_customer()
 
 
 func _on_money_changed(new_balance: int) -> void:
 	_update_money_display(new_balance)
+
+
+func _on_customer_count_changed(waiting: int, capacity: int) -> void:
+	_customer_label.text = "Pelanggan: %d / %d" % [
+		waiting,
+		capacity
+	]
+
+	_sell_button.disabled = waiting == 0
 
 
 func _update_money_display(balance: int) -> void:

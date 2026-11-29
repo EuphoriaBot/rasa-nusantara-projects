@@ -1,0 +1,9 @@
+[gd_scene format=3 uid="uid://uwepe72t6v43"]
+
+[ext_resource type="Script" uid="uid://bg8qu3y8nok8l" path="res://scripts/systems/customer_system.gd" id="1_2gb42"]
+
+[node name="CustomerSystem" type="Node" unique_id=1991368676]
+script = ExtResource("1_2gb42")
+
+[node name="ArrivalTimer" type="Timer" parent="." unique_id=1196062581]
+wait_time = 3.0
