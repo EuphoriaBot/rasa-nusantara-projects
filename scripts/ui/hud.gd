@@ -6,10 +6,9 @@ const CurrencyFormatter = preload("res://scripts/utils/currency_formatter.gd")
 
 @export var customer_system: CustomerSystem
 
-@onready var _money_label: Label = $MarginContainer/VBoxContainer/MoneyLabel
-@onready var _customer_label: Label = $MarginContainer/VBoxContainer/CustomerLabel
+@onready var _money_label: Label = $MarginContainer/VBoxContainer/TopBar/MoneyLabel
+@onready var _customer_label: Label = $MarginContainer/VBoxContainer/TopBar/CustomerLabel
 @onready var _sell_button: Button = $MarginContainer/VBoxContainer/SellButton
-
 
 func _ready() -> void:
 	GameState.money_changed.connect(_on_money_changed)

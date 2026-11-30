@@ -38,33 +38,42 @@ layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 24
 
-[node name="TitleLabel" type="Label" parent="UI/HUD/MarginContainer/VBoxContainer" unique_id=1889200641]
+[node name="TopBar" type="HBoxContainer" parent="UI/HUD/MarginContainer/VBoxContainer" unique_id=1814591037]
 layout_mode = 2
-theme_override_font_sizes/font_size = 36
-text = "Rasa Nusantara"
-horizontal_alignment = 1
+mouse_filter = 2
+theme_override_constants/separation = 24
 
-[node name="MoneyLabel" type="Label" parent="UI/HUD/MarginContainer/VBoxContainer" unique_id=961971813]
+[node name="TitleLabel" type="Label" parent="UI/HUD/MarginContainer/VBoxContainer/TopBar" unique_id=1889200641]
 layout_mode = 2
-theme_override_font_sizes/font_size = 64
+theme_override_font_sizes/font_size = 28
+text = "Rasa Nusantara"
+vertical_alignment = 1
+
+[node name="MoneyLabel" type="Label" parent="UI/HUD/MarginContainer/VBoxContainer/TopBar" unique_id=961971813]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 40
 text = "Rp 0 "
 horizontal_alignment = 1
+vertical_alignment = 1
 
-[node name="CustomerLabel" type="Label" parent="UI/HUD/MarginContainer/VBoxContainer" unique_id=1412652038]
+[node name="CustomerLabel" type="Label" parent="UI/HUD/MarginContainer/VBoxContainer/TopBar" unique_id=1412652038]
 layout_mode = 2
 theme_override_font_sizes/font_size = 28
 text = "Pelanggan: 1/5"
-horizontal_alignment = 1
+horizontal_alignment = 2
+vertical_alignment = 1
 
-[node name="WorldPlaceholder" type="Panel" parent="UI/HUD/MarginContainer/VBoxContainer" unique_id=1572049834]
+[node name="WorldSpacer" type="Control" parent="UI/HUD/MarginContainer/VBoxContainer" unique_id=1845918989]
 layout_mode = 2
 size_flags_vertical = 3
 mouse_filter = 2
 
 [node name="SellButton" type="Button" parent="UI/HUD/MarginContainer/VBoxContainer" unique_id=45171891]
-custom_minimum_size = Vector2(0, 100)
+custom_minimum_size = Vector2(320, 80)
 layout_mode = 2
-theme_override_font_sizes/font_size = 32
+size_flags_horizontal = 8
+theme_override_font_sizes/font_size = 28
 text = "Jual Es Teh (+Rp 5.000)"
 
 [node name="CustomerSystem" parent="." unique_id=1991368676 instance=ExtResource("2_iuonh")]
