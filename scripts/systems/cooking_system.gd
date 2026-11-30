@@ -1,0 +1,100 @@
+
+class_name CookingSystem
+extends Node
+
+# Signals
+signal progress_changed(progress: float)
+signal cooking_state_changed(is_cooking: bool)
+
+# Configuration
+const BASE_COOKING_DURATION: float = 3.0
+const TAP_TIME_REDUCTION: float = 0.5
+
+# Dependencies
+@export var customer_system: CustomerSystem
+
+# Runtime state
+var _is_cooking: bool = false
+var _elapsed_time: float = 0.0
+var _cooking_duration: float = BASE_COOKING_DURATION
+
+
+func _ready() -> void:
+	set_process(false)
+
+	if customer_system == null:
+		push_error("CustomerSystem is not assigned to CookingSystem.")
+
+
+func _process(delta: float) -> void:
+	_advance_cooking(delta)
+
+
+# Public getters
+func is_cooking() -> bool:
+	return _is_cooking
+
+
+func get_progress() -> float:
+	return clampf(
+		_elapsed_time / _cooking_duration,
+		0.0,
+		1.0
+	)
+
+
+# Cooking operations
+func try_start_cooking() -> bool:
+	if _is_cooking or customer_system == null:
+		return false
+
+	if not customer_system.has_customers():
+		return false
+
+	_elapsed_time = 0.0
+	_is_cooking = true
+
+	set_process(true)
+
+	progress_changed.emit(0.0)
+	cooking_state_changed.emit(true)
+
+	return true
+
+
+func accelerate_cooking() -> void:
+	if not _is_cooking:
+		return
+
+	_advance_cooking(TAP_TIME_REDUCTION)
+
+
+# Internal operations
+func _advance_cooking(amount: float) -> void:
+	if not _is_cooking:
+		return
+
+	_elapsed_time = minf(
+		_elapsed_time + amount,
+		_cooking_duration
+	)
+
+	progress_changed.emit(get_progress())
+
+	if _elapsed_time >= _cooking_duration:
+		_complete_order()
+
+
+func _complete_order() -> void:
+	set_process(false)
+
+	var served: bool = customer_system.try_serve_customer()
+
+	if not served:
+		push_warning("Cooking completed without a customer.")
+
+	_is_cooking = false
+	_elapsed_time = 0.0
+
+	progress_changed.emit(0.0)
+	cooking_state_changed.emit(false)
