@@ -9,6 +9,8 @@
 [ext_resource type="Script" uid="uid://cfygk5w4w77de" path="res://scripts/systems/cooking_system.gd" id="6_ow5a4"]
 [ext_resource type="Script" uid="uid://bexeayeu5d2ls" path="res://scripts/systems/upgrade_system.gd" id="7_yyfjg"]
 [ext_resource type="Resource" path="res://data/upgrades/production_equipment.tres" id="8_b1x3f"]
+[ext_resource type="Script" uid="uid://bb5juhlif03ff" path="res://scripts/systems/employee_system.gd" id="10_ouso4"]
+[ext_resource type="Resource" path="res://data/employees/mas_joko.tres" id="11_blune"]
 
 [node name="Main" type="Node" unique_id=989391573]
 script = ExtResource("1_6q06x")
@@ -99,3 +101,7 @@ customer_system = NodePath("../CustomerSystem")
 script = ExtResource("7_yyfjg")
 cooking_system = NodePath("../CookingSystem")
 production_data = ExtResource("8_b1x3f")
+
+[node name="EmployeeSystem" type="Node" parent="." unique_id=113077290]
+script = ExtResource("10_ouso4")
+employee_data = ExtResource("11_blune")

@@ -1,0 +1,13 @@
+
+[gd_resource type="Resource" script_class="EmployeeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/employee_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+employee_id = "mas_joko"
+display_name = "Mas Joko"
+role = "Juru Masak"
+description = "Memasak pesanan pelanggan secara otomatis."
+hire_cost = 500000
+unlocks_auto_cooking = true
