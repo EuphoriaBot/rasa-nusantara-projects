@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://0cgci7bgb28e"]
+
+[ext_resource type="Script" uid="uid://wr46ubcfpra8" path="res://tests/upgrade_system_test.gd" id="1"]
+
+[node name="UpgradeSystemTest" type="Node" unique_id=171480109]
+script = ExtResource("1")

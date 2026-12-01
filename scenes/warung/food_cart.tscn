@@ -76,3 +76,26 @@ mouse_filter = 2
 max_value = 1.0
 step = 0.0
 show_percentage = false
+
+
+[node name="UpgradeButton" type="Button" parent="."]
+offset_left = 150.0
+offset_top = -36.0
+offset_right = 230.0
+offset_bottom = 44.0
+focus_mode = 0
+mouse_filter = 0
+theme_override_font_sizes/font_size = 36
+text = "↑"
+tooltip_text = "Upgrade Peralatan Produksi"
+
+[node name="LevelLabel" type="Label" parent="."]
+offset_left = -140.0
+offset_top = 100.0
+offset_right = 140.0
+offset_bottom = 144.0
+mouse_filter = 2
+theme_override_font_sizes/font_size = 26
+text = "Peralatan Lv. 1"
+horizontal_alignment = 1
+vertical_alignment = 1

@@ -17,6 +17,7 @@ const TAP_TIME_REDUCTION: float = 0.5
 var _is_cooking: bool = false
 var _elapsed_time: float = 0.0
 var _cooking_duration: float = BASE_COOKING_DURATION
+var _production_speed_multiplier: float = 1.0
 
 
 func _ready() -> void:
@@ -42,6 +43,11 @@ func get_progress() -> float:
 		1.0
 	)
 
+func get_configured_duration() -> float:
+	return BASE_COOKING_DURATION / _production_speed_multiplier
+
+func set_production_speed_multiplier(multiplier: float) -> void:
+	_production_speed_multiplier = maxf(multiplier, 0.01)
 
 # Cooking operations
 func try_start_cooking() -> bool:
@@ -51,6 +57,7 @@ func try_start_cooking() -> bool:
 	if not customer_system.has_customers():
 		return false
 
+	_cooking_duration = get_configured_duration()
 	_elapsed_time = 0.0
 	_is_cooking = true
 

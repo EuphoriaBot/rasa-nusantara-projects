@@ -4,8 +4,11 @@
 [ext_resource type="Script" uid="uid://b1h665juw48v6" path="res://scripts/ui/hud.gd" id="1_hyk8p"]
 [ext_resource type="PackedScene" path="res://scenes/world/environment.tscn" id="1_k2fmo"]
 [ext_resource type="PackedScene" uid="uid://uwepe72t6v43" path="res://scenes/customers/customer_system.tscn" id="2_iuonh"]
-[ext_resource type="PackedScene" path="res://scenes/warung/food_cart.tscn" id="2_l3cfh"]
+[ext_resource type="PackedScene" uid="uid://cjk0ey4401cv4" path="res://scenes/warung/food_cart.tscn" id="2_l3cfh"]
+[ext_resource type="PackedScene" path="res://scenes/ui/upgrade_panel.tscn" id="5_b1x3f"]
 [ext_resource type="Script" uid="uid://cfygk5w4w77de" path="res://scripts/systems/cooking_system.gd" id="6_ow5a4"]
+[ext_resource type="Script" uid="uid://bexeayeu5d2ls" path="res://scripts/systems/upgrade_system.gd" id="7_yyfjg"]
+[ext_resource type="Resource" path="res://data/upgrades/production_equipment.tres" id="8_b1x3f"]
 
 [node name="Main" type="Node" unique_id=989391573]
 script = ExtResource("1_6q06x")
@@ -83,8 +86,16 @@ layout_mode = 2
 size_flags_vertical = 3
 mouse_filter = 2
 
+[node name="UpgradePanel" parent="UI" unique_id=1238333466 instance=ExtResource("5_b1x3f")]
+anchors_preset = 6
+
 [node name="CustomerSystem" parent="." unique_id=1991368676 instance=ExtResource("2_iuonh")]
 
 [node name="CookingSystem" type="Node" parent="." unique_id=630958898 node_paths=PackedStringArray("customer_system")]
 script = ExtResource("6_ow5a4")
 customer_system = NodePath("../CustomerSystem")
+
+[node name="UpgradeSystem" type="Node" parent="." unique_id=1416897512 node_paths=PackedStringArray("cooking_system")]
+script = ExtResource("7_yyfjg")
+cooking_system = NodePath("../CookingSystem")
+production_data = ExtResource("8_b1x3f")
