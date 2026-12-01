@@ -5,12 +5,15 @@
 [ext_resource type="PackedScene" path="res://scenes/world/environment.tscn" id="1_k2fmo"]
 [ext_resource type="PackedScene" uid="uid://uwepe72t6v43" path="res://scenes/customers/customer_system.tscn" id="2_iuonh"]
 [ext_resource type="PackedScene" uid="uid://cjk0ey4401cv4" path="res://scenes/warung/food_cart.tscn" id="2_l3cfh"]
+[ext_resource type="PackedScene" path="res://scenes/employees/employee_visual.tscn" id="4_7smn1"]
 [ext_resource type="PackedScene" path="res://scenes/ui/upgrade_panel.tscn" id="5_b1x3f"]
 [ext_resource type="Script" uid="uid://cfygk5w4w77de" path="res://scripts/systems/cooking_system.gd" id="6_ow5a4"]
+[ext_resource type="PackedScene" path="res://scenes/ui/employee_recruitment.tscn" id="6_th5th"]
 [ext_resource type="Script" uid="uid://bexeayeu5d2ls" path="res://scripts/systems/upgrade_system.gd" id="7_yyfjg"]
 [ext_resource type="Resource" path="res://data/upgrades/production_equipment.tres" id="8_b1x3f"]
 [ext_resource type="Script" uid="uid://bb5juhlif03ff" path="res://scripts/systems/employee_system.gd" id="10_ouso4"]
-[ext_resource type="Resource" path="res://data/employees/mas_joko.tres" id="11_blune"]
+[ext_resource type="Resource" uid="uid://tr3ow2hq6xy1" path="res://data/employees/mas_joko.tres" id="11_blune"]
+[ext_resource type="Script" uid="uid://c5fv544eoysd5" path="res://scripts/systems/automation_system.gd" id="12_blune"]
 
 [node name="Main" type="Node" unique_id=989391573]
 script = ExtResource("1_6q06x")
@@ -25,6 +28,11 @@ script = ExtResource("1_6q06x")
 position = Vector2(0, -50)
 
 [node name="FoodCart" parent="World/CartSpawn" unique_id=1457663986 instance=ExtResource("2_l3cfh")]
+
+[node name="EmployeeSpawn" type="Marker2D" parent="World/CartSpawn" unique_id=2035609035]
+position = Vector2(-205, 75)
+
+[node name="EmployeeVisual" parent="World/CartSpawn/EmployeeSpawn" unique_id=772002283 instance=ExtResource("4_7smn1")]
 
 [node name="UI" type="CanvasLayer" parent="." unique_id=676376490]
 
@@ -91,6 +99,8 @@ mouse_filter = 2
 [node name="UpgradePanel" parent="UI" unique_id=1238333466 instance=ExtResource("5_b1x3f")]
 anchors_preset = 6
 
+[node name="EmployeeRecruitment" parent="UI" unique_id=2093337313 instance=ExtResource("6_th5th")]
+
 [node name="CustomerSystem" parent="." unique_id=1991368676 instance=ExtResource("2_iuonh")]
 
 [node name="CookingSystem" type="Node" parent="." unique_id=630958898 node_paths=PackedStringArray("customer_system")]
@@ -105,3 +115,9 @@ production_data = ExtResource("8_b1x3f")
 [node name="EmployeeSystem" type="Node" parent="." unique_id=113077290]
 script = ExtResource("10_ouso4")
 employee_data = ExtResource("11_blune")
+
+[node name="AutomationSystem" type="Node" parent="." unique_id=1152107981 node_paths=PackedStringArray("employee_system", "cooking_system", "customer_system")]
+script = ExtResource("12_blune")
+employee_system = NodePath("../EmployeeSystem")
+cooking_system = NodePath("../CookingSystem")
+customer_system = NodePath("../CustomerSystem")

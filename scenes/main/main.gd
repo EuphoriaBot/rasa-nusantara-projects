@@ -5,6 +5,9 @@ extends Node
 @onready var _food_cart: FoodCart = $World/CartSpawn/FoodCart
 @onready var _cooking_system: CookingSystem = $CookingSystem
 @onready var _upgrade_system: UpgradeSystem = $UpgradeSystem
+@onready var _employee_system: EmployeeSystem = $EmployeeSystem
+@onready var _employee_recruitment: EmployeeRecruitment = $UI/EmployeeRecruitment
+@onready var _employee_visual: EmployeeVisual = $World/CartSpawn/EmployeeSpawn/EmployeeVisual
 
 # UI dependencies
 @onready var _upgrade_panel: UpgradePanel = $UI/UpgradePanel
@@ -15,6 +18,9 @@ func _ready() -> void:
 
 	# Initialize upgrade panel
 	_upgrade_panel.setup(_upgrade_system)
+
+	# Initialize employee recruitment
+	_employee_recruitment.setup(_employee_system)
 
 	# Food cart interactions
 	_food_cart.interaction_requested.connect(
@@ -44,6 +50,28 @@ func _ready() -> void:
 		_upgrade_system.get_production_level()
 	)
 
+		# Employee visual signals
+	_employee_system.employee_hired.connect(
+		_on_employee_hired
+	)
+
+	_cooking_system.cooking_state_changed.connect(
+		_employee_visual.set_working
+	)
+
+	# Initialize employee visual
+	_employee_visual.set_employee_name(
+		_employee_system.get_employee_name()
+	)
+
+	_employee_visual.set_hired(
+		_employee_system.is_hired()
+	)
+
+	_employee_visual.set_working(
+		_cooking_system.is_cooking()
+	)
+
 
 func _on_food_cart_interaction_requested() -> void:
 	if _cooking_system.is_cooking():
@@ -57,3 +85,11 @@ func _on_upgrade_requested() -> void:
 		_upgrade_panel.hide()
 	else:
 		_upgrade_panel.show_panel()
+
+
+func _on_employee_hired() -> void:
+	_employee_visual.set_hired(true)
+
+	_employee_visual.set_working(
+		_cooking_system.is_cooking()
+	)
