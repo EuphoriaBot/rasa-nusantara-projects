@@ -1,0 +1,83 @@
+
+[gd_scene format=3]
+
+[node name="KioskEnvironment" type="Node2D"]
+z_index = -10
+
+[node name="Ground" type="Polygon2D" parent="."]
+color = Color(0.57, 0.65, 0.48, 1)
+polygon = PackedVector2Array(-2000, -2000, 2000, -2000, 2000, 2000, -2000, 2000)
+
+[node name="Road" type="Polygon2D" parent="."]
+color = Color(0.59, 0.57, 0.54, 1)
+polygon = PackedVector2Array(-2000, 260, 2000, 260, 2000, 350, -2000, 350)
+
+[node name="Sidewalk" type="Polygon2D" parent="."]
+color = Color(0.78, 0.74, 0.66, 1)
+polygon = PackedVector2Array(-2000, 235, 2000, 235, 2000, 260, -2000, 260)
+
+[node name="Building" type="Node2D" parent="."]
+
+[node name="Foundation" type="Polygon2D" parent="Building"]
+color = Color(0.60, 0.51, 0.39, 1)
+polygon = PackedVector2Array(-434, -248, 434, -248, 434, 214, -434, 214)
+
+[node name="Floor" type="Polygon2D" parent="Building"]
+color = Color(0.86, 0.77, 0.63, 1)
+polygon = PackedVector2Array(-420, -230, 420, -230, 420, 200, -420, 200)
+
+[node name="BackWall" type="Polygon2D" parent="Building"]
+color = Color(0.70, 0.57, 0.44, 1)
+polygon = PackedVector2Array(-420, -286, 420, -286, 420, -220, -420, -220)
+
+[node name="BackWallTop" type="Polygon2D" parent="Building"]
+color = Color(0.96, 0.88, 0.72, 1)
+polygon = PackedVector2Array(-420, -286, 420, -286, 420, -270, -420, -270)
+
+[node name="LeftWall" type="Polygon2D" parent="Building"]
+color = Color(0.66, 0.54, 0.41, 1)
+polygon = PackedVector2Array(-420, -220, -396, -220, -396, 200, -420, 200)
+
+[node name="LeftWallTop" type="Polygon2D" parent="Building"]
+color = Color(0.96, 0.88, 0.72, 1)
+polygon = PackedVector2Array(-420, -220, -410, -220, -410, 200, -420, 200)
+
+[node name="RightWall" type="Polygon2D" parent="Building"]
+color = Color(0.66, 0.54, 0.41, 1)
+polygon = PackedVector2Array(396, -220, 420, -220, 420, 200, 396, 200)
+
+[node name="RightWallTop" type="Polygon2D" parent="Building"]
+color = Color(0.96, 0.88, 0.72, 1)
+polygon = PackedVector2Array(410, -220, 420, -220, 420, 200, 410, 200)
+
+[node name="FrontWallLeft" type="Polygon2D" parent="Building"]
+color = Color(0.70, 0.57, 0.44, 1)
+polygon = PackedVector2Array(-420, 184, -90, 184, -90, 200, -420, 200)
+
+[node name="FrontWallRight" type="Polygon2D" parent="Building"]
+color = Color(0.70, 0.57, 0.44, 1)
+polygon = PackedVector2Array(90, 184, 420, 184, 420, 200, 90, 200)
+
+[node name="Entrance" type="Polygon2D" parent="Building"]
+color = Color(0.87, 0.80, 0.69, 1)
+polygon = PackedVector2Array(-90, 184, 90, 184, 90, 235, -90, 235)
+
+[node name="EntranceMat" type="Polygon2D" parent="Building"]
+color = Color(0.60, 0.43, 0.29, 1)
+polygon = PackedVector2Array(-65, 203, 65, 203, 65, 226, -65, 226)
+
+[node name="ShopSign" type="Polygon2D" parent="Building"]
+color = Color(0.40, 0.28, 0.19, 1)
+polygon = PackedVector2Array(-150, -262, 150, -262, 150, -230, -150, -230)
+
+[node name="ShopName" type="Label" parent="Building"]
+offset_left = -150.0
+offset_top = -262.0
+offset_right = 150.0
+offset_bottom = -230.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.96, 0.88, 1)
+theme_override_font_sizes/font_size = 24
+text = "KIOS ES TEH"
+horizontal_alignment = 1
+vertical_alignment = 1

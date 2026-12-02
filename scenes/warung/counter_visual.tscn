@@ -1,0 +1,100 @@
+
+[gd_scene format=3]
+
+[node name="CounterVisual" type="Node2D"]
+
+[node name="Shadow" type="Polygon2D" parent="."]
+color = Color(0.30, 0.23, 0.16, 0.18)
+polygon = PackedVector2Array(-130, 20, 140, 20, 145, 64, -125, 64)
+
+[node name="CounterBase" type="Polygon2D" parent="."]
+color = Color(0.48, 0.30, 0.18, 1)
+polygon = PackedVector2Array(-124, -15, 124, -15, 124, 52, -124, 52)
+
+[node name="FrontPanel" type="Polygon2D" parent="."]
+color = Color(0.75, 0.53, 0.32, 1)
+polygon = PackedVector2Array(-116, 12, 116, 12, 116, 44, -116, 44)
+
+[node name="LeftPanel" type="Polygon2D" parent="."]
+color = Color(0.82, 0.62, 0.40, 1)
+polygon = PackedVector2Array(-110, 17, -65, 17, -65, 39, -110, 39)
+
+[node name="RightPanel" type="Polygon2D" parent="."]
+color = Color(0.82, 0.62, 0.40, 1)
+polygon = PackedVector2Array(65, 17, 110, 17, 110, 39, 65, 39)
+
+[node name="CounterTopBorder" type="Polygon2D" parent="."]
+color = Color(0.62, 0.42, 0.25, 1)
+polygon = PackedVector2Array(-130, -54, 130, -54, 130, 12, -130, 12)
+
+[node name="CounterTop" type="Polygon2D" parent="."]
+color = Color(0.94, 0.80, 0.60, 1)
+polygon = PackedVector2Array(-126, -50, 126, -50, 126, 4, -126, 4)
+
+[node name="TopHighlight" type="Polygon2D" parent="."]
+color = Color(1, 0.91, 0.74, 1)
+polygon = PackedVector2Array(-126, -50, 126, -50, 126, -43, -126, -43)
+
+[node name="TeaContainer" type="Node2D" parent="."]
+position = Vector2(-85, -22)
+
+[node name="ContainerBorder" type="Polygon2D" parent="TeaContainer"]
+color = Color(0.38, 0.53, 0.48, 1)
+polygon = PackedVector2Array(-24, -21, 24, -21, 24, 20, -24, 20)
+
+[node name="Glass" type="Polygon2D" parent="TeaContainer"]
+color = Color(0.66, 0.79, 0.74, 1)
+polygon = PackedVector2Array(-20, -17, 20, -17, 20, 16, -20, 16)
+
+[node name="Tea" type="Polygon2D" parent="TeaContainer"]
+color = Color(0.68, 0.42, 0.20, 1)
+polygon = PackedVector2Array(-17, -5, 17, -5, 17, 13, -17, 13)
+
+[node name="Lid" type="Polygon2D" parent="TeaContainer"]
+color = Color(0.85, 0.89, 0.83, 1)
+polygon = PackedVector2Array(-24, -24, 24, -24, 24, -17, -24, -17)
+
+[node name="Cups" type="Node2D" parent="."]
+
+[node name="Cup1" type="Polygon2D" parent="Cups"]
+color = Color(0.98, 0.96, 0.90, 1)
+polygon = PackedVector2Array(-40, -30, -22, -30, -25, -6, -37, -6)
+
+[node name="Cup2" type="Polygon2D" parent="Cups"]
+color = Color(0.98, 0.96, 0.90, 1)
+polygon = PackedVector2Array(-14, -30, 4, -30, 1, -6, -11, -6)
+
+[node name="Cup3" type="Polygon2D" parent="Cups"]
+color = Color(0.98, 0.96, 0.90, 1)
+polygon = PackedVector2Array(12, -30, 30, -30, 27, -6, 15, -6)
+
+[node name="CashRegister" type="Node2D" parent="."]
+position = Vector2(83, -22)
+
+[node name="RegisterBody" type="Polygon2D" parent="CashRegister"]
+color = Color(0.42, 0.49, 0.44, 1)
+polygon = PackedVector2Array(-25, -20, 25, -20, 25, 18, -25, 18)
+
+[node name="Display" type="Polygon2D" parent="CashRegister"]
+color = Color(0.18, 0.27, 0.23, 1)
+polygon = PackedVector2Array(-19, -14, 19, -14, 19, -2, -19, -2)
+
+[node name="Keypad" type="Polygon2D" parent="CashRegister"]
+color = Color(0.76, 0.82, 0.72, 1)
+polygon = PackedVector2Array(-16, 4, 16, 4, 16, 12, -16, 12)
+
+[node name="MenuBoard" type="Polygon2D" parent="."]
+color = Color(0.78, 0.29, 0.20, 1)
+polygon = PackedVector2Array(-55, 17, 55, 17, 55, 42, -55, 42)
+
+[node name="MenuSign" type="Label" parent="."]
+offset_left = -55.0
+offset_top = 17.0
+offset_right = 55.0
+offset_bottom = 42.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.96, 0.88, 1)
+theme_override_font_sizes/font_size = 20
+text = "ES TEH"
+horizontal_alignment = 1
+vertical_alignment = 1
