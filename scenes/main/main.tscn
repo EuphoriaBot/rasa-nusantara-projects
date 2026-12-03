@@ -124,3 +124,5 @@ script = ExtResource("12_blune")
 employee_system = NodePath("../EmployeeSystem")
 cooking_system = NodePath("../CookingSystem")
 customer_system = NodePath("../CustomerSystem")
+
+[editable path="World/CustomerPath"]
