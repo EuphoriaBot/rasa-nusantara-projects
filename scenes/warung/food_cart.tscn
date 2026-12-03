@@ -1,9 +1,10 @@
 [gd_scene format=3 uid="uid://cjk0ey4401cv4"]
 
 [ext_resource type="Script" uid="uid://c4wof0bkacm0m" path="res://scripts/entities/food_cart.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/warung/counter_visual.tscn" id="2_65tmf"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_cart"]
-size = Vector2(260, 200)
+size = Vector2(260, 110)
 
 [node name="FoodCart" type="Area2D" unique_id=1203895568]
 collision_mask = 0
@@ -11,91 +12,42 @@ monitoring = false
 monitorable = false
 script = ExtResource("1")
 
-[node name="Visual" type="Node2D" parent="." unique_id=1472194919]
-
-[node name="Shadow" type="Polygon2D" parent="Visual" unique_id=1625467561]
-color = Color(0.25, 0.19, 0.13, 0.2)
-polygon = PackedVector2Array(-125, 65, 125, 65, 140, 90, -140, 90)
-
-[node name="Body" type="Polygon2D" parent="Visual" unique_id=1433278298]
-color = Color(0.58, 0.38, 0.22, 1)
-polygon = PackedVector2Array(-110, -10, 110, -10, 110, 65, -110, 65)
-
-[node name="FrontPanel" type="Polygon2D" parent="Visual" unique_id=2068646339]
-color = Color(0.82, 0.64, 0.43, 1)
-polygon = PackedVector2Array(-98, 5, 98, 5, 98, 52, -98, 52)
-
-[node name="LeftPole" type="Polygon2D" parent="Visual" unique_id=1862807092]
-color = Color(0.4, 0.26, 0.16, 1)
-polygon = PackedVector2Array(-105, -75, -93, -75, -93, -10, -105, -10)
-
-[node name="RightPole" type="Polygon2D" parent="Visual" unique_id=2011465910]
-color = Color(0.4, 0.26, 0.16, 1)
-polygon = PackedVector2Array(93, -75, 105, -75, 105, -10, 93, -10)
-
-[node name="Roof" type="Polygon2D" parent="Visual" unique_id=1644382995]
-color = Color(0.78, 0.33, 0.24, 1)
-polygon = PackedVector2Array(-110, -100, 110, -100, 130, -65, -130, -65)
-
-[node name="RoofHighlight" type="Polygon2D" parent="Visual" unique_id=11052298]
-color = Color(0.95, 0.56, 0.23, 1)
-polygon = PackedVector2Array(-110, -100, 110, -100, 114, -93, -114, -93)
-
-[node name="LeftWheel" type="Polygon2D" parent="Visual" unique_id=45818654]
-color = Color(0.25, 0.23, 0.2, 1)
-polygon = PackedVector2Array(-90, 52, -65, 52, -55, 65, -65, 80, -90, 80, -100, 65)
-
-[node name="RightWheel" type="Polygon2D" parent="Visual" unique_id=489864874]
-color = Color(0.25, 0.23, 0.2, 1)
-polygon = PackedVector2Array(65, 52, 90, 52, 100, 65, 90, 80, 65, 80, 55, 65)
-
-[node name="MenuSign" type="Label" parent="Visual" unique_id=1046600980]
-offset_left = -70.0
-offset_top = -96.0
-offset_right = 70.0
-offset_bottom = -66.0
-theme_override_colors/font_color = Color(1, 0.96, 0.88, 1)
-theme_override_font_sizes/font_size = 24
-text = "ES TEH"
-horizontal_alignment = 1
-vertical_alignment = 1
-
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1174995908]
 shape = SubResource("RectangleShape2D_cart")
 
 [node name="InteractionPoint" type="Marker2D" parent="." unique_id=317963499]
-position = Vector2(0, 110)
+position = Vector2(0, 120)
 
 [node name="CookingProgressBar" type="ProgressBar" parent="." unique_id=450098390]
 visible = false
-offset_left = -110.0
-offset_top = -140.0
-offset_right = 110.0
-offset_bottom = -120.0
+offset_left = 10.0
+offset_top = -95.0
+offset_right = 130.0
+offset_bottom = -75.0
 mouse_filter = 2
 max_value = 1.0
 step = 0.0
 show_percentage = false
 
-
-[node name="UpgradeButton" type="Button" parent="."]
+[node name="UpgradeButton" type="Button" parent="." unique_id=869645528]
 offset_left = 150.0
 offset_top = -36.0
 offset_right = 230.0
 offset_bottom = 44.0
+tooltip_text = "Upgrade Peralatan Produksi"
 focus_mode = 0
-mouse_filter = 0
 theme_override_font_sizes/font_size = 36
 text = "↑"
-tooltip_text = "Upgrade Peralatan Produksi"
 
-[node name="LevelLabel" type="Label" parent="."]
+[node name="LevelLabel" type="Label" parent="." unique_id=736825728]
 offset_left = -140.0
-offset_top = 100.0
+offset_top = 65.0
 offset_right = 140.0
-offset_bottom = 144.0
-mouse_filter = 2
+offset_bottom = 109.0
+theme_override_colors/font_color = Color(0.35686275, 0.22745098, 0.16078432, 1)
 theme_override_font_sizes/font_size = 26
 text = "Peralatan Lv. 1"
 horizontal_alignment = 1
 vertical_alignment = 1
+
+[node name="Visual" parent="." unique_id=50012339 instance=ExtResource("2_65tmf")]
