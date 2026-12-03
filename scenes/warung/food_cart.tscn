@@ -20,9 +20,9 @@ position = Vector2(0, 120)
 
 [node name="CookingProgressBar" type="ProgressBar" parent="." unique_id=450098390]
 visible = false
-offset_left = -110.0
+offset_left = 10.0
 offset_top = -95.0
-offset_right = 110.0
+offset_right = 130.0
 offset_bottom = -75.0
 mouse_filter = 2
 max_value = 1.0
