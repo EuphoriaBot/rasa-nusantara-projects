@@ -1,0 +1,45 @@
+
+[gd_scene format=3]
+
+[node name="CustomerPath" type="Node2D"]
+
+[node name="SpawnPoint" type="Marker2D" parent="."]
+position = Vector2(-320, 305)
+
+[node name="RoadJunction" type="Marker2D" parent="."]
+position = Vector2(0, 305)
+
+[node name="EntrancePoint" type="Marker2D" parent="."]
+position = Vector2(0, 215)
+
+[node name="InteriorJunction" type="Marker2D" parent="."]
+position = Vector2(0, 155)
+
+[node name="QueueApproach" type="Marker2D" parent="."]
+position = Vector2(-255, 155)
+
+[node name="QueueSlots" type="Node2D" parent="."]
+
+[node name="QueueSlot1" type="Marker2D" parent="QueueSlots"]
+position = Vector2(0, 40)
+
+[node name="QueueSlot2" type="Marker2D" parent="QueueSlots"]
+position = Vector2(0, 115)
+
+[node name="QueueSlot3" type="Marker2D" parent="QueueSlots"]
+position = Vector2(-85, 115)
+
+[node name="QueueSlot4" type="Marker2D" parent="QueueSlots"]
+position = Vector2(-170, 115)
+
+[node name="QueueSlot5" type="Marker2D" parent="QueueSlots"]
+position = Vector2(-255, 115)
+
+[node name="ExitTurn1" type="Marker2D" parent="."]
+position = Vector2(290, 40)
+
+[node name="ExitTurn2" type="Marker2D" parent="."]
+position = Vector2(290, 155)
+
+[node name="ExitPoint" type="Marker2D" parent="."]
+position = Vector2(500, 305)
