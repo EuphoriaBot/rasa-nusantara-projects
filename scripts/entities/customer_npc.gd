@@ -2,6 +2,9 @@
 class_name CustomerNPC
 extends Node2D
 
+# Signals
+signal route_completed
+
 # Customer states
 enum State {
 	SPAWNING,
@@ -22,9 +25,17 @@ const SHIRT_COLORS: Array[Color] = [
 	Color("#9987AF")
 ]
 
+# Movement configuration
+@export_range(1.0, 1000.0, 1.0)
+var move_speed: float = 240.0
+
 # Runtime state
 var _customer_id: int = 1
 var _current_state: State = State.SPAWNING
+
+# Movement state
+var _waypoints: PackedVector2Array = PackedVector2Array()
+var _waypoint_index: int = 0
 
 # Node references
 @onready var _shirt: Polygon2D = $Visual/Shirt
@@ -32,6 +43,11 @@ var _current_state: State = State.SPAWNING
 
 func _ready() -> void:
 	_apply_appearance()
+	set_process(false)
+
+
+func _process(delta: float) -> void:
+	_update_movement(delta)
 
 
 # Public operations
@@ -54,6 +70,30 @@ func get_state() -> State:
 	return _current_state
 
 
+func is_walking() -> bool:
+	return _current_state == State.WALKING_TO_QUEUE
+
+
+func walk_to_queue(points: PackedVector2Array) -> bool:
+	if not is_node_ready():
+		return false
+
+	if points.is_empty():
+		return false
+
+	if _current_state != State.SPAWNING \
+	and _current_state != State.QUEUEING:
+		return false
+
+	_waypoints = points.duplicate()
+	_waypoint_index = 0
+	_current_state = State.WALKING_TO_QUEUE
+
+	set_process(true)
+
+	return true
+
+
 # Internal operations
 func _apply_appearance() -> void:
 	var color_index: int = (
@@ -61,3 +101,47 @@ func _apply_appearance() -> void:
 	)
 
 	_shirt.color = SHIRT_COLORS[color_index]
+
+
+func _update_movement(delta: float) -> void:
+	if not is_walking():
+		return
+
+	var remaining_distance: float = (
+		move_speed * delta
+	)
+
+	while remaining_distance > 0.0 \
+	and _waypoint_index < _waypoints.size():
+
+		var target: Vector2 = _waypoints[_waypoint_index]
+
+		var distance: float = (
+			global_position.distance_to(target)
+		)
+
+		if distance <= remaining_distance:
+			global_position = target
+			remaining_distance -= distance
+			_waypoint_index += 1
+		else:
+			global_position = global_position.move_toward(
+				target,
+				remaining_distance
+			)
+
+			remaining_distance = 0.0
+
+	if _waypoint_index >= _waypoints.size():
+		_finish_route()
+
+
+func _finish_route() -> void:
+	_waypoints.clear()
+	_waypoint_index = 0
+
+	_current_state = State.QUEUEING
+
+	set_process(false)
+
+	route_completed.emit()
