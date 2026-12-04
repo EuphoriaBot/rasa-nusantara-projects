@@ -9,6 +9,11 @@ extends Node
 @onready var _employee_recruitment: EmployeeRecruitment = $UI/EmployeeRecruitment
 @onready var _employee_visual: EmployeeVisual = $World/CartSpawn/EmployeeSpawn/EmployeeVisual
 
+# Customer dependencies
+@onready var _customer_system: CustomerSystem = $CustomerSystem
+@onready var _customer_path: Node2D = $World/CustomerPath
+@onready var _customer_queue: CustomerQueueController = $World/CustomerQueueController
+
 # UI dependencies
 @onready var _upgrade_panel: UpgradePanel = $UI/UpgradePanel
 
@@ -50,7 +55,7 @@ func _ready() -> void:
 		_upgrade_system.get_production_level()
 	)
 
-		# Employee visual signals
+	# Employee visual signals
 	_employee_system.employee_hired.connect(
 		_on_employee_hired
 	)
@@ -71,6 +76,19 @@ func _ready() -> void:
 	_employee_visual.set_working(
 		_cooking_system.is_cooking()
 	)
+
+	# Initialize visual customer queue
+	var queue_configured: bool = (
+		_customer_system.setup_visual_queue(
+			_customer_queue,
+			_customer_path
+		)
+	)
+
+	if not queue_configured:
+		push_error(
+			"Failed to initialize visual customer queue."
+		)
 
 
 func _on_food_cart_interaction_requested() -> void:
