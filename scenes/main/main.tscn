@@ -38,6 +38,9 @@ position = Vector2(-75, -42)
 
 [node name="CustomerPath" parent="World" unique_id=798994051 instance=ExtResource("5_raeie")]
 
+[node name="ExitPoint" parent="World/CustomerPath" index="8" unique_id=1330242012]
+position = Vector2(720, 305)
+
 [node name="CustomerQueueController" type="Node2D" parent="World" unique_id=1768077760]
 script = ExtResource("6_hxu8e")
 

@@ -111,17 +111,43 @@ func remove_front_customer() -> bool:
 	if is_empty() or _busy:
 		return false
 
+	var customer: CustomerNPC = get_front_customer()
+
+	var should_walk_out: bool = (
+		customer.get_state() == CustomerNPC.State.SERVED
+	)
+
 	_busy = true
 
-	var customer: CustomerNPC = _customers.pop_front()
+	# Start departure for served customers.
+	if should_walk_out:
+		var exit_route: PackedVector2Array = (
+			_build_exit_route()
+		)
 
-	# Temporary removal.
-	# Exit movement will be implemented later.
-	customer.hide()
-	customer.queue_free()
+		if not customer.walk_to_exit(exit_route):
+			_busy = false
+			push_error("Failed to start customer departure.")
+			return false
+
+	# Remove from the logical queue immediately.
+	_customers.pop_front()
+
+	# Preserve direct removal for independent queue tests.
+	if not should_walk_out:
+		customer.hide()
+		customer.queue_free()
 
 	queue_changed.emit(_customers.size())
 
+	# Wait until the served customer leaves the kiosk.
+	if should_walk_out:
+		await customer.route_completed
+
+		customer.hide()
+		customer.queue_free()
+
+	# Advance the remaining customers.
 	for i in range(_customers.size()):
 		var target: Vector2 = (
 			_get_queue_slot_position(i + 1)
@@ -237,11 +263,20 @@ func cancel_service() -> bool:
 	return true
 
 
+
 func complete_service() -> bool:
 	if is_empty() or not _busy:
 		return false
 
 	var customer: CustomerNPC = get_front_customer()
+
+	if customer.get_state() != CustomerNPC.State.ORDERING:
+		return false
+
+	# Validate the exit route before completing service.
+	if _build_exit_route().is_empty():
+		cancel_service()
+		return false
 
 	if not customer.mark_served():
 		return false
@@ -251,3 +286,33 @@ func complete_service() -> bool:
 	var removed: bool = await remove_front_customer()
 
 	return removed
+
+
+
+func _build_exit_route() -> PackedVector2Array:
+	var route := PackedVector2Array()
+
+	var marker_paths: Array[String] = [
+		"ExitTurn1",
+		"ExitTurn2",
+		"InteriorJunction",
+		"EntrancePoint",
+		"RoadJunction",
+		"ExitPoint"
+	]
+
+	for marker_path in marker_paths:
+		var marker := (
+			_customer_path.get_node_or_null(marker_path)
+			as Marker2D
+		)
+
+		if marker == null:
+			push_error(
+				"Missing exit marker: %s" % marker_path
+			)
+			return PackedVector2Array()
+
+		route.append(marker.global_position)
+
+	return route

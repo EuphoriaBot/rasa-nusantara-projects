@@ -149,6 +149,42 @@ func _ready() -> void:
 
 	print("[PASS] Single transaction completed")
 
+	# Validate customer departure.
+	assert(is_instance_valid(first_customer))
+
+	assert(
+		first_customer.get_state()
+		== CustomerNPC.State.LEAVING
+	)
+
+	assert(first_customer.is_walking())
+	assert(_queue.is_busy())
+
+	assert(not _customer_system.can_start_service())
+
+	print("[PASS] Customer departure state")
+
+	var departure_position: Vector2 = (
+		first_customer.global_position
+	)
+
+	await get_tree().create_timer(0.15).timeout
+
+	assert(is_instance_valid(first_customer))
+
+	assert(
+		first_customer.global_position.distance_to(
+			departure_position
+		) > 0.0
+	)
+
+	assert(
+		GameState.get_money()
+		== initial_money + EXPECTED_SALE_PRICE
+	)
+
+	print("[PASS] Customer exit movement")
+
 	# Prevent extra payment.
 	_cooking_system.accelerate_cooking()
 
@@ -179,6 +215,13 @@ func _ready() -> void:
 	)
 
 	print("[PASS] Queue advancement and service notification")
+
+	assert(
+		not is_instance_valid(first_customer)
+		or first_customer.is_queued_for_deletion()
+	)
+
+	print("[PASS] Customer despawn after departure")
 
 	# Validate production speed multiplier.
 	_cooking_system.set_production_speed_multiplier(2.0)
@@ -212,6 +255,21 @@ func _ready() -> void:
 	)
 
 	print("[PASS] Automatic cooking progress")
+
+
+	# Wait for the final customer to leave.
+	var final_departure_finished: bool = (
+		await _wait_for_queue_idle()
+	)
+
+	assert(final_departure_finished)
+
+	await get_tree().process_frame
+
+	assert(_queue.get_child_count() == 0)
+	assert(not _queue.is_busy())
+
+	print("[PASS] Final customer departure cleanup")
 
 	# Validate empty queue.
 	assert(_customer_system.get_waiting_customers() == 0)

@@ -71,7 +71,10 @@ func get_state() -> State:
 
 
 func is_walking() -> bool:
-	return _current_state == State.WALKING_TO_QUEUE
+	return (
+		_current_state == State.WALKING_TO_QUEUE
+		or _current_state == State.LEAVING
+	)
 
 
 func walk_to_queue(points: PackedVector2Array) -> bool:
@@ -140,7 +143,10 @@ func _finish_route() -> void:
 	_waypoints.clear()
 	_waypoint_index = 0
 
-	_current_state = State.QUEUEING
+	if _current_state == State.LEAVING:
+		_current_state = State.DESPAWN
+	else:
+		_current_state = State.QUEUEING
 
 	set_process(false)
 
@@ -168,4 +174,24 @@ func mark_served() -> bool:
 		return false
 
 	_current_state = State.SERVED
+	return true
+
+
+func walk_to_exit(points: PackedVector2Array) -> bool:
+	if not is_node_ready():
+		return false
+
+	if points.is_empty():
+		return false
+
+	if _current_state != State.SERVED:
+		return false
+
+	_waypoints = points.duplicate()
+	_waypoint_index = 0
+
+	_current_state = State.LEAVING
+
+	set_process(true)
+
 	return true
