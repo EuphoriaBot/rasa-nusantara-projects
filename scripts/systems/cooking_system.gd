@@ -15,6 +15,7 @@ const TAP_TIME_REDUCTION: float = 0.5
 
 # Runtime state
 var _is_cooking: bool = false
+var _is_completing: bool = false
 var _elapsed_time: float = 0.0
 var _cooking_duration: float = BASE_COOKING_DURATION
 var _production_speed_multiplier: float = 1.0
@@ -24,7 +25,9 @@ func _ready() -> void:
 	set_process(false)
 
 	if customer_system == null:
-		push_error("CustomerSystem is not assigned to CookingSystem.")
+		push_error(
+			"CustomerSystem is not assigned to CookingSystem."
+		)
 
 
 func _process(delta: float) -> void:
@@ -43,18 +46,33 @@ func get_progress() -> float:
 		1.0
 	)
 
-func get_configured_duration() -> float:
-	return BASE_COOKING_DURATION / _production_speed_multiplier
 
-func set_production_speed_multiplier(multiplier: float) -> void:
-	_production_speed_multiplier = maxf(multiplier, 0.01)
+func get_configured_duration() -> float:
+	return (
+		BASE_COOKING_DURATION
+		/ _production_speed_multiplier
+	)
+
+
+func set_production_speed_multiplier(
+	multiplier: float
+) -> void:
+	_production_speed_multiplier = maxf(
+		multiplier,
+		0.01
+	)
+
 
 # Cooking operations
 func try_start_cooking() -> bool:
-	if _is_cooking or customer_system == null:
+	if _is_cooking or _is_completing:
 		return false
 
-	if not customer_system.has_customers():
+	if customer_system == null:
+		return false
+
+	# Reserve a customer before starting production.
+	if not customer_system.try_begin_service():
 		return false
 
 	_cooking_duration = get_configured_duration()
@@ -70,7 +88,7 @@ func try_start_cooking() -> bool:
 
 
 func accelerate_cooking() -> void:
-	if not _is_cooking:
+	if not _is_cooking or _is_completing:
 		return
 
 	_advance_cooking(TAP_TIME_REDUCTION)
@@ -78,7 +96,7 @@ func accelerate_cooking() -> void:
 
 # Internal operations
 func _advance_cooking(amount: float) -> void:
-	if not _is_cooking:
+	if not _is_cooking or _is_completing:
 		return
 
 	_elapsed_time = minf(
@@ -93,15 +111,27 @@ func _advance_cooking(amount: float) -> void:
 
 
 func _complete_order() -> void:
+	if not _is_cooking or _is_completing:
+		return
+
+	_is_completing = true
+
 	set_process(false)
 
-	var served: bool = customer_system.try_serve_customer()
+	var served: bool = (
+		customer_system.try_serve_customer()
+	)
 
 	if not served:
-		push_warning("Cooking completed without a customer.")
+		push_warning(
+			"Cooking completed without a customer."
+		)
 
 	_is_cooking = false
 	_elapsed_time = 0.0
 
 	progress_changed.emit(0.0)
+
+	_is_completing = false
+
 	cooking_state_changed.emit(false)
