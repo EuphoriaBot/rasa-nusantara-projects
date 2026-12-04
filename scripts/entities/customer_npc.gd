@@ -39,6 +39,7 @@ var _waypoint_index: int = 0
 
 # Node references
 @onready var _shirt: Polygon2D = $Visual/Shirt
+@onready var _motion_visual: CustomerMotionVisual = $Visual
 
 
 func _ready() -> void:
@@ -106,6 +107,7 @@ func _apply_appearance() -> void:
 	_shirt.color = SHIRT_COLORS[color_index]
 
 
+
 func _update_movement(delta: float) -> void:
 	if not is_walking():
 		return
@@ -114,14 +116,23 @@ func _update_movement(delta: float) -> void:
 		move_speed * delta
 	)
 
+	var movement_direction := Vector2.ZERO
+
 	while remaining_distance > 0.0 \
 	and _waypoint_index < _waypoints.size():
 
-		var target: Vector2 = _waypoints[_waypoint_index]
+		var target: Vector2 = (
+			_waypoints[_waypoint_index]
+		)
 
 		var distance: float = (
 			global_position.distance_to(target)
 		)
+
+		if distance > 0.0:
+			movement_direction = (
+				target - global_position
+			)
 
 		if distance <= remaining_distance:
 			global_position = target
@@ -135,8 +146,16 @@ func _update_movement(delta: float) -> void:
 
 			remaining_distance = 0.0
 
+	# Update presentation independently.
+	if not movement_direction.is_zero_approx():
+		_motion_visual.update_motion(
+			movement_direction,
+			delta
+		)
+
 	if _waypoint_index >= _waypoints.size():
 		_finish_route()
+
 
 
 func _finish_route() -> void:
@@ -149,6 +168,8 @@ func _finish_route() -> void:
 		_current_state = State.QUEUEING
 
 	set_process(false)
+
+	_motion_visual.reset_motion()
 
 	route_completed.emit()
 
