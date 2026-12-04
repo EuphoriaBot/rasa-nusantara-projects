@@ -1,29 +1,22 @@
+[gd_scene format=3 uid="uid://mv0ul3nqi8wq"]
 
-[gd_scene load_steps=6 format=3]
-
-[ext_resource type="Script" path="res://tests/customer_queue_test.gd" id="1"]
-
+[ext_resource type="Script" uid="uid://bfwpqcb6cpsbc" path="res://tests/customer_queue_test.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/world/kiosk_environment.tscn" id="2"]
-
-[ext_resource type="PackedScene" path="res://scenes/customers/customer_path.tscn" id="3"]
-
+[ext_resource type="PackedScene" uid="uid://djigwc53eg2xf" path="res://scenes/customers/customer_path.tscn" id="3"]
 [ext_resource type="PackedScene" path="res://scenes/warung/counter_visual.tscn" id="4"]
+[ext_resource type="Script" uid="uid://ddoubivr8uoa1" path="res://scripts/systems/customer_queue_controller.gd" id="5"]
 
-[ext_resource type="Script" path="res://scripts/systems/customer_queue_controller.gd" id="5"]
-
-[node name="CustomerQueueTest" type="Node2D"]
+[node name="CustomerQueueTest" type="Node2D" unique_id=573824276]
 script = ExtResource("1")
 
-[node name="Environment" parent="." instance=ExtResource("2")]
+[node name="Environment" parent="." unique_id=1568454619 instance=ExtResource("2")]
 
-[node name="Camera2D" type="Camera2D" parent="."]
-position = Vector2(0, 0)
-enabled = true
+[node name="Camera2D" type="Camera2D" parent="." unique_id=567833099]
 
-[node name="CustomerPath" parent="." instance=ExtResource("3")]
+[node name="CustomerPath" parent="." unique_id=1592725773 instance=ExtResource("3")]
 
-[node name="CounterVisual" parent="." instance=ExtResource("4")]
+[node name="CounterVisual" parent="." unique_id=957718182 instance=ExtResource("4")]
 position = Vector2(0, -80)
 
-[node name="CustomerQueueController" type="Node2D" parent="."]
+[node name="CustomerQueueController" type="Node2D" parent="." unique_id=297869453]
 script = ExtResource("5")

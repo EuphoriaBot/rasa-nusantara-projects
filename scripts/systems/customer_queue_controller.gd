@@ -189,3 +189,65 @@ func _get_marker_position(
 	)
 
 	return marker.global_position
+
+
+# Customer service lifecycle
+func can_start_service() -> bool:
+	if is_empty() or _busy:
+		return false
+
+	var customer: CustomerNPC = get_front_customer()
+
+	if not is_instance_valid(customer):
+		return false
+
+	if customer.get_state() != CustomerNPC.State.QUEUEING:
+		return false
+
+	return customer.global_position.distance_to(
+		_get_queue_slot_position(1)
+	) < 0.1
+
+
+func begin_service() -> bool:
+	if not can_start_service():
+		return false
+
+	var customer: CustomerNPC = get_front_customer()
+
+	if not customer.begin_order():
+		return false
+
+	_busy = true
+
+	return true
+
+
+func cancel_service() -> bool:
+	if is_empty() or not _busy:
+		return false
+
+	var customer: CustomerNPC = get_front_customer()
+
+	if not customer.cancel_order():
+		return false
+
+	_busy = false
+
+	return true
+
+
+func complete_service() -> bool:
+	if is_empty() or not _busy:
+		return false
+
+	var customer: CustomerNPC = get_front_customer()
+
+	if not customer.mark_served():
+		return false
+
+	_busy = false
+
+	var removed: bool = await remove_front_customer()
+
+	return removed

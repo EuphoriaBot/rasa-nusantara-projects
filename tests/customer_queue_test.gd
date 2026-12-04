@@ -142,9 +142,104 @@ func _ready() -> void:
 	print("[PASS] Queue recovery")
 	print("[PASS] Unique customer ID sequence")
 
+	
 	assert(not _queue.is_busy())
 
 	print("[PASS] Controller returned to idle state")
+
+	# Service lifecycle validation
+	assert(_queue.can_start_service())
+
+	print("[PASS] Customer ready for service")
+
+	var front_customer: CustomerNPC = (
+		_queue.get_front_customer()
+	)
+
+	var original_id: int = (
+		front_customer.get_customer_id()
+	)
+
+	var service_started: bool = (
+		_queue.begin_service()
+	)
+
+	assert(service_started)
+	assert(_queue.is_busy())
+
+	assert(
+		front_customer.get_state()
+		== CustomerNPC.State.ORDERING
+	)
+
+	print("[PASS] Customer ordering state")
+
+	# Duplicate service prevention
+	var duplicate_service: bool = (
+		_queue.begin_service()
+	)
+
+	assert(not duplicate_service)
+
+	print("[PASS] Duplicate service prevention")
+
+	# Cancel service
+	var service_cancelled: bool = (
+		_queue.cancel_service()
+	)
+
+	assert(service_cancelled)
+	assert(not _queue.is_busy())
+	assert(_queue.can_start_service())
+
+	assert(
+		front_customer.get_state()
+		== CustomerNPC.State.QUEUEING
+	)
+
+	assert(_queue.get_customer_count() == 5)
+
+	print("[PASS] Service cancellation")
+
+	# Restart service
+	var service_restarted: bool = (
+		_queue.begin_service()
+	)
+
+	assert(service_restarted)
+
+	# Complete service
+	var service_completed: bool = (
+		await _queue.complete_service()
+	)
+
+	assert(service_completed)
+	assert(_queue.get_customer_count() == 4)
+
+	print("[PASS] Service completion")
+
+	assert(
+		_queue.get_front_customer().get_customer_id()
+		== original_id + 1
+	)
+
+	print("[PASS] Queue advancement after service")
+
+	# Prevent duplicate completion
+	var duplicate_completion: bool = (
+		await _queue.complete_service()
+	)
+
+	assert(not duplicate_completion)
+	assert(_queue.get_customer_count() == 4)
+
+	print("[PASS] Duplicate completion prevention")
+
+	assert(not _queue.is_busy())
+	assert(_queue.can_start_service())
+
+	print("[PASS] Service recovery")
+
 	print("[SUCCESS] All CustomerQueue tests passed!")
 
 

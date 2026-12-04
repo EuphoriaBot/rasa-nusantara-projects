@@ -145,3 +145,27 @@ func _finish_route() -> void:
 	set_process(false)
 
 	route_completed.emit()
+
+
+func begin_order() -> bool:
+	if _current_state != State.QUEUEING:
+		return false
+
+	_current_state = State.ORDERING
+	return true
+
+
+func cancel_order() -> bool:
+	if _current_state != State.ORDERING:
+		return false
+
+	_current_state = State.QUEUEING
+	return true
+
+
+func mark_served() -> bool:
+	if _current_state != State.ORDERING:
+		return false
+
+	_current_state = State.SERVED
+	return true
