@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" uid="uid://4tq2g8e0nljn" path="res://scripts/entities/customer_npc.gd" id="1"]
 [ext_resource type="Script" uid="uid://o7fnaefw4xvt" path="res://scripts/visuals/customer_motion_visual.gd" id="2_24u3e"]
+[ext_resource type="Script" uid="uid://vteyb7wsqxwd" path="res://scripts/visuals/customer_order_feedback.gd" id="3_8c3us"]
 
 [node name="CustomerNPC" type="Node2D" unique_id=1699623977]
 script = ExtResource("1")
@@ -62,3 +63,7 @@ polygon = PackedVector2Array(7, -67, 12, -67, 12, -61, 7, -61)
 [node name="Mouth" type="Polygon2D" parent="Visual" unique_id=1308981800]
 color = Color(0.65, 0.44, 0.32, 1)
 polygon = PackedVector2Array(-4, -57, 4, -57, 4, -54, -4, -54)
+
+[node name="OrderFeedback" type="Node2D" parent="." unique_id=348584554]
+position = Vector2(0, -105)
+script = ExtResource("3_8c3us")

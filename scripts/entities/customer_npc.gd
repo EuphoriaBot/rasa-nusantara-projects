@@ -40,6 +40,7 @@ var _waypoint_index: int = 0
 # Node references
 @onready var _shirt: Polygon2D = $Visual/Shirt
 @onready var _motion_visual: CustomerMotionVisual = $Visual
+@onready var _order_feedback: CustomerOrderFeedback = $OrderFeedback
 
 
 func _ready() -> void:
@@ -92,6 +93,9 @@ func walk_to_queue(points: PackedVector2Array) -> bool:
 	_waypoints = points.duplicate()
 	_waypoint_index = 0
 	_current_state = State.WALKING_TO_QUEUE
+	_order_feedback.set_feedback(
+		CustomerOrderFeedback.Feedback.NONE
+	)
 
 	set_process(true)
 
@@ -158,14 +162,23 @@ func _update_movement(delta: float) -> void:
 
 
 
+
 func _finish_route() -> void:
 	_waypoints.clear()
 	_waypoint_index = 0
 
 	if _current_state == State.LEAVING:
 		_current_state = State.DESPAWN
+
+		_order_feedback.set_feedback(
+			CustomerOrderFeedback.Feedback.NONE
+		)
 	else:
 		_current_state = State.QUEUEING
+
+		_order_feedback.set_feedback(
+			CustomerOrderFeedback.Feedback.WAITING
+		)
 
 	set_process(false)
 
@@ -174,11 +187,17 @@ func _finish_route() -> void:
 	route_completed.emit()
 
 
+
 func begin_order() -> bool:
 	if _current_state != State.QUEUEING:
 		return false
 
 	_current_state = State.ORDERING
+
+	_order_feedback.set_feedback(
+		CustomerOrderFeedback.Feedback.ORDER
+	)
+
 	return true
 
 
@@ -187,6 +206,11 @@ func cancel_order() -> bool:
 		return false
 
 	_current_state = State.QUEUEING
+
+	_order_feedback.set_feedback(
+		CustomerOrderFeedback.Feedback.WAITING
+	)
+
 	return true
 
 
@@ -195,6 +219,11 @@ func mark_served() -> bool:
 		return false
 
 	_current_state = State.SERVED
+
+	_order_feedback.set_feedback(
+		CustomerOrderFeedback.Feedback.SUCCESS
+	)
+
 	return true
 
 
