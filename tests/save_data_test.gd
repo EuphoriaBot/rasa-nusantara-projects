@@ -1,0 +1,182 @@
+
+extends Node
+
+
+func _ready() -> void:
+	var data: Dictionary = SaveData.create_default()
+
+	# Test 1: Default save
+	assert(SaveData.is_valid(data))
+
+	print("[PASS] Default save data validation")
+
+	# Test 2: Default economy
+	assert(data["economy"]["money"] == 0)
+	assert(data["economy"]["total_earnings"] == 0)
+
+	print("[PASS] Default economy values")
+
+	# Test 3: Default progression
+	assert(data["business"]["level"] == 1)
+
+	assert(
+		data["upgrades"]["production_equipment"] == 1
+	)
+
+	assert(data["employees"]["hired_ids"].is_empty())
+
+	print("[PASS] Default progression values")
+
+	# Test 4: Independent save instances
+	var second: Dictionary = SaveData.create_default()
+
+	second["economy"]["money"] = 50000
+
+	assert(data["economy"]["money"] == 0)
+
+	print("[PASS] Independent save data instances")
+
+	# Test 5: Valid player progression
+	data["economy"]["money"] = 250000
+	data["economy"]["total_earnings"] = 475000
+	data["business"]["level"] = 2
+	data["upgrades"]["production_equipment"] = 4
+	data["employees"]["hired_ids"] = ["mas_joko"]
+	data["saved_at_unix"] = 1796450000
+
+	assert(SaveData.is_valid(data))
+
+	print("[PASS] Valid player progression")
+
+	# Test 6: JSON serialization
+	var json_text: String = JSON.stringify(data)
+
+	var restored: Variant = JSON.parse_string(
+		json_text
+	)
+
+	assert(SaveData.is_valid(restored))
+
+	assert(
+		int(restored["economy"]["money"]) == 250000
+	)
+
+	assert(
+		int(restored["upgrades"]["production_equipment"])
+		== 4
+	)
+
+	assert(
+		restored["employees"]["hired_ids"]
+		== ["mas_joko"]
+	)
+
+	print("[PASS] JSON serialization round trip")
+
+	# Test 7: Invalid root data
+	assert(not SaveData.is_valid(null))
+	assert(not SaveData.is_valid([]))
+	assert(not SaveData.is_valid("invalid"))
+
+	print("[PASS] Invalid root data rejection")
+
+	# Test 8: Unsupported schema version
+	var invalid: Dictionary = data.duplicate(true)
+
+	invalid["schema_version"] = 999
+
+	assert(not SaveData.is_valid(invalid))
+
+	print("[PASS] Unsupported schema rejection")
+
+	# Test 9: Missing required section
+	invalid = data.duplicate(true)
+	invalid.erase("economy")
+
+	assert(not SaveData.is_valid(invalid))
+
+	print("[PASS] Missing section rejection")
+
+	# Test 10: Negative money
+	invalid = data.duplicate(true)
+	invalid["economy"]["money"] = -5000
+
+	assert(not SaveData.is_valid(invalid))
+
+	print("[PASS] Negative money rejection")
+
+	# Test 11: Invalid number type
+	invalid = data.duplicate(true)
+	invalid["economy"]["money"] = "5000"
+
+	assert(not SaveData.is_valid(invalid))
+
+	print("[PASS] Invalid number type rejection")
+
+	# Test 12: Fractional money
+	invalid = data.duplicate(true)
+	invalid["economy"]["money"] = 5000.5
+
+	assert(not SaveData.is_valid(invalid))
+
+	print("[PASS] Fractional money rejection")
+
+	# Test 13: Invalid progression
+	invalid = data.duplicate(true)
+	invalid["upgrades"]["production_equipment"] = 0
+
+	assert(not SaveData.is_valid(invalid))
+
+	print("[PASS] Invalid progression rejection")
+
+	# Test 14: Invalid employee ID
+	invalid = data.duplicate(true)
+	invalid["employees"]["hired_ids"] = [""]
+
+	assert(not SaveData.is_valid(invalid))
+
+	print("[PASS] Invalid employee ID rejection")
+
+	# Test 15: Duplicate employees
+	invalid = data.duplicate(true)
+
+	invalid["employees"]["hired_ids"] = [
+		"mas_joko",
+		"mas_joko"
+	]
+
+	assert(not SaveData.is_valid(invalid))
+
+	print("[PASS] Duplicate employee rejection")
+
+	# Test 16: Invalid timestamp
+	invalid = data.duplicate(true)
+	invalid["saved_at_unix"] = -1
+
+	assert(not SaveData.is_valid(invalid))
+
+	print("[PASS] Invalid timestamp rejection")
+
+	# Test 17: Unsafe integer
+	invalid = data.duplicate(true)
+
+	invalid["economy"]["money"] = (
+		SaveData.MAX_SAFE_INTEGER + 1
+	)
+
+	assert(not SaveData.is_valid(invalid))
+
+	print("[PASS] Unsafe integer rejection")
+
+	# Test 18: Extensible save structure
+	var extended: Dictionary = data.duplicate(true)
+
+	extended["furniture"] = {
+		"owned_ids": ["wooden_table"]
+	}
+
+	assert(SaveData.is_valid(extended))
+
+	print("[PASS] Extensible save structure")
+
+	print("[SUCCESS] All SaveData tests passed!")
