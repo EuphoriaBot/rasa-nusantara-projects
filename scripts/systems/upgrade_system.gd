@@ -91,3 +91,68 @@ func _apply_production_upgrade() -> void:
 	cooking_system.set_production_speed_multiplier(
 		get_speed_multiplier()
 	)
+
+
+# Persistence operations
+func capture_upgrade_progress(
+	base_snapshot: Dictionary
+) -> Dictionary:
+
+	if not SaveData.is_valid(base_snapshot):
+		return {}
+
+	var snapshot: Dictionary = (
+		base_snapshot.duplicate(true)
+	)
+
+	snapshot["upgrades"]["production_equipment"] = (
+		_production_level
+	)
+
+	if not SaveData.is_valid(snapshot):
+		return {}
+
+	return snapshot
+
+
+func can_restore_upgrade_progress(
+	data: Variant
+) -> bool:
+
+	if not SaveData.is_valid(data):
+		return false
+
+	if production_data == null:
+		return false
+
+	if cooking_system == null:
+		return false
+
+	if cooking_system.is_cooking():
+		return false
+
+	var level: int = int(
+		data["upgrades"]["production_equipment"]
+	)
+
+	return (
+		level >= 1
+		and level <= production_data.max_level
+	)
+
+
+func restore_upgrade_progress(
+	data: Variant
+) -> bool:
+
+	if not can_restore_upgrade_progress(data):
+		return false
+
+	_production_level = int(
+		data["upgrades"]["production_equipment"]
+	)
+
+	_apply_production_upgrade()
+
+	return true
+
