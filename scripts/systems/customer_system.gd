@@ -5,6 +5,7 @@ extends Node
 # Signals
 signal customer_count_changed(waiting: int, capacity: int)
 signal service_ready
+signal sale_completed(amount: int)
 
 # Dependencies
 const SalesSystem = preload(
@@ -166,7 +167,7 @@ func try_serve_customer() -> bool:
 			return false
 
 		# Only CustomerSystem handles the sale.
-		SalesSystem.sell_iced_tea()
+		_record_sale()
 
 		return true
 
@@ -176,7 +177,7 @@ func try_serve_customer() -> bool:
 
 	_waiting_customers -= 1
 
-	SalesSystem.sell_iced_tea()
+	_record_sale()
 
 	_notify_queue_changed()
 
@@ -224,3 +225,19 @@ func _notify_queue_changed() -> void:
 func _notify_service_ready() -> void:
 	if can_start_service():
 		service_ready.emit()
+
+
+func _record_sale() -> void:
+	var previous_earnings: int = (
+		GameState.get_total_earnings()
+	)
+
+	SalesSystem.sell_iced_tea()
+
+	var earned: int = (
+		GameState.get_total_earnings()
+		- previous_earnings
+	)
+
+	if earned > 0:
+		sale_completed.emit(earned)

@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://c274yi5wcbb7l"]
+
+[ext_resource type="Script" uid="uid://dsjygss86ssjv" path="res://tests/income_feedback_test.gd" id="1"]
+
+[node name="IncomeFeedbackTest" type="Node2D" unique_id=1771134711]
+script = ExtResource("1")

@@ -19,6 +19,7 @@ const EXPECTED_SALE_PRICE: int = 5000
 
 var _ready_notifications: int = 0
 
+var _sale_amounts: Array[int] = []
 
 func _ready() -> void:
 	# Disable automatic arrivals during testing.
@@ -36,6 +37,10 @@ func _ready() -> void:
 
 	_customer_system.service_ready.connect(
 		_on_service_ready
+	)
+
+	_customer_system.sale_completed.connect(
+		_on_sale_completed
 	)
 
 	# Enable visual customer mode.
@@ -149,6 +154,11 @@ func _ready() -> void:
 
 	print("[PASS] Single transaction completed")
 
+	assert(_sale_amounts.size() == 1)
+	assert(_sale_amounts[0] == EXPECTED_SALE_PRICE)
+
+	print("[PASS] First sale notification")
+
 	# Validate customer departure.
 	assert(is_instance_valid(first_customer))
 
@@ -200,6 +210,10 @@ func _ready() -> void:
 	)
 
 	print("[PASS] Duplicate payment prevention")
+
+	assert(_sale_amounts.size() == 1)
+
+	print("[PASS] Duplicate sale notification prevention")
 
 	# Wait until the next customer advances.
 	var queue_advanced: bool = (
@@ -256,6 +270,10 @@ func _ready() -> void:
 
 	print("[PASS] Automatic cooking progress")
 
+	assert(_sale_amounts.size() == 2)
+	assert(_sale_amounts[1] == EXPECTED_SALE_PRICE)
+
+	print("[PASS] Second sale notification")
 
 	# Wait for the final customer to leave.
 	var final_departure_finished: bool = (
@@ -314,3 +332,6 @@ func _wait_for_cooking_idle() -> bool:
 		await get_tree().process_frame
 
 	return true
+
+func _on_sale_completed(amount: int) -> void:
+	_sale_amounts.append(amount)

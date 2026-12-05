@@ -17,6 +17,10 @@ extends Node
 # UI dependencies
 @onready var _upgrade_panel: UpgradePanel = $UI/UpgradePanel
 
+# Visual effects
+@onready var _income_spawn: Marker2D = (
+	$World/CartSpawn/FoodCart/IncomeSpawn
+)
 
 func _ready() -> void:
 	get_viewport().physics_object_picking = true
@@ -77,6 +81,11 @@ func _ready() -> void:
 		_cooking_system.is_cooking()
 	)
 
+	# Income feedback
+	_customer_system.sale_completed.connect(
+		_on_sale_completed
+	)
+
 	# Initialize visual customer queue
 	var queue_configured: bool = (
 		_customer_system.setup_visual_queue(
@@ -111,3 +120,12 @@ func _on_employee_hired() -> void:
 	_employee_visual.set_working(
 		_cooking_system.is_cooking()
 	)
+
+
+func _on_sale_completed(amount: int) -> void:
+	var income_text := FloatingIncomeText.new()
+
+	_income_spawn.add_child(income_text)
+
+	if not income_text.play(amount):
+		income_text.queue_free()

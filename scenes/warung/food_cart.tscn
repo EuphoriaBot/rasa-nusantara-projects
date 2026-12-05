@@ -51,3 +51,6 @@ horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="Visual" parent="." unique_id=50012339 instance=ExtResource("2_65tmf")]
+
+[node name="IncomeSpawn" type="Marker2D" parent="." unique_id=1219724537]
+position = Vector2(70, -130)
