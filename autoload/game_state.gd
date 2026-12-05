@@ -41,3 +41,65 @@ func spend_money(amount: int) -> bool:
 	money_changed.emit(_money)
 
 	return true
+
+
+# Persistence operations
+func capture_economy_progress(
+	base_snapshot: Dictionary
+) -> Dictionary:
+
+	if not SaveData.is_valid(base_snapshot):
+		return {}
+
+	var snapshot: Dictionary = (
+		base_snapshot.duplicate(true)
+	)
+
+	snapshot["economy"]["money"] = _money
+
+	snapshot["economy"]["total_earnings"] = (
+		_total_earnings
+	)
+
+	snapshot["business"]["level"] = _warung_level
+
+	if not SaveData.is_valid(snapshot):
+		return {}
+
+	return snapshot
+
+
+func restore_economy_progress(
+	data: Variant
+) -> bool:
+
+	# Validate before modifying runtime state.
+	if not SaveData.is_valid(data):
+		return false
+
+	var snapshot: Dictionary = data
+
+	var restored_money: int = int(
+		snapshot["economy"]["money"]
+	)
+
+	var restored_earnings: int = int(
+		snapshot["economy"]["total_earnings"]
+	)
+
+	var restored_level: int = int(
+		snapshot["business"]["level"]
+	)
+
+	var previous_money: int = _money
+
+	# Restore runtime state directly.
+	_money = restored_money
+	_total_earnings = restored_earnings
+	_warung_level = restored_level
+
+	# Notify UI after all values are restored.
+	if previous_money != _money:
+		money_changed.emit(_money)
+
+	return true
