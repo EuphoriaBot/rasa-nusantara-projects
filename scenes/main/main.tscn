@@ -13,6 +13,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/employee_recruitment.tscn" id="6_th5th"]
 [ext_resource type="Script" uid="uid://bexeayeu5d2ls" path="res://scripts/systems/upgrade_system.gd" id="7_yyfjg"]
 [ext_resource type="Resource" path="res://data/upgrades/production_equipment.tres" id="8_b1x3f"]
+[ext_resource type="PackedScene" path="res://scenes/ui/welcome_back_panel.tscn" id="10_nvumn"]
 [ext_resource type="Script" uid="uid://bb5juhlif03ff" path="res://scripts/systems/employee_system.gd" id="10_ouso4"]
 [ext_resource type="Resource" uid="uid://tr3ow2hq6xy1" path="res://data/employees/mas_joko.tres" id="11_blune"]
 [ext_resource type="Script" uid="uid://c5fv544eoysd5" path="res://scripts/systems/automation_system.gd" id="12_blune"]
@@ -110,6 +111,9 @@ mouse_filter = 2
 anchors_preset = 6
 
 [node name="EmployeeRecruitment" parent="UI" unique_id=2093337313 instance=ExtResource("6_th5th")]
+
+[node name="WelcomeBackPanel" parent="UI" unique_id=1987352268 instance=ExtResource("10_nvumn")]
+process_mode = 3
 
 [node name="CustomerSystem" parent="." unique_id=1991368676 instance=ExtResource("2_iuonh")]
 

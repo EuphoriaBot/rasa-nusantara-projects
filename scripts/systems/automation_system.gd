@@ -63,6 +63,12 @@ func _on_customer_service_ready() -> void:
 
 # Automatic production
 func _try_start_next_order() -> void:
+	if not is_inside_tree():
+		return
+
+	if get_tree().paused:
+		return
+
 	if not employee_system.is_auto_cooking_unlocked():
 		return
 
@@ -73,3 +79,14 @@ func _try_start_next_order() -> void:
 		return
 
 	cooking_system.try_start_cooking()
+
+
+# Resume automatic production when gameplay
+# becomes active again.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_UNPAUSED:
+		if not is_node_ready():
+			return
+
+		call_deferred("_try_start_next_order")
+

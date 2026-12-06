@@ -231,3 +231,17 @@ func _stop_appearance_animation() -> void:
 		_appearance_tween = null
 
 	_panel.modulate = Color.WHITE
+
+
+# Disable claiming when the current session
+# can no longer safely process transactions.
+func set_claim_blocked() -> void:
+	if not visible:
+		return
+
+	_is_claiming = false
+
+	_claim_button.disabled = true
+	_claim_button.text = "Klaim Tidak Tersedia"
+
+	_status_label.text = "Silakan buka ulang game."

@@ -16,6 +16,9 @@ extends Node
 
 # UI dependencies
 @onready var _upgrade_panel: UpgradePanel = $UI/UpgradePanel
+@onready var _welcome_back_panel: WelcomeBackPanel = (
+	$UI/WelcomeBackPanel
+)
 
 # Visual effects
 @onready var _income_spawn: Marker2D = (
@@ -26,6 +29,11 @@ extends Node
 var _save_session: SaveSession
 var _save_dialog: AcceptDialog
 
+# Offline modal state
+var _offline_modal_open: bool = false
+var _previous_pause_state: bool = false
+
+
 func _ready() -> void:
 	# Initialize persistence before gameplay.
 	_save_session = SaveSession.new()
@@ -33,9 +41,13 @@ func _ready() -> void:
 
 	add_child(_save_session)
 
-	var save_error: Error = _save_session.start_session(
-		_upgrade_system,
-		_employee_system
+	var save_error: Error = (
+		_save_session.start_session(
+			_upgrade_system,
+			_employee_system,
+			SaveManager.SAVE_PATH,
+			_cooking_system
+		)
 	)
 
 	if save_error != OK:
@@ -133,6 +145,13 @@ func _ready() -> void:
 			"Failed to initialize visual customer queue."
 		)
 
+	
+	# Offline reward UI integration.
+	_welcome_back_panel.claim_requested.connect(
+		_on_offline_claim_requested
+	)
+
+	_show_pending_offline_reward()
 
 func _on_food_cart_interaction_requested() -> void:
 	if _cooking_system.is_cooking():
@@ -165,20 +184,23 @@ func _on_sale_completed(amount: int) -> void:
 		income_text.queue_free()
 
 
+
 # Application lifecycle
 func _notification(what: int) -> void:
 	if not is_instance_valid(_save_session):
 		return
 
-	if not _save_session.is_active():
-		return
-
 	match what:
 		NOTIFICATION_APPLICATION_PAUSED:
-			_save_session.save_now()
+			if _save_session.is_active():
+				_save_session.save_now()
 
 		NOTIFICATION_WM_CLOSE_REQUEST, \
 		NOTIFICATION_WM_GO_BACK_REQUEST:
+
+			if not _save_session.is_active():
+				get_tree().quit()
+				return
 
 			var save_error: Error = (
 				_save_session.save_now()
@@ -195,8 +217,12 @@ func _notification(what: int) -> void:
 				)
 
 
-# Persistence error feedback
+
 func _on_save_failed(error: int) -> void:
+	# The offline panel handles claim failures.
+	if _offline_modal_open:
+		return
+
 	call_deferred(
 		"_show_save_issue",
 		error,
@@ -258,3 +284,72 @@ func _show_save_issue(
 
 func _quit_after_load_failure() -> void:
 	get_tree().quit()
+
+
+# Display an existing persisted offline reward.
+func _show_pending_offline_reward() -> void:
+	if _offline_modal_open:
+		return
+
+	if not _save_session.is_active():
+		return
+
+	if not _save_session.has_pending_offline_reward():
+		return
+
+	var pending: Dictionary = (
+		_save_session.get_pending_offline_reward()
+	)
+
+	var opened: bool = (
+		_welcome_back_panel.show_reward(pending)
+	)
+
+	if not opened:
+		push_error(
+			"Unable to display pending offline reward."
+		)
+		return
+
+	# Lock gameplay while the reward is available.
+	_previous_pause_state = get_tree().paused
+	_offline_modal_open = true
+
+	get_tree().paused = true
+
+	print("[OFFLINE] Welcome back panel opened.")
+
+
+# Process an offline reward claim.
+func _on_offline_claim_requested() -> void:
+	if not _offline_modal_open:
+		return
+
+	var claim_error: Error = (
+		_save_session.try_claim_offline_reward()
+	)
+
+	# A failed transaction must not close the panel.
+	if claim_error != OK:
+
+		if not _save_session.is_active():
+			_welcome_back_panel.set_claim_blocked()
+		else:
+			_welcome_back_panel.set_claim_failed()
+
+		print(
+			"[OFFLINE] Claim failed: ",
+			error_string(claim_error)
+		)
+
+		return
+
+	# The economy has already been restored
+	# from the successfully committed snapshot.
+	_welcome_back_panel.complete_claim()
+
+	_offline_modal_open = false
+
+	get_tree().paused = _previous_pause_state
+
+	print("[OFFLINE] Gameplay resumed.")
