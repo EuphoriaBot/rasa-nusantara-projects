@@ -22,7 +22,41 @@ extends Node
 	$World/CartSpawn/FoodCart/IncomeSpawn
 )
 
+# Persistence
+var _save_session: SaveSession
+var _save_dialog: AcceptDialog
+
 func _ready() -> void:
+	# Initialize persistence before gameplay.
+	_save_session = SaveSession.new()
+	_save_session.name = "SaveSession"
+
+	add_child(_save_session)
+
+	var save_error: Error = _save_session.start_session(
+		_upgrade_system,
+		_employee_system
+	)
+
+	if save_error != OK:
+		get_tree().paused = true
+
+		call_deferred(
+			"_show_save_issue",
+			save_error,
+			true
+		)
+
+		return
+
+	_save_session.save_failed.connect(
+		_on_save_failed
+	)
+
+	# Handle application shutdown manually.
+	get_tree().set_auto_accept_quit(false)
+	get_tree().set_quit_on_go_back(false)
+
 	get_viewport().physics_object_picking = true
 
 	# Initialize upgrade panel
@@ -129,3 +163,98 @@ func _on_sale_completed(amount: int) -> void:
 
 	if not income_text.play(amount):
 		income_text.queue_free()
+
+
+# Application lifecycle
+func _notification(what: int) -> void:
+	if not is_instance_valid(_save_session):
+		return
+
+	if not _save_session.is_active():
+		return
+
+	match what:
+		NOTIFICATION_APPLICATION_PAUSED:
+			_save_session.save_now()
+
+		NOTIFICATION_WM_CLOSE_REQUEST, \
+		NOTIFICATION_WM_GO_BACK_REQUEST:
+
+			var save_error: Error = (
+				_save_session.save_now()
+			)
+
+			if save_error == OK:
+				get_tree().quit()
+
+			else:
+				call_deferred(
+					"_show_save_issue",
+					save_error,
+					false
+				)
+
+
+# Persistence error feedback
+func _on_save_failed(error: int) -> void:
+	call_deferred(
+		"_show_save_issue",
+		error,
+		false
+	)
+
+
+func _show_save_issue(
+	error: int,
+	startup_failure: bool
+) -> void:
+
+	if is_instance_valid(_save_dialog):
+		if _save_dialog.visible:
+			return
+
+		_save_dialog.queue_free()
+
+	_save_dialog = AcceptDialog.new()
+
+	_save_dialog.process_mode = (
+		Node.PROCESS_MODE_ALWAYS
+	)
+
+	if startup_failure:
+		_save_dialog.title = "Gagal Memuat Progres"
+
+		_save_dialog.dialog_text = (
+			"Progres permainan tidak dapat dimuat.\n"
+			+ "Data penyimpanan tidak akan direset.\n\n"
+			+ error_string(error)
+		)
+
+		_save_dialog.ok_button_text = "Tutup Game"
+
+		_save_dialog.confirmed.connect(
+			_quit_after_load_failure
+		)
+
+		_save_dialog.canceled.connect(
+			_quit_after_load_failure
+		)
+
+	else:
+		_save_dialog.title = "Penyimpanan Gagal"
+
+		_save_dialog.dialog_text = (
+			"Progres terbaru belum berhasil disimpan.\n"
+			+ "Silakan coba kembali.\n\n"
+			+ error_string(error)
+		)
+
+		_save_dialog.ok_button_text = "OK"
+
+	add_child(_save_dialog)
+
+	_save_dialog.popup_centered()
+
+
+func _quit_after_load_failure() -> void:
+	get_tree().quit()

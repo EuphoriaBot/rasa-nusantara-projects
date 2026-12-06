@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://dm6gqp37rroj7"]
+
+[ext_resource type="Script" uid="uid://dytjq2usnwv8d" path="res://tests/save_recovery_test.gd" id="1"]
+
+[node name="SaveRecoveryTest" type="Node" unique_id=269693559]
+script = ExtResource("1")
