@@ -336,7 +336,106 @@ func _ready() -> void:
 
 	print("[PASS] Clock rollback accounting protection")
 
-	# Test 15: Runtime economy isolation.
+
+	# Test 15: Pending reward survives autosave.
+	var fresh_snapshot: Dictionary = _make_snapshot()
+
+	fresh_snapshot["economy"]["money"] = 100000
+	fresh_snapshot["economy"]["total_earnings"] = 125000
+
+	fresh_snapshot["upgrades"]["production_equipment"] = 2
+
+	result = OfflineRewardPersistence.carry_forward(
+		fresh_snapshot,
+		pending_snapshot
+	)
+
+	assert(result["error"] == OK)
+
+	var combined: Dictionary = result["snapshot"]
+
+	assert(combined["economy"]["money"] == 100000)
+	assert(combined["economy"]["total_earnings"] == 125000)
+
+	assert(
+		combined["upgrades"]["production_equipment"] == 2
+	)
+
+	data = OfflineRewardPersistence.read(combined)
+
+	assert(data["error"] == OK)
+
+	assert(
+		data["pending"]["earnings"] == EXPECTED_REWARD
+	)
+
+	assert(
+		data["accounted_until_unix"] == END_TIMESTAMP
+	)
+
+	assert(not fresh_snapshot.has("offline_reward"))
+
+	print("[PASS] Pending reward autosave preservation")
+
+	# Test 16: Claimed reward cannot reappear
+	# from an outdated gameplay snapshot.
+	result = OfflineRewardPersistence.carry_forward(
+		pending_snapshot,
+		_committed_snapshot
+	)
+
+	assert(result["error"] == OK)
+
+	data = OfflineRewardPersistence.read(
+		result["snapshot"]
+	)
+
+	assert(data["error"] == OK)
+	assert(data["pending"].is_empty())
+
+	assert(
+		data["accounted_until_unix"] == END_TIMESTAMP
+	)
+
+	print("[PASS] Stale pending reward prevention")
+
+	# Test 17: Legacy save compatibility.
+	result = OfflineRewardPersistence.carry_forward(
+		fresh_snapshot,
+		original
+	)
+
+	assert(result["error"] == OK)
+
+	data = OfflineRewardPersistence.read(
+		result["snapshot"]
+	)
+
+	assert(data["error"] == OK)
+	assert(data["pending"].is_empty())
+	assert(data["accounted_until_unix"] == 0)
+
+	print("[PASS] Legacy autosave compatibility")
+
+	# Test 18: Invalid persisted data protection.
+	var invalid_saved: Dictionary = (
+		pending_snapshot.duplicate(true)
+	)
+
+	invalid_saved["offline_reward"]["pending"]["earnings"] = -1
+
+	result = OfflineRewardPersistence.carry_forward(
+		fresh_snapshot,
+		invalid_saved
+	)
+
+	assert(result["error"] == ERR_INVALID_DATA)
+	assert(result["snapshot"].is_empty())
+
+	print("[PASS] Invalid autosave reward protection")
+
+
+	# Test 19: Runtime economy isolation.
 	assert(GameState.get_money() == money_before)
 
 	assert(

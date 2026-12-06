@@ -335,3 +335,51 @@ static func _stage_error(error: int) -> Dictionary:
 		"error": error,
 		"snapshot": {}
 	}
+
+
+# Preserve offline reward data when capturing
+# a new gameplay snapshot.
+static func carry_forward(
+	fresh_snapshot: Dictionary,
+	committed_snapshot: Dictionary
+) -> Dictionary:
+
+	# Validate the authoritative saved data.
+	var saved_data: Dictionary = read(
+		committed_snapshot
+	)
+
+	if saved_data["error"] != OK:
+		return _stage_error(saved_data["error"])
+
+	# Validate the new gameplay snapshot.
+	if not SaveData.is_valid(fresh_snapshot):
+		return _stage_error(ERR_INVALID_DATA)
+
+	var candidate: Dictionary = (
+		fresh_snapshot.duplicate(true)
+	)
+
+	# Remove potentially outdated offline data.
+	candidate.erase(SAVE_KEY)
+
+	# Preserve the latest committed offline state.
+	if committed_snapshot.has(SAVE_KEY):
+		var section: Dictionary = (
+			committed_snapshot[SAVE_KEY]
+		)
+
+		candidate[SAVE_KEY] = (
+			section.duplicate(true)
+		)
+
+	# Validate the combined snapshot.
+	var validated: Dictionary = read(candidate)
+
+	if validated["error"] != OK:
+		return _stage_error(ERR_INVALID_DATA)
+
+	return {
+		"error": OK,
+		"snapshot": candidate
+	}
