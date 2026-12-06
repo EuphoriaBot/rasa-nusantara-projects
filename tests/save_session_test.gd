@@ -20,7 +20,6 @@ var _cooking: CookingSystem
 var _session: SaveSession
 var _test_path: String
 
-
 func _ready() -> void:
 	_test_path = "user://session_test_%s_%s.json" % [
 		OS.get_process_id(),
@@ -234,6 +233,7 @@ func _ready() -> void:
 
 	await get_tree().process_frame
 
+	
 	# Test 9: Corrupted save protection.
 	var corrupt_text: String = "{invalid json"
 
@@ -252,19 +252,19 @@ func _ready() -> void:
 
 	assert(written)
 
-    # Make the backup invalid as well.
-    file = FileAccess.open(
-        _test_path + ".bak",
-        FileAccess.WRITE
-    )
+	# Make the backup invalid as well.
+	file = FileAccess.open(
+		_test_path + ".bak",
+		FileAccess.WRITE
+	)
 
-    assert(file != null)
+	assert(file != null)
 
-    written = file.store_string(corrupt_text)
+	written = file.store_string(corrupt_text)
 
-    file.close()
+	file.close()
 
-    assert(written)
+	assert(written)
 
 	_session = _create_session()
 
