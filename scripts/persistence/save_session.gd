@@ -577,3 +577,23 @@ func _can_restore_progress(
 		return false
 
 	return true
+
+
+# Process offline earnings when the application
+# returns from a suspended state.
+func process_offline_resume(
+	cooking_system: CookingSystem
+) -> Error:
+
+	if not _active:
+		return ERR_UNCONFIGURED
+
+	if _transaction_in_progress:
+		return ERR_BUSY
+
+	if not is_instance_valid(cooking_system):
+		return ERR_INVALID_PARAMETER
+
+	return _stage_offline_reward(
+		cooking_system
+	)

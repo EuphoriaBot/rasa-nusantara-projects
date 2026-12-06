@@ -33,6 +33,13 @@ var _save_dialog: AcceptDialog
 var _offline_modal_open: bool = false
 var _previous_pause_state: bool = false
 
+# Application lifecycle state
+var _background_suspended: bool = false
+var _background_save_succeeded: bool = false
+var _background_previous_pause: bool = false
+
+# Temporary desktop lifecycle simulation.
+const DEBUG_DESKTOP_LIFECYCLE: bool = false
 
 func _ready() -> void:
 	# Initialize persistence before gameplay.
@@ -185,6 +192,7 @@ func _on_sale_completed(amount: int) -> void:
 
 
 
+
 # Application lifecycle
 func _notification(what: int) -> void:
 	if not is_instance_valid(_save_session):
@@ -192,13 +200,30 @@ func _notification(what: int) -> void:
 
 	match what:
 		NOTIFICATION_APPLICATION_PAUSED:
-			if _save_session.is_active():
-				_save_session.save_now()
+			_on_application_suspended()
+
+		NOTIFICATION_APPLICATION_RESUMED:
+			_on_application_resumed()
+
+		NOTIFICATION_APPLICATION_FOCUS_OUT:
+			if _is_desktop_lifecycle_debug():
+				_on_application_suspended()
+
+		NOTIFICATION_APPLICATION_FOCUS_IN:
+			if _is_desktop_lifecycle_debug():
+				_on_application_resumed()
 
 		NOTIFICATION_WM_CLOSE_REQUEST, \
 		NOTIFICATION_WM_GO_BACK_REQUEST:
 
 			if not _save_session.is_active():
+				get_tree().quit()
+				return
+
+			if (
+				_background_suspended
+				and _background_save_succeeded
+			):
 				get_tree().quit()
 				return
 
@@ -215,7 +240,6 @@ func _notification(what: int) -> void:
 					save_error,
 					false
 				)
-
 
 
 func _on_save_failed(error: int) -> void:
@@ -322,6 +346,10 @@ func _show_pending_offline_reward() -> void:
 
 # Process an offline reward claim.
 func _on_offline_claim_requested() -> void:
+	if _background_suspended:
+		_welcome_back_panel.set_claim_failed()
+		return
+
 	if not _offline_modal_open:
 		return
 
@@ -353,3 +381,102 @@ func _on_offline_claim_requested() -> void:
 	get_tree().paused = _previous_pause_state
 
 	print("[OFFLINE] Gameplay resumed.")
+
+
+# Suspend gameplay and save the current progression.
+func _on_application_suspended() -> void:
+	if not _save_session.is_active():
+		return
+
+	if _background_suspended:
+		return
+
+	_background_suspended = true
+
+	_background_previous_pause = (
+		get_tree().paused
+	)
+
+	get_tree().paused = true
+
+	var save_error: Error = (
+		_save_session.save_now()
+	)
+
+	_background_save_succeeded = (
+		save_error == OK
+	)
+
+	if _background_save_succeeded:
+		print("[LIFECYCLE] Background save completed.")
+
+	else:
+		print(
+			"[LIFECYCLE] Background save failed: ",
+			error_string(save_error)
+		)
+
+
+# Resume gameplay and process offline earnings.
+func _on_application_resumed() -> void:
+	if not _background_suspended:
+		return
+
+	_background_suspended = false
+
+	var previous_pause: bool = (
+		_background_previous_pause
+	)
+
+	var can_process_offline: bool = (
+		_background_save_succeeded
+	)
+
+	_background_save_succeeded = false
+
+	if not _save_session.is_active():
+		get_tree().paused = true
+		return
+
+	var offline_error: Error = OK
+
+	# Only calculate from a confirmed background save.
+	if can_process_offline:
+		offline_error = (
+			_save_session.process_offline_resume(
+				_cooking_system
+			)
+		)
+
+		if offline_error != OK:
+			print(
+				"[LIFECYCLE] Offline processing failed: ",
+				error_string(offline_error)
+			)
+
+	else:
+		print(
+			"[LIFECYCLE] Offline calculation skipped "
+			+ "because background save failed."
+		)
+
+	# Preserve any existing offline modal.
+	if _offline_modal_open:
+		get_tree().paused = true
+		return
+
+	get_tree().paused = previous_pause
+
+	# Display a persisted reward when available.
+	_show_pending_offline_reward()
+
+	print("[LIFECYCLE] Application resumed.")
+
+
+# Allow lifecycle simulation on Windows debug builds.
+func _is_desktop_lifecycle_debug() -> bool:
+	return (
+		DEBUG_DESKTOP_LIFECYCLE
+		and OS.is_debug_build()
+		and OS.get_name() == "Windows"
+	)
