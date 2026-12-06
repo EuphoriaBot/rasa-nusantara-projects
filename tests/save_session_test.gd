@@ -252,6 +252,20 @@ func _ready() -> void:
 
 	assert(written)
 
+    # Make the backup invalid as well.
+    file = FileAccess.open(
+        _test_path + ".bak",
+        FileAccess.WRITE
+    )
+
+    assert(file != null)
+
+    written = file.store_string(corrupt_text)
+
+    file.close()
+
+    assert(written)
+
 	_session = _create_session()
 
 	error = _session.start_session(
@@ -304,7 +318,7 @@ func _ready() -> void:
 		FileAccess.file_exists(_test_path + ".bak")
 	)
 
-	print("[PASS] Recoverable backup protection")
+	print("[PASS] Unrecoverable orphan backup protection")
 
 	_session.queue_free()
 

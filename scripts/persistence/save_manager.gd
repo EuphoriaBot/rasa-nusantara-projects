@@ -142,6 +142,7 @@ static func save_game(
 	return OK
 
 
+
 # Load operation
 static func load_game(
 	path: String = SAVE_PATH
@@ -190,8 +191,13 @@ static func load_game(
 	)
 
 	if not validation_error.is_empty():
+		var validation_code: Error = ERR_INVALID_DATA
+
+		if validation_error == "Unsupported schema version.":
+			validation_code = ERR_FILE_UNRECOGNIZED
+
 		return _make_result(
-			ERR_INVALID_DATA,
+			validation_code,
 			{},
 			validation_error
 		)

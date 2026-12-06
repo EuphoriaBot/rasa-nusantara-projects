@@ -31,7 +31,7 @@ func is_active() -> bool:
 	return _active
 
 
-# Session initialization
+
 func start_session(
 	upgrade_system: UpgradeSystem,
 	employee_system: EmployeeSystem,
@@ -53,15 +53,15 @@ func start_session(
 	_employee_system = employee_system
 	_save_path = path
 
-	# Restore existing progression.
-	if SaveManager.has_save(_save_path):
-
-		var loaded: Dictionary = (
-			SaveManager.load_game(_save_path)
+	# Load or recover existing progression.
+	var loaded: Dictionary = (
+		SaveRecovery.load_or_recover(
+			_save_path,
+			_can_restore_progress
 		)
+	)
 
-		if loaded["error"] != OK:
-			return loaded["error"]
+	if loaded["error"] == OK:
 
 		var snapshot: Dictionary = loaded["data"]
 
@@ -72,21 +72,23 @@ func start_session(
 
 		_active = true
 
-		print("[SAVE] Existing progression loaded.")
+		if loaded.get("recovered", false):
+			print(
+				"[SAVE] Progress recovered from ",
+				loaded["source"],
+				"."
+			)
+		else:
+			print(
+				"[SAVE] Existing progression loaded."
+			)
 
-	else:
+	elif loaded["error"] == ERR_FILE_NOT_FOUND:
 
-		# Do not create a new game over recoverable data.
-		if (
-			FileAccess.file_exists(_save_path + ".bak")
-			or FileAccess.file_exists(_save_path + ".tmp")
-		):
-			return ERR_FILE_CORRUPT
-
+		# No existing save artifacts.
 		_base_snapshot = SaveData.create_default()
 		_active = true
 
-		# Create the initial save.
 		var initial_error: Error = save_now()
 
 		if initial_error != OK:
@@ -94,6 +96,10 @@ func start_session(
 			return initial_error
 
 		print("[SAVE] New game initialized.")
+
+	else:
+		# Recovery failed. Keep autosave disabled.
+		return loaded["error"]
 
 	_connect_gameplay_signals()
 	_start_autosave_timer()
@@ -277,3 +283,23 @@ func _report_save_error(
 		save_failed.emit(error)
 
 	return error
+
+
+func _can_restore_progress(
+	snapshot: Dictionary
+) -> bool:
+
+	if not SaveData.is_valid(snapshot):
+		return false
+
+	if not _upgrade_system.can_restore_upgrade_progress(
+		snapshot
+	):
+		return false
+
+	if not _employee_system.can_restore_employee_progress(
+		snapshot
+	):
+		return false
+
+	return true
