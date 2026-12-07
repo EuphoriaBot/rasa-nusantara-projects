@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://ccir8jytw2ei3"]
+
+[ext_resource type="Script" uid="uid://d08okh6rwx6dv" path="res://tests/offline_claim_test.gd" id="1"]
+
+[node name="OfflineClaimTest" type="Node" unique_id=115226676]
+script = ExtResource("1")

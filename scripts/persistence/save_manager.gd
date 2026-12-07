@@ -20,7 +20,8 @@ static func get_save_location() -> String:
 # Save operation
 static func save_game(
 	data: Dictionary,
-	path: String = SAVE_PATH
+	path: String = SAVE_PATH,
+	preserve_timestamp: bool = false
 ) -> Error:
 
 	# Reject invalid data before touching any file.
@@ -61,9 +62,10 @@ static func save_game(
 	# Create an independent snapshot.
 	var snapshot: Dictionary = data.duplicate(true)
 
-	snapshot["saved_at_unix"] = int(
-		Time.get_unix_time_from_system()
-	)
+	if not preserve_timestamp:
+		snapshot["saved_at_unix"] = int(
+			Time.get_unix_time_from_system()
+		)
 
 	if not SaveData.is_valid(snapshot):
 		return ERR_INVALID_DATA
@@ -223,3 +225,57 @@ static func _make_result(
 		"data": data,
 		"message": message
 	}
+
+
+# Refresh the backup after an important transaction.
+# The primary save remains authoritative.
+static func refresh_backup(
+	path: String = SAVE_PATH
+) -> Error:
+
+	var primary: Dictionary = load_game(path)
+
+	if primary["error"] != OK:
+		return primary["error"]
+
+	var backup_path: String = (
+		path + BACKUP_SUFFIX
+	)
+
+	var staging_path: String = (
+		backup_path + ".refresh.tmp"
+	)
+
+	var copy_error: Error = DirAccess.copy_absolute(
+		ProjectSettings.globalize_path(path),
+		ProjectSettings.globalize_path(staging_path)
+	)
+
+	if copy_error != OK:
+		return copy_error
+
+	var verified: Dictionary = load_game(
+		staging_path
+	)
+
+	if verified["error"] != OK:
+		return verified["error"]
+
+	var primary_hash: String = (
+		FileAccess.get_sha256(path)
+	)
+
+	var staging_hash: String = (
+		FileAccess.get_sha256(staging_path)
+	)
+
+	if (
+		primary_hash.is_empty()
+		or primary_hash != staging_hash
+	):
+		return ERR_FILE_CORRUPT
+
+	return DirAccess.rename_absolute(
+		ProjectSettings.globalize_path(staging_path),
+		ProjectSettings.globalize_path(backup_path)
+	)

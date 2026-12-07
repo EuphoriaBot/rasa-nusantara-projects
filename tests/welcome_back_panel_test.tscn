@@ -1,0 +1,11 @@
+
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://tests/welcome_back_panel_test.gd" id="1"]
+
+[ext_resource type="PackedScene" path="res://scenes/ui/welcome_back_panel.tscn" id="2"]
+
+[node name="WelcomeBackPanelTest" type="Node"]
+script = ExtResource("1")
+
+[node name="WelcomeBackPanel" parent="." instance=ExtResource("2")]

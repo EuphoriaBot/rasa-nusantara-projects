@@ -22,6 +22,8 @@ var _started: bool = false
 var _active: bool = false
 var _important_save_queued: bool = false
 
+var _transaction_in_progress: bool = false
+
 var _last_error: Error = OK
 var _autosave_timer: Timer
 
@@ -31,11 +33,34 @@ func is_active() -> bool:
 	return _active
 
 
+func get_pending_offline_reward() -> Dictionary:
+	if not _active:
+		return {}
 
+	var data: Dictionary = (
+		OfflineRewardPersistence.read(
+			_base_snapshot
+		)
+	)
+
+	if data["error"] != OK:
+		return {}
+
+	var pending: Dictionary = data["pending"]
+
+	return pending.duplicate(true)
+
+
+func has_pending_offline_reward() -> bool:
+	return not get_pending_offline_reward().is_empty()
+
+
+# Session initialization
 func start_session(
 	upgrade_system: UpgradeSystem,
 	employee_system: EmployeeSystem,
-	path: String = SaveManager.SAVE_PATH
+	path: String = SaveManager.SAVE_PATH,
+	cooking_system: CookingSystem = null
 ) -> Error:
 
 	if _started:
@@ -83,6 +108,24 @@ func start_session(
 				"[SAVE] Existing progression loaded."
 			)
 
+		# Offline processing is optional until
+		# main gameplay integration.
+		if cooking_system != null:
+			var offline_error: Error = OK
+
+			if loaded.get("recovered", false):
+				# Avoid generating new earnings from
+				# a potentially outdated recovery point.
+				offline_error = save_now()
+			else:
+				offline_error = _stage_offline_reward(
+					cooking_system
+				)
+
+			if offline_error != OK:
+				_active = false
+				return offline_error
+
 	elif loaded["error"] == ERR_FILE_NOT_FOUND:
 
 		# No existing save artifacts.
@@ -112,21 +155,10 @@ func _restore_progress(
 	snapshot: Dictionary
 ) -> bool:
 
-	if not SaveData.is_valid(snapshot):
+	if not _can_restore_progress(snapshot):
 		return false
 
-	# Validate every gameplay section before restoring.
-	if not _upgrade_system.can_restore_upgrade_progress(
-		snapshot
-	):
-		return false
-
-	if not _employee_system.can_restore_employee_progress(
-		snapshot
-	):
-		return false
-
-	# Restore progression without purchase transactions.
+	# Restore without purchase transactions.
 	if not _upgrade_system.restore_upgrade_progress(
 		snapshot
 	):
@@ -137,7 +169,6 @@ func _restore_progress(
 	):
 		return false
 
-	# Restore economy after progression is ready.
 	if not GameState.restore_economy_progress(snapshot):
 		return false
 
@@ -172,13 +203,253 @@ func capture_progress() -> Dictionary:
 	if not SaveData.is_valid(snapshot):
 		return {}
 
-	return snapshot
+	# Preserve authoritative offline reward data.
+	var combined: Dictionary = (
+		OfflineRewardPersistence.carry_forward(
+			snapshot,
+			_base_snapshot
+		)
+	)
+
+	if combined["error"] != OK:
+		return {}
+
+	return combined["snapshot"]
+
+
+# Offline reward preparation
+func _stage_offline_reward(
+	cooking_system: CookingSystem
+) -> Error:
+
+	if not _active:
+		return ERR_UNCONFIGURED
+
+	# Preserve any existing unclaimed reward.
+	if has_pending_offline_reward():
+		return OK
+
+	var saved_timestamp: int = int(
+		_base_snapshot["saved_at_unix"]
+	)
+
+	var current_timestamp: int = int(
+		Time.get_unix_time_from_system()
+	)
+
+	var baseline: int = (
+		OfflineRewardPersistence.get_baseline(
+			_base_snapshot,
+			saved_timestamp
+		)
+	)
+
+	if baseline < 0:
+		return _report_save_error(ERR_INVALID_DATA)
+
+	# Estimate using restored gameplay configuration.
+	var estimate: Dictionary = (
+		OfflineEarningsSystem.estimate(
+			baseline,
+			current_timestamp,
+			_employee_system,
+			cooking_system
+		)
+	)
+
+	if estimate["error"] != OK:
+		return _report_save_error(
+			estimate["error"]
+		)
+
+	var staged: Dictionary = (
+		OfflineRewardPersistence.stage_reward(
+			_base_snapshot,
+			saved_timestamp,
+			current_timestamp,
+			estimate
+		)
+	)
+
+	if staged["error"] != OK:
+		return _report_save_error(
+			staged["error"]
+		)
+
+	# Persist the reward before exposing it to the UI.
+	var save_error: Error = _commit_snapshot(
+		staged["snapshot"]
+	)
+
+	if save_error != OK:
+		return _report_save_error(save_error)
+
+	if has_pending_offline_reward():
+		print("[OFFLINE] Pending reward saved.")
+
+	return OK
+
+
+# Offline reward claim transaction
+func try_claim_offline_reward() -> Error:
+	if not _active:
+		return ERR_UNCONFIGURED
+
+	if _transaction_in_progress:
+		return ERR_BUSY
+
+	if not has_pending_offline_reward():
+		return ERR_UNAVAILABLE
+
+	_transaction_in_progress = true
+
+	var error: Error = _execute_offline_claim()
+
+	_transaction_in_progress = false
+
+	if error != OK:
+		return _report_save_error(error)
+
+	return OK
+
+
+func _execute_offline_claim() -> Error:
+	# Capture the latest economy and progression.
+	var snapshot: Dictionary = capture_progress()
+
+	if snapshot.is_empty():
+		return ERR_INVALID_DATA
+
+	# Clear the reward only in the transaction candidate.
+	var prepared: Dictionary = (
+		OfflineRewardPersistence.prepare_claim(
+			snapshot
+		)
+	)
+
+	if prepared["error"] != OK:
+		return prepared["error"]
+
+	var claim := OfflineRewardClaim.new()
+
+	var configure_error: Error = claim.configure(
+		prepared["estimate"]
+	)
+
+	if configure_error != OK:
+		return configure_error
+
+	# Credit the economy and clear the reward
+	# in the same persisted snapshot.
+	var result: Dictionary = claim.try_claim(
+		prepared["snapshot"],
+		_commit_snapshot
+	)
+
+	if result["error"] != OK:
+		return result["error"]
+
+	# The disk transaction has committed.
+	# Synchronize runtime economy without adding money twice.
+	if not GameState.restore_economy_progress(
+		_base_snapshot
+	):
+		# Fail closed rather than overwriting committed data.
+		_active = false
+
+		if is_instance_valid(_autosave_timer):
+			_autosave_timer.stop()
+
+		push_error(
+			"Committed offline reward could not be "
+			+ "restored. Restart the game."
+		)
+
+		return ERR_INVALID_DATA
+
+	# Refresh the backup with the committed claim.
+	var backup_error: Error = (
+		SaveManager.refresh_backup(_save_path)
+	)
+
+	if backup_error != OK:
+		# The primary transaction already succeeded.
+		# Do not allow another claim.
+		push_warning(
+			"Offline claim committed, but backup "
+			+ "refresh failed: "
+			+ error_string(backup_error)
+		)
+
+	print(
+		"[OFFLINE] Reward claimed: Rp ",
+		result["credited_amount"]
+	)
+
+	return OK
+
+
+# Shared snapshot commit
+func _commit_snapshot(
+	candidate: Dictionary
+) -> Error:
+
+	if not _active:
+		return ERR_UNCONFIGURED
+
+	if not SaveData.is_valid(candidate):
+		return ERR_INVALID_DATA
+
+	var snapshot: Dictionary = (
+		candidate.duplicate(true)
+	)
+
+	# Keep the save timestamp consistent in memory
+	# and on disk. Do not move it backwards.
+	var previous_timestamp: int = int(
+		_base_snapshot.get("saved_at_unix", 0)
+	)
+
+	var current_timestamp: int = int(
+		Time.get_unix_time_from_system()
+	)
+
+	snapshot["saved_at_unix"] = maxi(
+		previous_timestamp,
+		current_timestamp
+	)
+
+	var validated: Dictionary = (
+		OfflineRewardPersistence.read(snapshot)
+	)
+
+	if validated["error"] != OK:
+		return validated["error"]
+
+	var save_error: Error = SaveManager.save_game(
+		snapshot,
+		_save_path,
+		true
+	)
+
+	if save_error != OK:
+		return save_error
+
+	# Replace the authoritative snapshot only
+	# after the save has succeeded.
+	_base_snapshot = snapshot.duplicate(true)
+	_last_error = OK
+
+	return OK
 
 
 # Save operation
 func save_now() -> Error:
 	if not _active:
 		return ERR_UNCONFIGURED
+
+	if _transaction_in_progress:
+		return ERR_BUSY
 
 	_important_save_queued = false
 
@@ -187,16 +458,12 @@ func save_now() -> Error:
 	if snapshot.is_empty():
 		return _report_save_error(ERR_INVALID_DATA)
 
-	var save_error: Error = SaveManager.save_game(
-		snapshot,
-		_save_path
+	var save_error: Error = _commit_snapshot(
+		snapshot
 	)
 
 	if save_error != OK:
 		return _report_save_error(save_error)
-
-	_base_snapshot = snapshot.duplicate(true)
-	_last_error = OK
 
 	print("[SAVE] Progress saved successfully.")
 
@@ -292,6 +559,13 @@ func _can_restore_progress(
 	if not SaveData.is_valid(snapshot):
 		return false
 
+	var offline_data: Dictionary = (
+		OfflineRewardPersistence.read(snapshot)
+	)
+
+	if offline_data["error"] != OK:
+		return false
+
 	if not _upgrade_system.can_restore_upgrade_progress(
 		snapshot
 	):
@@ -303,3 +577,23 @@ func _can_restore_progress(
 		return false
 
 	return true
+
+
+# Process offline earnings when the application
+# returns from a suspended state.
+func process_offline_resume(
+	cooking_system: CookingSystem
+) -> Error:
+
+	if not _active:
+		return ERR_UNCONFIGURED
+
+	if _transaction_in_progress:
+		return ERR_BUSY
+
+	if not is_instance_valid(cooking_system):
+		return ERR_INVALID_PARAMETER
+
+	return _stage_offline_reward(
+		cooking_system
+	)
