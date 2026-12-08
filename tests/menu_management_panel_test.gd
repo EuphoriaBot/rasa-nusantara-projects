@@ -11,28 +11,42 @@ const MENU_SCENE = preload(
 
 
 func _ready() -> void:
-	# Prepare isolated runtime economy for UI preview.
-	var snapshot: Dictionary = SaveData.create_default()
-
-	snapshot["economy"]["money"] = 500000
-	snapshot["business"]["level"] = 3
-
-	assert(SaveData.is_valid(snapshot))
-
-	assert(
-		GameState.restore_economy_progress(snapshot)
+	# Preserve actual player economy.
+	var original_snapshot: Dictionary = (
+		GameState.capture_economy_progress(
+			SaveData.create_default()
+		)
 	)
 
-	# Initialize product unlock system.
-	var unlock_system := ProductUnlockSystem.new()
+	assert(not original_snapshot.is_empty())
 
+	# Isolated test balance.
+	_set_test_economy(400000, 3)
+
+	var unlock_system := ProductUnlockSystem.new()
 	add_child(unlock_system)
 
+	assert(unlock_system.setup(CATALOG_DATA))
+
+	# Prepare products for menu testing.
+	assert(unlock_system.unlock_product("es_jeruk"))
+	assert(unlock_system.unlock_product("kopi_tubruk"))
+	assert(unlock_system.unlock_product("nasi_goreng"))
+
+	# Initialize active menu system.
+	var menu_system := ProductMenuSystem.new()
+	add_child(menu_system)
+
 	assert(
-		unlock_system.setup(CATALOG_DATA)
+		menu_system.setup(
+			CATALOG_DATA,
+			unlock_system,
+			["drink_counter"],
+			2
+		)
 	)
 
-	# Instantiate menu scene.
+	# Instantiate UI.
 	var panel: MenuManagementPanel = (
 		MENU_SCENE.instantiate()
 	)
@@ -43,7 +57,8 @@ func _ready() -> void:
 	assert(
 		panel.configure(
 			CATALOG_DATA,
-			unlock_system
+			unlock_system,
+			menu_system
 		)
 	)
 
@@ -62,87 +77,63 @@ func _ready() -> void:
 	print("[PASS] Menu panel opening")
 
 	# Test 4: Product collection.
-	assert(
-		panel.get_visible_product_count() == 6
-	)
+	assert(panel.get_visible_product_count() == 6)
 
 	print("[PASS] Product collection display")
 
 	# Test 5: Drink category.
-	assert(
-		panel.set_category_filter("drink")
-	)
-
-	assert(
-		panel.get_visible_product_count() == 3
-	)
+	assert(panel.set_category_filter("drink"))
+	assert(panel.get_visible_product_count() == 3)
 
 	print("[PASS] Drink category filtering")
 
 	# Test 6: Food category.
-	assert(
-		panel.set_category_filter("food")
-	)
-
-	assert(
-		panel.get_visible_product_count() == 3
-	)
+	assert(panel.set_category_filter("food"))
+	assert(panel.get_visible_product_count() == 3)
 
 	print("[PASS] Food category filtering")
 
-	# Test 7: Invalid category rejection.
+	# Test 7: Invalid category.
 	assert(
 		not panel.set_category_filter("unknown")
 	)
 
-	assert(
-		panel.get_visible_product_count() == 3
-	)
+	assert(panel.get_visible_product_count() == 3)
 
 	print("[PASS] Invalid category protection")
 
-	# Test 8: Product search.
+	# Test 8: Search.
 	panel.set_category_filter("all")
 	panel.set_search_query("goreng")
 
-	assert(
-		panel.get_visible_product_count() == 2
-	)
+	assert(panel.get_visible_product_count() == 2)
 
 	print("[PASS] Product search")
 
-	# Test 9: Search and category combination.
+	# Test 9: Combined filtering.
 	panel.set_category_filter("food")
 
-	assert(
-		panel.get_visible_product_count() == 2
-	)
+	assert(panel.get_visible_product_count() == 2)
 
 	print("[PASS] Combined search and category filtering")
 
-	# Test 10: Empty search results.
+	# Test 10: Empty results.
 	panel.set_category_filter("drink")
 
-	assert(
-		panel.get_visible_product_count() == 0
-	)
+	assert(panel.get_visible_product_count() == 0)
 
 	print("[PASS] Empty search result handling")
 
-	# Test 11: Search reset.
+	# Test 11: Reset search.
 	panel.set_category_filter("all")
 	panel.set_search_query("")
 
-	assert(
-		panel.get_visible_product_count() == 6
-	)
+	assert(panel.get_visible_product_count() == 6)
 
 	print("[PASS] Search reset")
 
 	# Test 12: Product selection.
-	assert(
-		panel.select_product("nasi_goreng")
-	)
+	assert(panel.select_product("nasi_goreng"))
 
 	assert(
 		panel.get_selected_product_id()
@@ -151,7 +142,7 @@ func _ready() -> void:
 
 	print("[PASS] Product detail selection")
 
-	# Test 13: Unknown product selection.
+	# Test 13: Unknown selection.
 	assert(
 		not panel.select_product("unknown_product")
 	)
@@ -163,45 +154,141 @@ func _ready() -> void:
 
 	print("[PASS] Unknown product selection protection")
 
-	# Test 14: Unlock state integration.
-	assert(
-		unlock_system.is_unlocked("es_teh")
-	)
-
-	assert(
-		not unlock_system.is_unlocked("nasi_goreng")
-	)
+	# Test 14: Unlock integration.
+	assert(unlock_system.is_unlocked("es_teh"))
+	assert(unlock_system.is_unlocked("es_jeruk"))
+	assert(not unlock_system.is_unlocked("bakso"))
 
 	print("[PASS] Product unlock state integration")
 
-	# Test 15: Unlock collection synchronization.
-	assert(
-		unlock_system.get_unlocked_count() == 1
-	)
+	# Test 15: Initial active menu.
+	assert(menu_system.is_product_active("es_teh"))
+	assert(menu_system.get_active_count() == 1)
 
-	assert(
-		unlock_system.get_locked_count() == 5
-	)
+	print("[PASS] Initial active menu synchronization")
 
-	print("[PASS] Product collection synchronization")
-
-	# Test 16: Close menu.
+	# Test 16: Close panel.
 	panel.close_panel()
 
 	assert(not panel.visible)
 
 	print("[PASS] Menu panel closing")
 
-	# Test 17: Reopen menu.
+	# Test 17: Reopen panel.
 	panel.open_panel()
 
 	assert(panel.visible)
 
 	print("[PASS] Menu panel reopening")
 
-	# Leave menu open for visual inspection.
-	panel.select_product("nasi_goreng")
+	# Test 18: Select unlocked product.
+	assert(panel.select_product("es_jeruk"))
+
+	var active_button: Button = (
+		panel.find_child(
+			"ActiveMenuButton",
+			true,
+			false
+		) as Button
+	)
+
+	assert(active_button != null)
+	assert(active_button.visible)
+	assert(not active_button.disabled)
+
+	print("[PASS] Active menu button availability")
+
+	# Test 19: Activate product from UI.
+	active_button.pressed.emit()
+
+	assert(menu_system.is_product_active("es_jeruk"))
+
+	print("[PASS] Menu activation through UI")
+
+	# Test 20: Active menu capacity.
+	assert(menu_system.get_active_count() == 2)
+	assert(menu_system.get_remaining_slots() == 0)
+
+	print("[PASS] Menu capacity synchronization")
+
+	# Test 21: Capacity prevents additional activation.
+	assert(panel.select_product("kopi_tubruk"))
+
+	assert(active_button.disabled)
+
+	print("[PASS] Menu capacity protection")
+
+	# Test 22: Station requirement.
+	assert(panel.select_product("nasi_goreng"))
+
+	assert(active_button.disabled)
+
+	var preview: Dictionary = (
+		menu_system.get_activation_preview("nasi_goreng")
+	)
+
+	assert(
+		preview["reason"]
+		== ProductMenuSystem.REASON_STATION_UNAVAILABLE
+	)
+
+	print("[PASS] Production station restriction")
+
+	# Test 23: Deactivate existing product.
+	assert(panel.select_product("es_jeruk"))
+	assert(not active_button.disabled)
+
+	active_button.pressed.emit()
+
+	assert(not menu_system.is_product_active("es_jeruk"))
+
+	print("[PASS] Menu deactivation through UI")
+
+	# Test 24: Last active menu protection.
+	assert(panel.select_product("es_teh"))
+
+	assert(active_button.disabled)
+
+	print("[PASS] Last active menu protection")
+
+	# Test 25: Active menu collection.
+	var active_ids: Array[String] = (
+		menu_system.get_active_product_ids()
+	)
+
+	assert(active_ids.size() == 1)
+	assert(active_ids.has("es_teh"))
+
+	print("[PASS] Active menu collection")
+
+	# Test 26: Original economy restoration.
+	assert(
+		GameState.restore_economy_progress(
+			original_snapshot
+		)
+	)
+
+	print("[PASS] Original economy restoration")
 
 	print(
 		"[SUCCESS] All MenuManagementPanel tests passed!"
+	)
+	
+
+func _set_test_economy(
+	money: int,
+	business_level: int
+) -> void:
+
+	var snapshot: Dictionary = SaveData.create_default()
+
+	snapshot["economy"]["money"] = money
+	snapshot["economy"]["total_earnings"] = 12345
+
+	snapshot["business"]["level"] = business_level
+
+	assert(SaveData.is_valid(snapshot))
+
+	assert(
+		GameState.restore_economy_progress(snapshot)
 	)

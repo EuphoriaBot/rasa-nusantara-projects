@@ -21,6 +21,7 @@ const COLOR_RED := Color("#A54D3C")
 # Data dependencies
 var _catalog: ProductCatalog
 var _unlock_system: ProductUnlockSystem
+var _menu_system: ProductMenuSystem
 
 # Runtime UI state
 var _selected_product_id: String = ""
@@ -48,6 +49,7 @@ var _unlock_button: Button
 
 var _category_buttons: Dictionary = {}
 
+var _active_button: Button
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -63,13 +65,15 @@ func _ready() -> void:
 
 func configure(
 	catalog: ProductCatalog,
-	unlock_system: ProductUnlockSystem
+	unlock_system: ProductUnlockSystem,
+	menu_system: ProductMenuSystem
 ) -> bool:
 
 	if (
 		_catalog != null
 		or catalog == null
 		or unlock_system == null
+		or menu_system == null
 	):
 		return false
 
@@ -79,8 +83,12 @@ func configure(
 	if not unlock_system.is_initialized():
 		return false
 
+	if not menu_system.is_initialized():
+		return false
+
 	_catalog = catalog
 	_unlock_system = unlock_system
+	_menu_system = menu_system
 
 	if not _unlock_system.product_unlocked.is_connected(
 		_on_product_unlocked
@@ -94,6 +102,13 @@ func configure(
 	):
 		_unlock_system.unlock_rejected.connect(
 			_on_unlock_rejected
+		)
+
+	if not _menu_system.menu_changed.is_connected(
+		_on_menu_changed
+	):
+		_menu_system.menu_changed.connect(
+			_on_menu_changed
 		)
 
 	if not GameState.money_changed.is_connected(
@@ -115,7 +130,6 @@ func configure(
 	_refresh_all()
 
 	return true
-
 
 # --------------------------------------------------
 # Public API
@@ -772,6 +786,40 @@ func _build_detail_page(parent: PanelContainer) -> void:
 
 	column.add_child(_unlock_button)
 
+		# Active selling menu button.
+	_active_button = _make_button(
+		"JADIKAN MENU AKTIF",
+		Vector2(0, 29)
+	)
+
+	_active_button.name = "ActiveMenuButton"
+
+	_active_button.size_flags_horizontal = (
+		Control.SIZE_EXPAND_FILL
+	)
+
+	_active_button.add_theme_stylebox_override(
+		"normal",
+		_make_stylebox(
+			COLOR_GREEN,
+			COLOR_INK,
+			2,
+			4
+		)
+	)
+
+	_active_button.add_theme_color_override(
+		"font_color",
+		COLOR_PAPER
+	)
+
+	_active_button.pressed.connect(
+		_on_active_button_pressed
+	)
+
+	_active_button.visible = false
+
+	column.add_child(_active_button)
 
 func _add_info_row(
 	parent: VBoxContainer,
@@ -852,6 +900,12 @@ func _create_product_card(
 
 	var opened: bool = (
 		_unlock_system.is_unlocked(
+			product.product_id
+		)
+	)
+
+	var active: bool = (
+		_menu_system.is_product_active(
 			product.product_id
 		)
 	)
@@ -955,10 +1009,20 @@ func _create_product_card(
 	emblem.add_child(emblem_label)
 	top.add_child(emblem)
 
+	var status_text: String = "TERKUNCI"
+	var status_color: Color = COLOR_MUTED
+
+	if active:
+		status_text = "DIJUAL"
+		status_color = COLOR_GREEN
+	elif opened:
+		status_text = "DIMILIKI"
+		status_color = COLOR_TEXT
+
 	var status := _make_label(
-		"TERBUKA" if opened else "TERKUNCI",
+		status_text,
 		8,
-		COLOR_GREEN if opened else COLOR_MUTED,
+		status_color,
 		HORIZONTAL_ALIGNMENT_RIGHT
 	)
 
@@ -1134,12 +1198,18 @@ func _refresh_grid() -> void:
 	)
 
 	_count_label.text = (
-		"%d RESEP DITEMUKAN" % products.size()
+        "%d RESEP • %d MENU DIJUAL / %d SLOT"
+		% [
+			products.size(),
+			_menu_system.get_active_count(),
+			_menu_system.get_max_active_slots()
+		]
 	)
 
 	for product in products:
 		var card := _create_product_card(product)
 		_grid.add_child(card)
+
 
 
 func _refresh_detail() -> void:
@@ -1149,17 +1219,20 @@ func _refresh_detail() -> void:
 		_detail_mark.text = "RN"
 
 		_detail_description.text = (
-			"Coba gunakan kategori atau kata pencarian lain."
+			"Coba gunakan kategori atau pencarian lain."
 		)
 
 		_detail_price_value.text = "-"
 		_detail_duration_value.text = "-"
 		_detail_station_value.text = "-"
 		_detail_level_value.text = "-"
+
 		_detail_status.text = ""
 
 		_unlock_button.disabled = true
 		_unlock_button.text = "TIDAK ADA MENU"
+
+		_active_button.visible = false
 
 		return
 
@@ -1181,9 +1254,7 @@ func _refresh_detail() -> void:
 	_detail_title.text = product.display_name
 	_detail_mark.text = _get_product_mark(product)
 
-	_detail_description.text = (
-		product.description
-	)
+	_detail_description.text = product.description
 
 	_detail_price_value.text = (
 		_format_money(product.sale_price)
@@ -1203,52 +1274,89 @@ func _refresh_detail() -> void:
 		"Level %d" % product.required_business_level
 	)
 
-	# Check current unlock requirements.
-	if _unlock_system.is_unlocked(
+	_active_button.visible = false
+
+	# Locked recipes.
+	if not _unlock_system.is_unlocked(
 		product.product_id
 	):
-		_unlock_button.disabled = true
-		_unlock_button.text = "RESEP DIMILIKI"
-
-		_detail_status.text = (
-			_feedback_text
-			if not _feedback_text.is_empty()
-			else "Resep sudah menjadi koleksi pemain."
-		)
-
-		_detail_status.add_theme_color_override(
-			"font_color",
-			COLOR_GREEN
-		)
-
-		return
-
-	var preview: Dictionary = (
-		_unlock_system.get_unlock_preview(
-			product.product_id
-		)
-	)
-
-	var can_unlock: bool = bool(
-		preview.get("can_unlock", false)
-	)
-
-	if can_unlock:
 		_unlock_button.disabled = false
 
-		if product.unlock_cost == 0:
-			_unlock_button.text = "BUKA RESEP • GRATIS"
-		else:
+		var preview: Dictionary = (
+			_unlock_system.get_unlock_preview(
+				product.product_id
+			)
+		)
+
+		var can_unlock: bool = bool(
+			preview.get("can_unlock", false)
+		)
+
+		if can_unlock:
 			_unlock_button.text = (
 				"BUKA RESEP • "
 				+ _format_money(product.unlock_cost)
 			)
 
-		_detail_status.text = (
-			_feedback_text
-			if not _feedback_text.is_empty()
-			else "Persyaratan terpenuhi. Resep siap dibuka."
+			_detail_status.text = (
+				"Persyaratan terpenuhi. Resep siap dibuka."
+			)
+
+			_detail_status.add_theme_color_override(
+				"font_color",
+				COLOR_GREEN
+			)
+
+		else:
+			_unlock_button.disabled = true
+
+			_unlock_button.text = (
+				"PERSYARATAN BELUM TERPENUHI"
+			)
+
+			_detail_status.text = _get_rejection_message(
+				str(preview.get("reason", "")),
+				int(preview.get("required_business_level", 1))
+			)
+
+			_detail_status.add_theme_color_override(
+				"font_color",
+				COLOR_RED
+			)
+
+		return
+
+	# Already owned.
+	_unlock_button.disabled = true
+	_unlock_button.text = "RESEP DIMILIKI"
+
+	_active_button.visible = true
+
+	if _menu_system.is_product_active(
+		product.product_id
+	):
+		_active_button.disabled = (
+			not _menu_system.can_deactivate_product(
+				product.product_id
+			)
 		)
+
+		_active_button.text = "HENTIKAN PENJUALAN"
+
+		if _active_button.disabled:
+			_detail_status.text = (
+				"Minimal satu menu harus tetap dijual."
+			)
+		elif not _menu_system.is_station_available(
+			product.production_station_id
+		):
+			_detail_status.text = (
+				"Menu dipilih, tetapi peralatannya tidak tersedia."
+			)
+		else:
+			_detail_status.text = (
+				"Menu ini sedang tersedia bagi pelanggan."
+			)
 
 		_detail_status.add_theme_color_override(
 			"font_color",
@@ -1256,18 +1364,93 @@ func _refresh_detail() -> void:
 		)
 
 	else:
-		_unlock_button.disabled = true
-		_unlock_button.text = "PERSYARATAN BELUM TERPENUHI"
+		var activation_preview: Dictionary = (
+			_menu_system.get_activation_preview(
+				product.product_id
+			)
+		)
 
-		_detail_status.text = _get_rejection_message(
-            str(preview.get("reason", "")),
-            int(preview.get("required_business_level", 1))
-        )
+		var can_activate: bool = bool(
+			activation_preview.get(
+				"can_activate",
+				false
+			)
+		)
+
+		_active_button.disabled = not can_activate
+
+		_active_button.text = (
+			"JADIKAN MENU AKTIF"
+			if can_activate
+			else "TIDAK DAPAT DIAKTIFKAN"
+		)
+
+		if can_activate:
+			_detail_status.text = (
+				"Resep siap ditambahkan ke daftar menu jual."
+			)
+		else:
+			_detail_status.text = (
+				_get_activation_message(
+					str(
+						activation_preview.get(
+							"reason",
+							""
+						)
+					)
+				)
+			)
 
 		_detail_status.add_theme_color_override(
 			"font_color",
-			COLOR_RED
+			COLOR_RED if not can_activate else COLOR_GREEN
 		)
+
+
+func _get_activation_message(reason: String) -> String:
+	match reason:
+		ProductMenuSystem.REASON_PRODUCT_LOCKED:
+			return "Resep harus dibuka terlebih dahulu."
+
+		ProductMenuSystem.REASON_STATION_UNAVAILABLE:
+			return "Butuh peralatan produksi yang sesuai."
+
+		ProductMenuSystem.REASON_MENU_CAPACITY:
+			return "Slot menu penuh. Hentikan penjualan menu lain."
+
+		ProductMenuSystem.REASON_ALREADY_ACTIVE:
+			return "Menu sudah sedang dijual."
+
+		ProductMenuSystem.REASON_PRODUCT_NOT_FOUND:
+			return "Data menu tidak ditemukan."
+
+		_:
+			return "Menu belum dapat diaktifkan."
+
+
+func _on_active_button_pressed() -> void:
+	if _selected_product_id.is_empty():
+		return
+
+	if _menu_system.is_product_active(
+		_selected_product_id
+	):
+		_menu_system.deactivate_product(
+			_selected_product_id
+		)
+	else:
+		_menu_system.set_product_active(
+			_selected_product_id
+		)
+
+	_refresh_all()
+
+
+func _on_menu_changed(
+	_active_ids: Array[String]
+) -> void:
+	_feedback_text = ""
+	_refresh_all()
 
 
 # --------------------------------------------------
