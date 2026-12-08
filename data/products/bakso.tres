@@ -1,0 +1,17 @@
+
+[gd_resource type="Resource" script_class="ProductData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/product_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+product_id = "bakso"
+display_name = "Bakso"
+category = "food"
+description = "Bola daging dengan kuah gurih, mi dan taburan bawang goreng."
+sale_price = 20000
+base_cooking_duration = 6.0
+production_station_id = "boiling_pot"
+starts_unlocked = false
+unlock_cost = 250000
+required_business_level = 3

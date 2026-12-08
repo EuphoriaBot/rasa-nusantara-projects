@@ -1,0 +1,17 @@
+
+[gd_resource type="Resource" script_class="ProductData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/product_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+product_id = "pisang_goreng"
+display_name = "Pisang Goreng"
+category = "food"
+description = "Pisang berbalut adonan renyah yang nikmat disantap saat hangat."
+sale_price = 12000
+base_cooking_duration = 5.0
+production_station_id = "fryer"
+starts_unlocked = false
+unlock_cost = 75000
+required_business_level = 2
