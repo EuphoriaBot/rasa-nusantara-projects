@@ -13,6 +13,8 @@ var autosave_interval: float = AUTOSAVE_INTERVAL
 # Dependencies
 var _upgrade_system: UpgradeSystem
 var _employee_system: EmployeeSystem
+var _product_unlock_system: ProductUnlockSystem
+var _product_menu_system: ProductMenuSystem
 
 # Runtime state
 var _save_path: String = SaveManager.SAVE_PATH
@@ -60,7 +62,9 @@ func start_session(
 	upgrade_system: UpgradeSystem,
 	employee_system: EmployeeSystem,
 	path: String = SaveManager.SAVE_PATH,
-	cooking_system: CookingSystem = null
+	cooking_system: CookingSystem = null,
+	product_unlock_system: ProductUnlockSystem = null,
+	product_menu_system: ProductMenuSystem = null
 ) -> Error:
 
 	if _started:
@@ -74,8 +78,25 @@ func start_session(
 	):
 		return ERR_UNCONFIGURED
 
+	# Product persistence is optional for legacy/test callers, but both
+	# systems must be supplied together and initialized before the session.
+	if (
+		(product_unlock_system == null)
+		!= (product_menu_system == null)
+	):
+		return ERR_INVALID_PARAMETER
+
+	if product_unlock_system != null:
+		if (
+			not product_unlock_system.is_initialized()
+			or not product_menu_system.is_initialized()
+		):
+			return ERR_UNCONFIGURED
+
 	_upgrade_system = upgrade_system
 	_employee_system = employee_system
+	_product_unlock_system = product_unlock_system
+	_product_menu_system = product_menu_system
 	_save_path = path
 
 	# Load or recover existing progression.
@@ -169,6 +190,18 @@ func _restore_progress(
 	):
 		return false
 
+	if _product_unlock_system != null:
+		if not _product_unlock_system.restore_product_progress(
+			snapshot
+		):
+			return false
+
+	if _product_menu_system != null:
+		if not _product_menu_system.restore_menu_progress(
+			snapshot
+		):
+			return false
+
 	if not GameState.restore_economy_progress(snapshot):
 		return false
 
@@ -199,6 +232,25 @@ func capture_progress() -> Dictionary:
 	snapshot = _employee_system.capture_employee_progress(
 		snapshot
 	)
+
+	if snapshot.is_empty():
+		return {}
+
+	if _product_unlock_system != null:
+		snapshot = _product_unlock_system.capture_product_progress(
+			snapshot
+		)
+
+		if snapshot.is_empty():
+			return {}
+
+	if _product_menu_system != null:
+		snapshot = _product_menu_system.capture_menu_progress(
+			snapshot
+		)
+
+		if snapshot.is_empty():
+			return {}
 
 	if not SaveData.is_valid(snapshot):
 		return {}
@@ -495,13 +547,35 @@ func _on_autosave_timeout() -> void:
 
 # Important gameplay events
 func _connect_gameplay_signals() -> void:
-	_upgrade_system.upgrade_purchased.connect(
+	if not _upgrade_system.upgrade_purchased.is_connected(
 		_on_upgrade_purchased
-	)
+	):
+		_upgrade_system.upgrade_purchased.connect(
+			_on_upgrade_purchased
+		)
 
-	_employee_system.employee_hired.connect(
+	if not _employee_system.employee_hired.is_connected(
 		_on_employee_hired
-	)
+	):
+		_employee_system.employee_hired.connect(
+			_on_employee_hired
+		)
+
+	if _product_unlock_system != null:
+		if not _product_unlock_system.product_unlocked.is_connected(
+			_on_product_unlocked
+		):
+			_product_unlock_system.product_unlocked.connect(
+				_on_product_unlocked
+			)
+
+	if _product_menu_system != null:
+		if not _product_menu_system.menu_changed.is_connected(
+			_on_menu_changed
+		):
+			_product_menu_system.menu_changed.connect(
+				_on_menu_changed
+			)
 
 
 func _on_upgrade_purchased(
@@ -512,6 +586,19 @@ func _on_upgrade_purchased(
 
 
 func _on_employee_hired() -> void:
+	_queue_important_save()
+
+
+func _on_product_unlocked(
+	_product_id: String,
+	_remaining_balance: int
+) -> void:
+	_queue_important_save()
+
+
+func _on_menu_changed(
+	_active_product_ids: Array[String]
+) -> void:
 	_queue_important_save()
 
 
@@ -575,6 +662,18 @@ func _can_restore_progress(
 		snapshot
 	):
 		return false
+
+	if _product_unlock_system != null:
+		if not _product_unlock_system.can_restore_product_progress(
+			snapshot
+		):
+			return false
+
+	if _product_menu_system != null:
+		if not _product_menu_system.can_restore_menu_progress(
+			snapshot
+		):
+			return false
 
 	return true
 

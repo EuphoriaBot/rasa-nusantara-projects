@@ -1,6 +1,10 @@
 
 extends Node
 
+const PRODUCT_CATALOG: ProductCatalog = preload(
+	"res://data/products/product_catalog.tres"
+)
+
 # Gameplay dependencies
 @onready var _food_cart: FoodCart = $World/CartSpawn/FoodCart
 @onready var _cooking_system: CookingSystem = $CookingSystem
@@ -29,6 +33,10 @@ extends Node
 var _save_session: SaveSession
 var _save_dialog: AcceptDialog
 
+# Product progression
+var _product_unlock_system: ProductUnlockSystem
+var _product_menu_system: ProductMenuSystem
+
 # Offline modal state
 var _offline_modal_open: bool = false
 var _previous_pause_state: bool = false
@@ -42,6 +50,51 @@ var _background_previous_pause: bool = false
 const DEBUG_DESKTOP_LIFECYCLE: bool = false
 
 func _ready() -> void:
+
+	# Initialize product unlock system.
+	_product_unlock_system = ProductUnlockSystem.new()
+	_product_unlock_system.name = "ProductUnlockSystem"
+
+	add_child(_product_unlock_system)
+
+	if not _product_unlock_system.setup(PRODUCT_CATALOG):
+		push_error("Failed to initialize ProductUnlockSystem.")
+
+		get_tree().paused = true
+
+		call_deferred(
+			"_show_save_issue",
+			ERR_UNCONFIGURED,
+			true
+		)
+
+		return
+
+
+	# Initialize product menu system.
+	_product_menu_system = ProductMenuSystem.new()
+	_product_menu_system.name = "ProductMenuSystem"
+
+	add_child(_product_menu_system)
+
+	if not _product_menu_system.setup(
+		PRODUCT_CATALOG,
+		_product_unlock_system,
+		["drink_counter"],
+		3
+	):
+		push_error("Failed to initialize ProductMenuSystem.")
+
+		get_tree().paused = true
+
+		call_deferred(
+			"_show_save_issue",
+			ERR_UNCONFIGURED,
+			true
+		)
+
+		return
+
 	# Initialize persistence before gameplay.
 	_save_session = SaveSession.new()
 	_save_session.name = "SaveSession"
@@ -53,7 +106,9 @@ func _ready() -> void:
 			_upgrade_system,
 			_employee_system,
 			SaveManager.SAVE_PATH,
-			_cooking_system
+			_cooking_system,
+			_product_unlock_system,
+			_product_menu_system
 		)
 	)
 
