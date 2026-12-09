@@ -17,6 +17,7 @@
 [ext_resource type="Script" uid="uid://bb5juhlif03ff" path="res://scripts/systems/employee_system.gd" id="10_ouso4"]
 [ext_resource type="Resource" uid="uid://tr3ow2hq6xy1" path="res://data/employees/mas_joko.tres" id="11_blune"]
 [ext_resource type="Script" uid="uid://c5fv544eoysd5" path="res://scripts/systems/automation_system.gd" id="12_blune"]
+[ext_resource type="PackedScene" path="res://scenes/ui/menu_management_panel.tscn" id="13_menu"]
 
 [node name="Main" type="Node" unique_id=989391573]
 script = ExtResource("1_6q06x")
@@ -112,8 +113,24 @@ anchors_preset = 6
 
 [node name="EmployeeRecruitment" parent="UI" unique_id=2093337313 instance=ExtResource("6_th5th")]
 
+[node name="MenuButton" type="Button" parent="UI"]
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -148.0
+offset_top = -52.0
+offset_right = -20.0
+offset_bottom = -16.0
+grow_horizontal = 0
+grow_vertical = 0
+text = "BUKU MENU"
+
 [node name="WelcomeBackPanel" parent="UI" unique_id=1987352268 instance=ExtResource("10_nvumn")]
 process_mode = 3
+
+[node name="MenuManagementPanel" parent="UI" instance=ExtResource("13_menu")]
 
 [node name="CustomerSystem" parent="." unique_id=1991368676 instance=ExtResource("2_iuonh")]
 

@@ -23,6 +23,10 @@ const PRODUCT_CATALOG: ProductCatalog = preload(
 @onready var _welcome_back_panel: WelcomeBackPanel = (
 	$UI/WelcomeBackPanel
 )
+@onready var _menu_management_panel: MenuManagementPanel = (
+	$UI/MenuManagementPanel
+)
+@onready var _menu_button: Button = $UI/MenuButton
 
 # Visual effects
 @onready var _income_spawn: Marker2D = (
@@ -127,6 +131,29 @@ func _ready() -> void:
 		_on_save_failed
 	)
 
+	# Configure the menu UI only after SaveSession has restored
+	# unlocked recipes and active menu selections.
+	var menu_panel_configured: bool = (
+		_menu_management_panel.configure(
+			PRODUCT_CATALOG,
+			_product_unlock_system,
+			_product_menu_system
+		)
+	)
+
+	if menu_panel_configured:
+		_menu_button.pressed.connect(
+			_on_menu_button_pressed
+		)
+
+		_configure_menu_button_style()
+	else:
+		_menu_button.disabled = true
+
+		push_error(
+			"Failed to configure MenuManagementPanel."
+		)
+
 	# Handle application shutdown manually.
 	get_tree().set_auto_accept_quit(false)
 	get_tree().set_quit_on_go_back(false)
@@ -227,6 +254,66 @@ func _on_upgrade_requested() -> void:
 		_upgrade_panel.hide()
 	else:
 		_upgrade_panel.show_panel()
+
+
+func _on_menu_button_pressed() -> void:
+	if _offline_modal_open or _background_suspended:
+		return
+
+	if is_instance_valid(_menu_management_panel):
+		_menu_management_panel.open_panel()
+
+
+func _configure_menu_button_style() -> void:
+	_menu_button.custom_minimum_size = Vector2(128, 36)
+	_menu_button.focus_mode = Control.FOCUS_NONE
+
+	var normal_style := StyleBoxFlat.new()
+	normal_style.bg_color = Color("#65432D")
+	normal_style.border_color = Color("#D6B477")
+	normal_style.set_border_width_all(2)
+	normal_style.set_corner_radius_all(0)
+	normal_style.content_margin_left = 10.0
+	normal_style.content_margin_right = 10.0
+	normal_style.content_margin_top = 5.0
+	normal_style.content_margin_bottom = 5.0
+
+	var hover_style := normal_style.duplicate() as StyleBoxFlat
+	hover_style.bg_color = Color("#795638")
+	hover_style.border_color = Color("#E8CB8D")
+
+	var pressed_style := normal_style.duplicate() as StyleBoxFlat
+	pressed_style.bg_color = Color("#493023")
+
+	_menu_button.add_theme_stylebox_override(
+		"normal",
+		normal_style
+	)
+
+	_menu_button.add_theme_stylebox_override(
+		"hover",
+		hover_style
+	)
+
+	_menu_button.add_theme_stylebox_override(
+		"pressed",
+		pressed_style
+	)
+
+	_menu_button.add_theme_color_override(
+		"font_color",
+		Color("#F1E2BF")
+	)
+
+	_menu_button.add_theme_color_override(
+		"font_hover_color",
+		Color("#FFF1CD")
+	)
+
+	_menu_button.add_theme_font_size_override(
+		"font_size",
+		12
+	)
 
 
 func _on_employee_hired() -> void:
