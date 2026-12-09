@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://djc7pna0ohjmi"]
+
+[ext_resource type="Script" uid="uid://b8un8smyw43m3" path="res://tests/menu_management_panel_test.gd" id="1"]
+
+[node name="MenuManagementPanelTest" type="Node" unique_id=2038585670]
+script = ExtResource("1")

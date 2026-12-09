@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="ProductData" format=3 uid="uid://dnytq07atpift"]
+
+[ext_resource type="Script" uid="uid://d1g3a1wwmx75h" path="res://scripts/data/product_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+product_id = "es_teh"
+display_name = "Es Teh"
+description = "Minuman teh manis dingin yang menyegarkan"
+sale_price = 5000
+production_station_id = "drink_counter"
+starts_unlocked = true
