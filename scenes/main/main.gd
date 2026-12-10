@@ -40,6 +40,7 @@ var _save_dialog: AcceptDialog
 # Product progression
 var _product_unlock_system: ProductUnlockSystem
 var _product_menu_system: ProductMenuSystem
+var _customer_order_system: CustomerOrderSystem
 
 # Offline modal state
 var _offline_modal_open: bool = false
@@ -130,6 +131,17 @@ func _ready() -> void:
 	_save_session.save_failed.connect(
 		_on_save_failed
 	)
+
+	# Connect live customer orders after saved menu progression is restored.
+	if not _initialize_customer_order_flow():
+		get_tree().paused = true
+		call_deferred(
+			"_show_gameplay_initialization_issue",
+			"Sistem pesanan pelanggan gagal diinisialisasi. "
+			+ "Gameplay dihentikan agar transaksi tidak kembali "
+			+ "menggunakan sistem produk lama."
+		)
+		return
 
 	# Configure the menu UI only after SaveSession has restored
 	# unlocked recipes and active menu selections.
@@ -241,6 +253,62 @@ func _ready() -> void:
 	)
 
 	_show_pending_offline_reward()
+
+# Create one shared order generator and attach it to CustomerSystem.
+# This runs after SaveSession restores the player's active menu selection,
+# and before the visual queue spawns its first customer.
+func _initialize_customer_order_flow() -> bool:
+	if not is_instance_valid(_customer_system):
+		push_error("CustomerSystem is unavailable.")
+		return false
+
+	if not is_instance_valid(_product_menu_system):
+		push_error("ProductMenuSystem is unavailable.")
+		return false
+
+	_customer_order_system = CustomerOrderSystem.new()
+	_customer_order_system.name = "CustomerOrderSystem"
+	add_child(_customer_order_system)
+
+	if not _customer_order_system.setup(_product_menu_system):
+		push_error("Failed to initialize CustomerOrderSystem.")
+		_customer_order_system.queue_free()
+		_customer_order_system = null
+		return false
+
+	if not _customer_system.setup_order_system(_customer_order_system):
+		push_error("Failed to connect CustomerOrderSystem to CustomerSystem.")
+		_customer_order_system.queue_free()
+		_customer_order_system = null
+		return false
+
+	# Keep order details visible in development logs for F5 verification.
+	if OS.is_debug_build():
+		_customer_order_system.order_generated.connect(
+			_on_customer_order_generated
+		)
+		_customer_order_system.order_generation_failed.connect(
+			_on_customer_order_generation_failed
+		)
+
+	print("[ORDER] Product-based customer orders initialized.")
+	return true
+
+
+func _on_customer_order_generated(order: Dictionary) -> void:
+	print(
+		"[ORDER] Customer %d ordered %s | Rp %d | %.2f seconds" % [
+			int(order.get("customer_id", -1)),
+			str(order.get("product_name", "Unknown")),
+			int(order.get("sale_price", 0)),
+			float(order.get("cooking_duration", 0.0))
+		]
+	)
+
+
+func _on_customer_order_generation_failed(reason: String) -> void:
+	push_warning("[ORDER] Customer order generation failed: %s" % reason)
+
 
 func _on_food_cart_interaction_requested() -> void:
 	if _cooking_system.is_cooking():
@@ -394,6 +462,18 @@ func _on_save_failed(error: int) -> void:
 		error,
 		false
 	)
+
+
+func _show_gameplay_initialization_issue(message: String) -> void:
+	_save_dialog = AcceptDialog.new()
+	_save_dialog.process_mode = Node.PROCESS_MODE_ALWAYS
+	_save_dialog.title = "Gagal Menyiapkan Gameplay"
+	_save_dialog.dialog_text = message
+	_save_dialog.ok_button_text = "Tutup Game"
+	_save_dialog.confirmed.connect(_quit_after_load_failure)
+	_save_dialog.canceled.connect(_quit_after_load_failure)
+	add_child(_save_dialog)
+	_save_dialog.popup_centered()
 
 
 func _show_save_issue(
