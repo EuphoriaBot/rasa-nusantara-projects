@@ -786,7 +786,7 @@ func _build_detail_page(parent: PanelContainer) -> void:
 
 	column.add_child(_unlock_button)
 
-		# Active selling menu button.
+	# Active selling menu button.
 	_active_button = _make_button(
 		"JADIKAN MENU AKTIF",
 		Vector2(0, 29)
@@ -1198,7 +1198,7 @@ func _refresh_grid() -> void:
 	)
 
 	_count_label.text = (
-        "%d RESEP • %d MENU DIJUAL / %d SLOT"
+		"%d RESEP • %d MENU DIJUAL / %d SLOT"
 		% [
 			products.size(),
 			_menu_system.get_active_count(),
@@ -1565,7 +1565,7 @@ func _make_label(
 	value: String,
 	font_size: int,
 	font_color: Color,
-	alignment: int = HORIZONTAL_ALIGNMENT_LEFT
+	alignment: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT
 ) -> Label:
 
 	var label := Label.new()

@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="ProductionStationData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/production_station_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+station_id = "stove"
+display_name = "Stove"
+description = "Fasilitas untuk memasak hidangan tumis seperti Nasi Goreng."
+starts_unlocked = false
+unlock_cost = 150000
+required_business_level = 2
