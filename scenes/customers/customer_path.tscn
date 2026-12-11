@@ -42,3 +42,21 @@ position = Vector2(290, 155)
 
 [node name="ExitPoint" type="Marker2D" parent="." unique_id=1330242012]
 position = Vector2(500, 305)
+
+[node name="WaitingSlots" type="Node2D" parent="." unique_id=1827001001]
+
+[node name="WaitingSlot1" type="Marker2D" parent="WaitingSlots" unique_id=1827001002]
+position = Vector2(80, 55)
+
+[node name="WaitingSlot2" type="Marker2D" parent="WaitingSlots" unique_id=1827001003]
+position = Vector2(160, 55)
+
+[node name="WaitingSlot3" type="Marker2D" parent="WaitingSlots" unique_id=1827001004]
+position = Vector2(80, 125)
+
+[node name="WaitingSlot4" type="Marker2D" parent="WaitingSlots" unique_id=1827001005]
+position = Vector2(160, 125)
+
+[node name="WaitingSlot5" type="Marker2D" parent="WaitingSlots" unique_id=1827001006]
+position = Vector2(230, 90)
+

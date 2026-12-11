@@ -13,7 +13,11 @@ const MAX_CAPACITY: int = 5
 @export var customer_move_speed: float = 240.0
 
 var _customer_path: Node2D
+# Customers who have not ordered yet.
 var _customers: Array[CustomerNPC] = []
+# Customers who have ordered and are waiting for their food.
+var _waiting_customer_ids: Array[int] = []
+var _waiting_customers_by_id: Dictionary = {}
 var _next_customer_id: int = 1
 var _busy: bool = false
 
@@ -23,13 +27,40 @@ func _ready() -> void:
 
 
 # Configuration
-func setup(customer_path: Node2D) -> void:
+func setup(customer_path: Node2D) -> bool:
+	if not is_instance_valid(customer_path):
+		return false
+
+	for slot in range(1, MAX_CAPACITY + 1):
+		var marker_path: String = "WaitingSlots/WaitingSlot%d" % slot
+		if customer_path.get_node_or_null(marker_path) == null:
+			push_error("Missing customer waiting marker: %s" % marker_path)
+			return false
+
 	_customer_path = customer_path
+	return true
 
 
 # Public queries
+# Total number of customers currently inside the restaurant flow.
 func get_customer_count() -> int:
+	return _customers.size() + _waiting_customer_ids.size()
+
+
+func get_queue_count() -> int:
 	return _customers.size()
+
+
+func get_waiting_area_count() -> int:
+	return _waiting_customer_ids.size()
+
+
+func get_waiting_customer_ids() -> Array[int]:
+	return _waiting_customer_ids.duplicate()
+
+
+func get_waiting_customer(customer_id: int) -> CustomerNPC:
+	return _waiting_customers_by_id.get(customer_id) as CustomerNPC
 
 
 func get_capacity() -> int:
@@ -37,11 +68,11 @@ func get_capacity() -> int:
 
 
 func is_full() -> bool:
-	return _customers.size() >= MAX_CAPACITY
+	return get_customer_count() >= MAX_CAPACITY
 
 
 func is_empty() -> bool:
-	return _customers.is_empty()
+	return get_customer_count() == 0
 
 
 func is_busy() -> bool:
@@ -97,7 +128,7 @@ func add_customer() -> bool:
 	_customers.append(customer)
 	_next_customer_id += 1
 
-	queue_changed.emit(_customers.size())
+	queue_changed.emit(get_customer_count())
 
 	await customer.route_completed
 
@@ -108,7 +139,7 @@ func add_customer() -> bool:
 
 # Customer removal and queue advancement
 func remove_front_customer() -> bool:
-	if is_empty() or _busy:
+	if _customers.is_empty() or _busy:
 		return false
 
 	var customer: CustomerNPC = get_front_customer()
@@ -138,7 +169,7 @@ func remove_front_customer() -> bool:
 		customer.hide()
 		customer.queue_free()
 
-	queue_changed.emit(_customers.size())
+	queue_changed.emit(get_customer_count())
 
 	# Wait until the served customer leaves the kiosk.
 	if should_walk_out:
@@ -169,7 +200,141 @@ func remove_front_customer() -> bool:
 	return true
 
 
+# --------------------------------------------------
+# Multi-customer order intake and waiting area
+# --------------------------------------------------
+
+# Releases the customer currently ordering from the front of the line into
+# a dedicated waiting slot. The logical capacity includes both the order
+# line and the waiting area, so the total remains capped at five.
+func move_front_customer_to_waiting_area() -> bool:
+	if not _busy or _customers.is_empty():
+		return false
+
+	var customer: CustomerNPC = get_front_customer()
+	if not is_instance_valid(customer):
+		return false
+
+	if customer.get_state() != CustomerNPC.State.ORDERING:
+		return false
+
+	if _waiting_customer_ids.size() >= MAX_CAPACITY:
+		return false
+
+	var customer_id: int = customer.get_customer_id()
+	if customer_id <= 0 or _waiting_customers_by_id.has(customer_id):
+		return false
+
+	var waiting_slot: int = _waiting_customer_ids.size() + 1
+	var target_position: Vector2 = _get_waiting_slot_position(waiting_slot)
+	var route := PackedVector2Array([target_position])
+
+	if not customer.move_to_waiting_area(route):
+		return false
+
+	_waiting_customer_ids.append(customer_id)
+	_waiting_customers_by_id[customer_id] = customer
+	_customers.pop_front()
+	queue_changed.emit(get_customer_count())
+
+	# Advance the remaining queue while the ordered customer walks to the
+	# waiting area. Both movements are independent.
+	var queue_advanced: bool = await _advance_queue_after_front_removal()
+	if customer.is_walking():
+		await customer.route_completed
+
+	_busy = false
+	queue_changed.emit(get_customer_count())
+
+	if not queue_advanced:
+		push_error("Customer order line failed to advance after order intake.")
+
+	# The transfer is already committed once the customer has been moved
+	# into the waiting collection; do not discard the registered order if a
+	# later queue animation reports a problem.
+	return true
+
+
+# Called after the corresponding order has been completed and paid.
+# The customer leaves by the configured exit route and only their own
+# waiting-area entry is removed.
+func complete_waiting_customer(customer_id: int) -> bool:
+	if customer_id <= 0 or not _waiting_customers_by_id.has(customer_id):
+		return false
+
+	var customer: CustomerNPC = get_waiting_customer(customer_id)
+	if not is_instance_valid(customer):
+		return false
+
+	if customer.get_state() != CustomerNPC.State.WAITING_FOR_FOOD:
+		return false
+
+	var exit_route: PackedVector2Array = _build_exit_route()
+	if exit_route.is_empty():
+		return false
+
+	if not customer.mark_served():
+		return false
+
+	if not customer.walk_to_exit(exit_route):
+		return false
+
+	_waiting_customers_by_id.erase(customer_id)
+	_waiting_customer_ids.erase(customer_id)
+	queue_changed.emit(get_customer_count())
+
+	# Compact the remaining waiting customers into the first available slots.
+	await _reposition_waiting_customers()
+
+	if customer.is_walking():
+		await customer.route_completed
+
+	customer.hide()
+	customer.queue_free()
+	return true
+
+
+func _advance_queue_after_front_removal() -> bool:
+	for i in range(_customers.size()):
+		var customer: CustomerNPC = _customers[i]
+		if not is_instance_valid(customer):
+			return false
+
+		var target: Vector2 = _get_queue_slot_position(i + 1)
+		var route := PackedVector2Array([target])
+		if not customer.walk_to_queue(route):
+			return false
+
+		await customer.route_completed
+
+	return true
+
+
+func _reposition_waiting_customers() -> void:
+	var moving_customers: Array[CustomerNPC] = []
+
+	for i in range(_waiting_customer_ids.size()):
+		var customer_id: int = _waiting_customer_ids[i]
+		var customer: CustomerNPC = get_waiting_customer(customer_id)
+		if not is_instance_valid(customer):
+			continue
+
+		var target: Vector2 = _get_waiting_slot_position(i + 1)
+		if customer.global_position.distance_to(target) < 0.1:
+			continue
+
+		var route := PackedVector2Array([target])
+		if customer.move_to_waiting_area(route):
+			moving_customers.append(customer)
+
+	for customer in moving_customers:
+		if customer.is_walking():
+			await customer.route_completed
+
+
+# --------------------------------------------------
 # Internal route configuration
+# --------------------------------------------------
 func _build_arrival_route(
 	target_slot: int
 ) -> PackedVector2Array:
@@ -219,7 +384,7 @@ func _get_marker_position(
 
 # Customer service lifecycle
 func can_start_service() -> bool:
-	if is_empty() or _busy:
+	if _customers.is_empty() or _busy:
 		return false
 
 	var customer: CustomerNPC = get_front_customer()
@@ -250,7 +415,7 @@ func begin_service() -> bool:
 
 
 func cancel_service() -> bool:
-	if is_empty() or not _busy:
+	if _customers.is_empty() or not _busy:
 		return false
 
 	var customer: CustomerNPC = get_front_customer()
@@ -265,7 +430,7 @@ func cancel_service() -> bool:
 
 
 func complete_service() -> bool:
-	if is_empty() or not _busy:
+	if _customers.is_empty() or not _busy:
 		return false
 
 	var customer: CustomerNPC = get_front_customer()
@@ -287,6 +452,16 @@ func complete_service() -> bool:
 
 	return removed
 
+
+
+func _get_waiting_slot_position(slot: int) -> Vector2:
+	var marker_path: String = "WaitingSlots/WaitingSlot%d" % slot
+	var marker: Marker2D = _customer_path.get_node_or_null(marker_path) as Marker2D
+	if marker == null:
+		push_error("Missing customer waiting marker: %s" % marker_path)
+		return Vector2.ZERO
+
+	return marker.global_position
 
 
 func _build_exit_route() -> PackedVector2Array:

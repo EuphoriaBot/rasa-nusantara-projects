@@ -8,6 +8,7 @@ signal sale_completed(amount: int)
 signal customer_order_registered(customer_id: int, order: Dictionary)
 signal customer_order_status_changed(customer_id: int, order: Dictionary)
 signal customer_order_removed(customer_id: int, session_id: String, order_id: int)
+signal customer_order_accepted(customer_id: int, order: Dictionary)
 
 # Dependencies
 const SalesSystem = preload(
@@ -357,8 +358,10 @@ func setup_visual_queue(
 	if _waiting_customers != STARTING_CUSTOMERS:
 		return false
 
+	if not queue_controller.setup(customer_path):
+		return false
+
 	_visual_queue = queue_controller
-	_visual_queue.setup(customer_path)
 
 	_visual_queue.queue_changed.connect(
 		_on_visual_queue_changed
@@ -395,6 +398,13 @@ func get_capacity() -> int:
 		return _visual_queue.get_capacity()
 
 	return MAX_QUEUE_SIZE
+
+
+func get_customers_waiting_for_food() -> int:
+	if not is_visual_mode():
+		return 0
+
+	return _visual_queue.get_waiting_area_count()
 
 
 func has_customers() -> bool:
@@ -510,6 +520,65 @@ func try_begin_service() -> bool:
 
 	_active_customer_id = customer_id
 	return true
+
+
+# Accept the next customer order without tying the customer to the
+# single legacy CookingSystem. The customer leaves the order line and waits
+# in the waiting area while the order remains tracked by customer ID.
+# The returned snapshot stays in WAITING state so ProductionStation can
+# validate and enqueue it in the next integration stage.
+func try_accept_next_customer_order() -> Dictionary:
+	if _order_system == null or not is_visual_mode():
+		return {}
+
+	# Do not mix the new station-driven intake path with the legacy
+	# single-order CookingSystem compatibility path.
+	if has_active_order():
+		return {}
+
+	if not _visual_queue.can_start_service():
+		return {}
+
+	if not _visual_queue.begin_service():
+		return {}
+
+	var customer: CustomerNPC = _visual_queue.get_front_customer()
+	if not is_instance_valid(customer):
+		_visual_queue.cancel_service()
+		return {}
+
+	var customer_id: int = customer.get_customer_id()
+	if customer_id <= 0 or has_order_for_customer(customer_id):
+		_visual_queue.cancel_service()
+		return {}
+
+	var generated_order: Dictionary = _order_system.generate_order(
+		customer_id
+	)
+	if generated_order.is_empty():
+		_visual_queue.cancel_service()
+		return {}
+
+	if not register_customer_order(generated_order):
+		_visual_queue.cancel_service()
+		return {}
+
+	var accepted: bool = await _visual_queue.move_front_customer_to_waiting_area()
+	if not accepted:
+		_remove_customer_order(customer_id)
+		if _visual_queue.is_busy():
+			_visual_queue.cancel_service()
+		return {}
+
+	var order_snapshot: Dictionary = get_order_for_customer(customer_id)
+	customer_order_accepted.emit(
+		customer_id,
+		order_snapshot.duplicate(true)
+	)
+	_notify_queue_changed()
+	_notify_service_ready()
+
+	return order_snapshot
 
 
 func cancel_active_service() -> bool:
@@ -633,6 +702,7 @@ func _on_visual_queue_changed(
 	_customer_count: int
 ) -> void:
 	_notify_queue_changed()
+	_notify_service_ready()
 
 
 func _on_order_availability_changed() -> void:

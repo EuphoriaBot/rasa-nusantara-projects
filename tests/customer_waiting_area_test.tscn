@@ -1,0 +1,13 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/customer_waiting_area_test.gd" id="1_test"]
+[ext_resource type="PackedScene" path="res://scenes/customers/customer_path.tscn" id="2_path"]
+[ext_resource type="Script" path="res://scripts/systems/customer_queue_controller.gd" id="3_queue"]
+
+[node name="CustomerWaitingAreaTest" type="Node2D"]
+script = ExtResource("1_test")
+
+[node name="CustomerPath" parent="." instance=ExtResource("2_path")]
+
+[node name="CustomerQueueController" type="Node2D" parent="."]
+script = ExtResource("3_queue")
