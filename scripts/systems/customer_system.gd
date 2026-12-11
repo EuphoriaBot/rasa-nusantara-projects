@@ -5,6 +5,9 @@ extends Node
 signal customer_count_changed(waiting: int, capacity: int)
 signal service_ready
 signal sale_completed(amount: int)
+signal customer_order_registered(customer_id: int, order: Dictionary)
+signal customer_order_status_changed(customer_id: int, order: Dictionary)
+signal customer_order_removed(customer_id: int, session_id: String, order_id: int)
 
 # Dependencies
 const SalesSystem = preload(
@@ -21,13 +24,22 @@ const STARTING_CUSTOMERS: int = 1
 
 # Legacy runtime state
 var _waiting_customers: int = STARTING_CUSTOMERS
+var _next_virtual_customer_id: int = 1
 
 # Visual queue dependency
 var _visual_queue: CustomerQueueController
 
-# Product-order dependency and active service snapshot
+# Product-order dependency
 var _order_system: CustomerOrderSystem
-var _active_order: Dictionary = {}
+
+# Orders are stored independently by customer ID. A second lookup prevents
+# the same (session_id, order_id) identity from being assigned twice.
+var _orders_by_customer_id: Dictionary = {}
+var _customer_id_by_order_key: Dictionary = {}
+
+# Compatibility pointer for the existing single-customer CookingSystem.
+# Multi-order tracking is available without changing the current service flow.
+var _active_customer_id: int = -1
 
 # Node references
 @onready var _arrival_timer: Timer = $ArrivalTimer
@@ -58,7 +70,6 @@ func setup_order_system(
 		return false
 
 	_order_system = order_system
-	_active_order.clear()
 
 	if not _order_system.order_availability_changed.is_connected(
 		_on_order_availability_changed
@@ -74,12 +85,246 @@ func has_product_order_system() -> bool:
 	return is_instance_valid(_order_system)
 
 
+# Legacy-compatible getter used by CookingSystem. The returned Dictionary is
+# always a deep copy so callers cannot mutate CustomerSystem's tracked data.
 func get_active_order() -> Dictionary:
-	return _active_order.duplicate(true)
+	return get_order_for_customer(_active_customer_id)
 
 
 func has_active_order() -> bool:
-	return not _active_order.is_empty()
+	return (
+		_active_customer_id > 0
+		and _orders_by_customer_id.has(_active_customer_id)
+	)
+
+
+func get_active_order_customer_id() -> int:
+	if not has_active_order():
+		return -1
+
+	return _active_customer_id
+
+
+# --------------------------------------------------
+# Multi-order tracking API
+# --------------------------------------------------
+
+func register_customer_order(order: Dictionary) -> bool:
+	if not _is_valid_initial_order_snapshot(order):
+		return false
+
+	var customer_id: int = int(order["customer_id"])
+	var order_key: String = _make_order_key(order)
+
+	if _orders_by_customer_id.has(customer_id):
+		return false
+
+	if _customer_id_by_order_key.has(order_key):
+		return false
+
+	var snapshot: Dictionary = order.duplicate(true)
+	_orders_by_customer_id[customer_id] = snapshot
+	_customer_id_by_order_key[order_key] = customer_id
+
+	customer_order_registered.emit(
+		customer_id,
+		snapshot.duplicate(true)
+	)
+
+	return true
+
+
+func update_customer_order_status(
+	customer_id: int,
+	next_status: String
+) -> bool:
+
+	if customer_id <= 0:
+		return false
+
+	if not _orders_by_customer_id.has(customer_id):
+		return false
+
+	var current_order: Dictionary = (
+		_orders_by_customer_id[customer_id]
+	)
+
+	var current_status: String = str(
+		current_order.get("status", "")
+	)
+
+	if not _is_valid_status_transition(
+		current_status,
+		next_status
+	):
+		return false
+
+	var updated_order: Dictionary = current_order.duplicate(true)
+	updated_order["status"] = next_status
+	_orders_by_customer_id[customer_id] = updated_order
+
+	customer_order_status_changed.emit(
+		customer_id,
+		updated_order.duplicate(true)
+	)
+
+	return true
+
+
+func get_order_for_customer(customer_id: int) -> Dictionary:
+	if customer_id <= 0:
+		return {}
+
+	if not _orders_by_customer_id.has(customer_id):
+		return {}
+
+	return _orders_by_customer_id[customer_id].duplicate(true)
+
+
+func has_order_for_customer(customer_id: int) -> bool:
+	return (
+		customer_id > 0
+		and _orders_by_customer_id.has(customer_id)
+	)
+
+
+func get_order_by_identity(
+	session_id: String,
+	order_id: int
+) -> Dictionary:
+
+	if session_id.strip_edges().is_empty() or order_id <= 0:
+		return {}
+
+	var order_key: String = "%s:%d" % [session_id, order_id]
+	if not _customer_id_by_order_key.has(order_key):
+		return {}
+
+	var customer_id: int = int(
+		_customer_id_by_order_key[order_key]
+	)
+
+	return get_order_for_customer(customer_id)
+
+
+func get_tracked_order_count() -> int:
+	return _orders_by_customer_id.size()
+
+
+func get_tracked_orders() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+
+	for customer_id in _orders_by_customer_id:
+		var order: Dictionary = _orders_by_customer_id[customer_id]
+		result.append(order.duplicate(true))
+
+	return result
+
+
+func _is_valid_initial_order_snapshot(
+	order: Dictionary
+) -> bool:
+
+	if order.is_empty():
+		return false
+
+	var session_id: Variant = order.get("session_id")
+	if typeof(session_id) != TYPE_STRING:
+		return false
+	if str(session_id).strip_edges().is_empty():
+		return false
+
+	var order_id: Variant = order.get("order_id")
+	if typeof(order_id) != TYPE_INT or int(order_id) <= 0:
+		return false
+
+	var customer_id: Variant = order.get("customer_id")
+	if typeof(customer_id) != TYPE_INT or int(customer_id) <= 0:
+		return false
+
+	var product_id: Variant = order.get("product_id")
+	if typeof(product_id) != TYPE_STRING:
+		return false
+	if str(product_id).strip_edges().is_empty():
+		return false
+
+	var product_name: Variant = order.get("product_name")
+	if typeof(product_name) != TYPE_STRING:
+		return false
+	if str(product_name).strip_edges().is_empty():
+		return false
+
+	var sale_price: Variant = order.get("sale_price")
+	if typeof(sale_price) != TYPE_INT:
+		return false
+	if int(sale_price) <= 0 or int(sale_price) > SalesSystem.MAX_CURRENCY_AMOUNT:
+		return false
+
+	var cooking_duration: Variant = order.get("cooking_duration")
+	if typeof(cooking_duration) not in [TYPE_INT, TYPE_FLOAT]:
+		return false
+	if not is_finite(float(cooking_duration)):
+		return false
+	if float(cooking_duration) <= 0.0:
+		return false
+
+	var station_id: Variant = order.get("production_station_id")
+	if typeof(station_id) != TYPE_STRING:
+		return false
+	if str(station_id).strip_edges().is_empty():
+		return false
+
+	return str(order.get("status", "")) == OrderStatus.WAITING
+
+
+func _is_valid_status_transition(
+	current_status: String,
+	next_status: String
+) -> bool:
+
+	match current_status:
+		OrderStatus.WAITING:
+			return next_status == OrderStatus.QUEUED
+		OrderStatus.QUEUED:
+			return next_status == OrderStatus.PREPARING
+		OrderStatus.PREPARING:
+			return next_status == OrderStatus.COMPLETED
+		_:
+			return false
+
+
+func _make_order_key(order: Dictionary) -> String:
+	return "%s:%d" % [
+		str(order.get("session_id", "")),
+		int(order.get("order_id", 0))
+	]
+
+
+func _remove_customer_order(customer_id: int) -> bool:
+	if customer_id <= 0:
+		return false
+
+	if not _orders_by_customer_id.has(customer_id):
+		return false
+
+	var removed_order: Dictionary = (
+		_orders_by_customer_id[customer_id]
+	)
+
+	var order_key: String = _make_order_key(removed_order)
+	_orders_by_customer_id.erase(customer_id)
+	_customer_id_by_order_key.erase(order_key)
+
+	if _active_customer_id == customer_id:
+		_active_customer_id = -1
+
+	customer_order_removed.emit(
+		customer_id,
+		str(removed_order.get("session_id", "")),
+		int(removed_order.get("order_id", 0))
+	)
+
+	return true
 
 
 # --------------------------------------------------
@@ -192,7 +437,7 @@ func try_add_customer() -> bool:
 # --------------------------------------------------
 
 func try_begin_service() -> bool:
-	if not _active_order.is_empty():
+	if has_active_order():
 		return false
 
 	var customer_id: int = -1
@@ -222,6 +467,11 @@ func try_begin_service() -> bool:
 	if _order_system == null:
 		return true
 
+	# Non-visual tests and legacy scenes do not have CustomerNPC instances.
+	# Give those customers stable positive IDs as well.
+	if customer_id <= 0:
+		customer_id = _next_virtual_customer_id
+
 	var generated_order: Dictionary = (
 		_order_system.generate_order(customer_id)
 	)
@@ -231,8 +481,34 @@ func try_begin_service() -> bool:
 			_visual_queue.cancel_service()
 		return false
 
-	generated_order["status"] = OrderStatus.PREPARING
-	_active_order = generated_order.duplicate(true)
+	if not register_customer_order(generated_order):
+		if is_visual_mode():
+			_visual_queue.cancel_service()
+		return false
+
+	# The legacy CookingSystem starts production immediately, so advance the
+	# tracked snapshot through QUEUED to PREPARING. The station manager will
+	# use the same transition API when it is integrated in a later step.
+	var queued: bool = update_customer_order_status(
+		customer_id,
+		OrderStatus.QUEUED
+	)
+
+	var preparing: bool = queued and update_customer_order_status(
+		customer_id,
+		OrderStatus.PREPARING
+	)
+
+	if not preparing:
+		_remove_customer_order(customer_id)
+		if is_visual_mode():
+			_visual_queue.cancel_service()
+		return false
+
+	if not is_visual_mode():
+		_next_virtual_customer_id += 1
+
+	_active_customer_id = customer_id
 	return true
 
 
@@ -248,29 +524,29 @@ func cancel_active_service() -> bool:
 					if not _visual_queue.cancel_service():
 						return false
 
-	_active_order.clear()
+	if _active_customer_id > 0:
+		_remove_customer_order(_active_customer_id)
+	else:
+		_active_customer_id = -1
+
 	return true
 
 
 func try_serve_customer() -> bool:
-	# A product-based service must have a valid, unpaid order before the
-	# customer is allowed to leave the queue.
-	var order_ready_for_sale: Dictionary = {}
-
+	# Product-based service can only be completed from PREPARING. A completed
+	# copy is validated before the customer is removed from the visual queue.
 	if _order_system != null:
-		if _active_order.is_empty():
+		if not has_active_order():
 			return false
 
-		# The order remains PREPARING while CookingSystem works. Prepare a
-		# completed snapshot for validation, but do not mutate the active
-		# order until the customer queue has accepted the service completion.
-		if str(_active_order.get("status", "")) != OrderStatus.PREPARING:
+		var active_order: Dictionary = get_active_order()
+		if str(active_order.get("status", "")) != OrderStatus.PREPARING:
 			return false
 
-		order_ready_for_sale = _active_order.duplicate(true)
-		order_ready_for_sale["status"] = OrderStatus.COMPLETED
+		var completed_order: Dictionary = active_order.duplicate(true)
+		completed_order["status"] = OrderStatus.COMPLETED
 
-		if not SalesSystem.can_sell_product_order(order_ready_for_sale):
+		if not SalesSystem.can_sell_product_order(completed_order):
 			return false
 
 	if is_visual_mode():
@@ -294,7 +570,11 @@ func try_serve_customer() -> bool:
 			return false
 
 		if _order_system != null:
-			_active_order = order_ready_for_sale
+			if not update_customer_order_status(
+				_active_customer_id,
+				OrderStatus.COMPLETED
+			):
+				return false
 
 		return _record_sale()
 
@@ -305,7 +585,12 @@ func try_serve_customer() -> bool:
 	_waiting_customers -= 1
 
 	if _order_system != null:
-		_active_order = order_ready_for_sale
+		if not update_customer_order_status(
+			_active_customer_id,
+			OrderStatus.COMPLETED
+		):
+			_waiting_customers += 1
+			return false
 
 	if not _record_sale():
 		_waiting_customers += 1
@@ -374,11 +659,15 @@ func _record_sale() -> bool:
 	var earned: int = 0
 
 	if _order_system != null:
-		earned = SalesSystem.sell_product_order(_active_order)
+		var completed_order: Dictionary = get_active_order()
+		if str(completed_order.get("status", "")) != OrderStatus.COMPLETED:
+			return false
+
+		earned = SalesSystem.sell_product_order(completed_order)
 		if earned <= 0:
 			return false
 
-		_active_order.clear()
+		_remove_customer_order(_active_customer_id)
 	else:
 		var previous_earnings: int = (
 			GameState.get_total_earnings()
