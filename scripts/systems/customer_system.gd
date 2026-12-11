@@ -10,6 +10,9 @@ signal sale_completed(amount: int)
 const SalesSystem = preload(
 	"res://scripts/systems/sales_system.gd"
 )
+const OrderStatus = preload(
+	"res://scripts/core/order_status.gd"
+)
 
 # Configuration
 const MAX_QUEUE_SIZE: int = 5
@@ -228,7 +231,7 @@ func try_begin_service() -> bool:
 			_visual_queue.cancel_service()
 		return false
 
-	generated_order["status"] = "preparing"
+	generated_order["status"] = OrderStatus.PREPARING
 	_active_order = generated_order.duplicate(true)
 	return true
 
@@ -252,11 +255,22 @@ func cancel_active_service() -> bool:
 func try_serve_customer() -> bool:
 	# A product-based service must have a valid, unpaid order before the
 	# customer is allowed to leave the queue.
+	var order_ready_for_sale: Dictionary = {}
+
 	if _order_system != null:
 		if _active_order.is_empty():
 			return false
 
-		if not SalesSystem.can_sell_product_order(_active_order):
+		# The order remains PREPARING while CookingSystem works. Prepare a
+		# completed snapshot for validation, but do not mutate the active
+		# order until the customer queue has accepted the service completion.
+		if str(_active_order.get("status", "")) != OrderStatus.PREPARING:
+			return false
+
+		order_ready_for_sale = _active_order.duplicate(true)
+		order_ready_for_sale["status"] = OrderStatus.COMPLETED
+
+		if not SalesSystem.can_sell_product_order(order_ready_for_sale):
 			return false
 
 	if is_visual_mode():
@@ -279,6 +293,9 @@ func try_serve_customer() -> bool:
 		if get_waiting_customers() != previous_count - 1:
 			return false
 
+		if _order_system != null:
+			_active_order = order_ready_for_sale
+
 		return _record_sale()
 
 	# Legacy non-visual queue mode.
@@ -286,6 +303,9 @@ func try_serve_customer() -> bool:
 		return false
 
 	_waiting_customers -= 1
+
+	if _order_system != null:
+		_active_order = order_ready_for_sale
 
 	if not _record_sale():
 		_waiting_customers += 1
@@ -358,7 +378,6 @@ func _record_sale() -> bool:
 		if earned <= 0:
 			return false
 
-		_active_order["status"] = "completed"
 		_active_order.clear()
 	else:
 		var previous_earnings: int = (

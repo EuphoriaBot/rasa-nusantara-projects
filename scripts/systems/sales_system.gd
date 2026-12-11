@@ -1,5 +1,7 @@
 extends RefCounted
 
+const OrderStatus = preload("res://scripts/core/order_status.gd")
+
 # Legacy compatibility for the existing single-product gameplay.
 const ICED_TEA_PRICE: int = 5000
 const MAX_CURRENCY_AMOUNT: int = 9007199254740991
@@ -13,7 +15,7 @@ static func sell_iced_tea() -> void:
 	GameState.add_money(ICED_TEA_PRICE)
 
 
-# Validate an order before the customer is removed from the queue.
+# Validate a completed order before committing its sale.
 static func can_sell_product_order(order: Dictionary) -> bool:
 	if order.is_empty():
 		return false
@@ -60,7 +62,7 @@ static func can_sell_product_order(order: Dictionary) -> bool:
 	if str(station_id).strip_edges().is_empty():
 		return false
 
-	if str(order.get("status", "")) != "preparing":
+	if str(order.get("status", "")) != OrderStatus.COMPLETED:
 		return false
 
 	var order_key: String = _get_order_key(order)

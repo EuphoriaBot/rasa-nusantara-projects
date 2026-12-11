@@ -1,6 +1,8 @@
 class_name ProductionStation
 extends Node
 
+const OrderStatus = preload("res://scripts/core/order_status.gd")
+
 # Signals
 signal availability_changed(station_id: String, is_unlocked: bool)
 signal queue_changed(station_id: String, queued_orders: int)
@@ -234,7 +236,7 @@ func queue_order(order: Dictionary) -> bool:
 		return false
 
 	var queued_order: Dictionary = order.duplicate(true)
-	queued_order["status"] = "queued"
+	queued_order["status"] = OrderStatus.QUEUED
 
 	_order_queue.append(queued_order)
 	_pending_order_keys[order_key] = true
@@ -283,7 +285,7 @@ func _start_next_order() -> void:
 		return
 
 	_active_order = next_order.duplicate(true)
-	_active_order["status"] = "preparing"
+	_active_order["status"] = OrderStatus.PREPARING
 	_active_order_key = _get_order_key(_active_order)
 	_cooking_duration = resolved_duration
 	_elapsed_time = 0.0
@@ -326,7 +328,7 @@ func _complete_active_order() -> void:
 
 	var completed_order: Dictionary = _active_order.duplicate(true)
 	var completed_key: String = _active_order_key
-	completed_order["status"] = "completed"
+	completed_order["status"] = OrderStatus.COMPLETED
 
 	_is_cooking = false
 	_elapsed_time = 0.0
@@ -396,7 +398,7 @@ func _is_valid_order(order: Dictionary) -> bool:
 	if str(station_id).strip_edges().is_empty():
 		return false
 
-	if str(order.get("status", "")) != "waiting":
+	if str(order.get("status", "")) != OrderStatus.WAITING:
 		return false
 
 	return true

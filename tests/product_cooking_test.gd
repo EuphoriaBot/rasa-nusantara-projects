@@ -7,6 +7,9 @@ const CATALOG_DATA = preload(
 const SalesSystem = preload(
 	"res://scripts/systems/sales_system.gd"
 )
+const OrderStatus = preload(
+	"res://scripts/core/order_status.gd"
+)
 
 @onready var _queue: CustomerQueueController = (
 	$CustomerQueueController
@@ -123,7 +126,7 @@ func _ready() -> void:
 	assert(not first_order.is_empty())	
 	assert(first_order["product_id"] == "es_jeruk")
 	assert(first_order["customer_id"] == 1)
-	assert(first_order["status"] == "preparing")
+	assert(first_order["status"] == OrderStatus.PREPARING)
 	assert(
 		_cooking_system.get_active_product_id() == "es_jeruk"
 	)
@@ -167,7 +170,9 @@ func _ready() -> void:
 
 	# Test 5: A completed order cannot be sold twice.
 	var money_after_first_sale: int = GameState.get_money()
-	assert(SalesSystem.sell_product_order(first_order) == 0)
+	var completed_first_order: Dictionary = first_order.duplicate(true)
+	completed_first_order["status"] = OrderStatus.COMPLETED
+	assert(SalesSystem.sell_product_order(completed_first_order) == 0)
 	assert(not _customer_system.try_serve_customer())
 	assert(GameState.get_money() == money_after_first_sale)
 	assert(_sale_amounts.size() == 1)

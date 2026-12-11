@@ -1,6 +1,8 @@
 class_name CustomerOrderSystem
 extends Node
 
+const OrderStatus = preload("res://scripts/core/order_status.gd")
+
 # Signals
 signal order_generated(order: Dictionary)
 signal order_generation_failed(reason: String)
@@ -138,7 +140,7 @@ func generate_order(
 		"sale_price": product.sale_price,
 		"cooking_duration": product.base_cooking_duration,
 		"production_station_id": product.production_station_id,
-		"status": "waiting"
+		"status": OrderStatus.WAITING
 	}
 
 	_next_order_id += 1

@@ -1,6 +1,8 @@
 class_name CookingSystem
 extends Node
 
+const OrderStatus = preload("res://scripts/core/order_status.gd")
+
 # Signals
 signal progress_changed(progress: float)
 signal cooking_state_changed(is_cooking: bool)
@@ -222,5 +224,5 @@ func _complete_order() -> void:
 	cooking_state_changed.emit(false)
 
 	if served and not completed_order.is_empty():
-		completed_order["status"] = "completed"
+		completed_order["status"] = OrderStatus.COMPLETED
 		order_completed.emit(completed_order)
