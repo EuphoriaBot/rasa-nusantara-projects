@@ -1,0 +1,66 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/warung/stations/production_station_visual_base.tscn" id="1_base"]
+
+[node name="FryerStationVisual" instance=ExtResource("1_base")]
+station_id = "fryer"
+display_name = "Fryer"
+
+[node name="FryerEquipment" type="Node2D" parent="VisualRoot"]
+position = Vector2(-12, -25)
+
+[node name="HousingShadow" type="Polygon2D" parent="VisualRoot/FryerEquipment"]
+color = Color(0.25, 0.25, 0.23, 0.2)
+polygon = PackedVector2Array(-59, -32, 53, -32, 59, 17, -55, 17)
+
+[node name="Housing" type="Polygon2D" parent="VisualRoot/FryerEquipment"]
+color = Color(0.37, 0.42, 0.4, 1)
+polygon = PackedVector2Array(-55, -39, 48, -39, 53, 13, -51, 13)
+
+[node name="HousingHighlight" type="Polygon2D" parent="VisualRoot/FryerEquipment"]
+color = Color(0.63, 0.68, 0.63, 1)
+polygon = PackedVector2Array(-51, -36, 44, -36, 44, -29, -51, -29)
+
+[node name="VatRim" type="Polygon2D" parent="VisualRoot/FryerEquipment"]
+color = Color(0.20, 0.25, 0.24, 1)
+polygon = PackedVector2Array(-47, -31, 40, -31, 46, -22, 42, 2, -43, 2, -49, -22)
+
+[node name="Oil" type="Polygon2D" parent="VisualRoot/FryerEquipment"]
+color = Color(0.78, 0.57, 0.25, 1)
+polygon = PackedVector2Array(-39, -25, 35, -25, 39, -20, 35, -4, -36, -4, -42, -20)
+
+[node name="OilHighlight" type="Polygon2D" parent="VisualRoot/FryerEquipment"]
+color = Color(0.96, 0.77, 0.39, 0.9)
+polygon = PackedVector2Array(-27, -22, 3, -22, 8, -18, -24, -18)
+
+[node name="BasketHandle" type="Polygon2D" parent="VisualRoot/FryerEquipment"]
+color = Color(0.52, 0.57, 0.53, 1)
+polygon = PackedVector2Array(-5, -36, 3, -36, 9, -57, 4, -60, -1, -42)
+
+[node name="BasketEdge" type="Polygon2D" parent="VisualRoot/FryerEquipment"]
+color = Color(0.74, 0.77, 0.70, 1)
+polygon = PackedVector2Array(-30, -18, 27, -18, 24, -11, -27, -11)
+
+[node name="BasketGridA" type="Polygon2D" parent="VisualRoot/FryerEquipment"]
+color = Color(0.52, 0.58, 0.54, 1)
+polygon = PackedVector2Array(-25, -16, -21, -16, -18, -10, -22, -10)
+
+[node name="BasketGridB" type="Polygon2D" parent="VisualRoot/FryerEquipment"]
+color = Color(0.52, 0.58, 0.54, 1)
+polygon = PackedVector2Array(-8, -16, -4, -16, -1, -10, -5, -10)
+
+[node name="BasketGridC" type="Polygon2D" parent="VisualRoot/FryerEquipment"]
+color = Color(0.52, 0.58, 0.54, 1)
+polygon = PackedVector2Array(9, -16, 13, -16, 16, -10, 12, -10)
+
+[node name="ControlPanel" type="Polygon2D" parent="VisualRoot/FryerEquipment"]
+color = Color(0.24, 0.29, 0.28, 1)
+polygon = PackedVector2Array(59, -23, 84, -23, 84, 11, 59, 11)
+
+[node name="ControlKnob" type="Polygon2D" parent="VisualRoot/FryerEquipment"]
+color = Color(0.87, 0.76, 0.53, 1)
+polygon = PackedVector2Array(67, -16, 73, -21, 79, -16, 79, -8, 73, -4, 67, -8)
+
+[node name="ControlLight" type="Polygon2D" parent="VisualRoot/FryerEquipment"]
+color = Color(0.76, 0.31, 0.20, 1)
+polygon = PackedVector2Array(68, 1, 75, 1, 75, 6, 68, 6)

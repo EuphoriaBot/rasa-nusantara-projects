@@ -1,0 +1,76 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/visuals/production_station_visual.gd" id="1_visual_script"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_interaction"]
+size = Vector2(250, 180)
+
+[node name="ProductionStationVisual" type="Area2D"]
+collision_layer = 0
+collision_mask = 0
+monitoring = false
+monitorable = false
+input_pickable = false
+script = ExtResource("1_visual_script")
+
+[node name="InteractionShape" type="CollisionShape2D" parent="."]
+disabled = true
+shape = SubResource("RectangleShape2D_interaction")
+
+[node name="VisualRoot" type="Node2D" parent="."]
+
+[node name="Shadow" type="Polygon2D" parent="VisualRoot"]
+color = Color(0.29, 0.21, 0.15, 0.24)
+polygon = PackedVector2Array(-123, 31, 123, 31, 112, 73, -112, 73)
+
+[node name="WoodenBase" type="Polygon2D" parent="VisualRoot"]
+color = Color(0.45, 0.29, 0.18, 1)
+polygon = PackedVector2Array(-112, -12, 112, -12, 112, 54, -112, 54)
+
+[node name="FrontPanel" type="Polygon2D" parent="VisualRoot"]
+color = Color(0.69, 0.46, 0.28, 1)
+polygon = PackedVector2Array(-103, 12, 103, 12, 103, 46, -103, 46)
+
+[node name="FrontPanelInset" type="Polygon2D" parent="VisualRoot"]
+color = Color(0.78, 0.56, 0.36, 1)
+polygon = PackedVector2Array(-88, 19, 88, 19, 88, 39, -88, 39)
+
+[node name="CounterTopBorder" type="Polygon2D" parent="VisualRoot"]
+color = Color(0.54, 0.35, 0.21, 1)
+polygon = PackedVector2Array(-122, -57, 122, -57, 122, 8, -122, 8)
+
+[node name="CounterTop" type="Polygon2D" parent="VisualRoot"]
+color = Color(0.91, 0.77, 0.57, 1)
+polygon = PackedVector2Array(-117, -52, 117, -52, 117, 2, -117, 2)
+
+[node name="TopHighlight" type="Polygon2D" parent="VisualRoot"]
+color = Color(1, 0.91, 0.75, 1)
+polygon = PackedVector2Array(-117, -52, 117, -52, 117, -45, -117, -45)
+
+[node name="StationSign" type="Node2D" parent="VisualRoot"]
+position = Vector2(0, 26)
+
+[node name="SignShadow" type="Polygon2D" parent="VisualRoot/StationSign"]
+color = Color(0.25, 0.17, 0.12, 0.20)
+polygon = PackedVector2Array(-88, -13, 88, -13, 92, 18, -92, 18)
+
+[node name="SignBoard" type="Polygon2D" parent="VisualRoot/StationSign"]
+color = Color(0.38, 0.25, 0.18, 1)
+polygon = PackedVector2Array(-86, -17, 86, -17, 86, 14, -86, 14)
+
+[node name="SignInset" type="Polygon2D" parent="VisualRoot/StationSign"]
+color = Color(0.69, 0.32, 0.22, 1)
+polygon = PackedVector2Array(-80, -12, 80, -12, 80, 9, -80, 9)
+
+[node name="StationName" type="Label" parent="VisualRoot/StationSign"]
+layout_mode = 0
+offset_left = -78.0
+offset_top = -12.0
+offset_right = 78.0
+offset_bottom = 10.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.95, 0.84, 1)
+theme_override_font_sizes/font_size = 15
+text = "STATION"
+horizontal_alignment = 1
+vertical_alignment = 1

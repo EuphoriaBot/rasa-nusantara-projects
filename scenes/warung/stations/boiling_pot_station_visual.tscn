@@ -1,0 +1,62 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/warung/stations/production_station_visual_base.tscn" id="1_base"]
+
+[node name="BoilingPotStationVisual" instance=ExtResource("1_base")]
+station_id = "boiling_pot"
+display_name = "Boiling Pot"
+
+[node name="BoilingEquipment" type="Node2D" parent="VisualRoot"]
+position = Vector2(0, -25)
+
+[node name="PotShadow" type="Polygon2D" parent="VisualRoot/BoilingEquipment"]
+color = Color(0.19, 0.16, 0.13, 0.22)
+polygon = PackedVector2Array(-66, -4, -52, -45, -18, -61, 23, -56, 57, -31, 66, 5, 43, 31, -18, 35, -56, 20)
+
+[node name="PotBody" type="Polygon2D" parent="VisualRoot/BoilingEquipment"]
+color = Color(0.37, 0.42, 0.40, 1)
+polygon = PackedVector2Array(-59, -16, -48, -48, -19, -62, 22, -58, 51, -38, 59, -8, 42, 28, -19, 33, -50, 17)
+
+[node name="PotBodyHighlight" type="Polygon2D" parent="VisualRoot/BoilingEquipment"]
+color = Color(0.64, 0.69, 0.63, 1)
+polygon = PackedVector2Array(-43, -44, -18, -56, 1, -55, -23, -47, -38, -30)
+
+[node name="PotRim" type="Polygon2D" parent="VisualRoot/BoilingEquipment"]
+color = Color(0.22, 0.27, 0.26, 1)
+polygon = PackedVector2Array(-55, -22, -43, -50, -14, -60, 25, -54, 49, -34, 54, -9, 33, 13, -17, 20, -47, 4)
+
+[node name="Broth" type="Polygon2D" parent="VisualRoot/BoilingEquipment"]
+color = Color(0.72, 0.47, 0.24, 1)
+polygon = PackedVector2Array(-43, -23, -34, -44, -12, -52, 20, -48, 40, -31, 43, -12, 25, 5, -15, 10, -39, -1)
+
+[node name="BrothHighlight" type="Polygon2D" parent="VisualRoot/BoilingEquipment"]
+color = Color(0.91, 0.67, 0.36, 1)
+polygon = PackedVector2Array(-29, -34, -12, -44, 8, -43, -2, -35, -19, -31)
+
+[node name="MeatballA" type="Polygon2D" parent="VisualRoot/BoilingEquipment"]
+color = Color(0.91, 0.83, 0.68, 1)
+polygon = PackedVector2Array(-28, -19, -21, -26, -11, -24, -7, -16, -13, -8, -24, -10)
+
+[node name="MeatballB" type="Polygon2D" parent="VisualRoot/BoilingEquipment"]
+color = Color(0.91, 0.83, 0.68, 1)
+polygon = PackedVector2Array(2, -28, 11, -33, 21, -28, 23, -18, 15, -12, 5, -16)
+
+[node name="Greens" type="Polygon2D" parent="VisualRoot/BoilingEquipment"]
+color = Color(0.40, 0.61, 0.34, 1)
+polygon = PackedVector2Array(-2, -7, 5, -18, 13, -10, 24, -13, 20, -2, 8, 1)
+
+[node name="LeftHandle" type="Polygon2D" parent="VisualRoot/BoilingEquipment"]
+color = Color(0.27, 0.32, 0.30, 1)
+polygon = PackedVector2Array(-55, -15, -78, -24, -82, -17, -56, -5)
+
+[node name="RightHandle" type="Polygon2D" parent="VisualRoot/BoilingEquipment"]
+color = Color(0.27, 0.32, 0.30, 1)
+polygon = PackedVector2Array(54, -15, 77, -24, 81, -17, 55, -5)
+
+[node name="SteamA" type="Polygon2D" parent="VisualRoot/BoilingEquipment"]
+color = Color(0.93, 0.94, 0.86, 0.78)
+polygon = PackedVector2Array(-28, -66, -23, -76, -26, -86, -21, -93, -16, -91, -20, -83, -17, -74, -22, -64)
+
+[node name="SteamB" type="Polygon2D" parent="VisualRoot/BoilingEquipment"]
+color = Color(0.93, 0.94, 0.86, 0.72)
+polygon = PackedVector2Array(8, -65, 13, -74, 10, -83, 15, -91, 20, -89, 16, -81, 19, -73, 13, -63)
