@@ -5,6 +5,7 @@
 [node name="StoveStationVisual" instance=ExtResource("1_base")]
 station_id = "stove"
 display_name = "Stove"
+cooking_action_label = "MEMASAK"
 
 [node name="StoveEquipment" type="Node2D" parent="VisualRoot"]
 position = Vector2(0, -25)

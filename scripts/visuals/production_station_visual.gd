@@ -3,36 +3,51 @@ extends Area2D
 
 signal interaction_requested(station_id: String)
 signal availability_changed(station_id: String, is_available: bool)
+signal presentation_changed(station_id: String, presentation: Dictionary)
 
 const INTERACTION_COLLISION_LAYER: int = 1
 
 # Stable identity used to connect this visual to ProductionStationManager.
 @export var station_id: String = ""
 @export var display_name: String = ""
+@export var cooking_action_label: String = "MEMASAK"
 
 @onready var _station_name_label: Label = $VisualRoot/StationSign/StationName
 @onready var _interaction_shape: CollisionShape2D = $InteractionShape
+@onready var _status_panel: Panel = $VisualRoot/ProductionStatus/StatusPanel
+@onready var _state_label: Label = $VisualRoot/ProductionStatus/StatusPanel/StateLabel
+@onready var _order_label: Label = $VisualRoot/ProductionStatus/StatusPanel/OrderLabel
+@onready var _progress_bar: ProgressBar = $VisualRoot/ProductionStatus/StatusPanel/ProgressBar
+@onready var _queue_label: Label = $VisualRoot/ProductionStatus/StatusPanel/QueueLabel
+@onready var _progress_value_label: Label = $VisualRoot/ProductionStatus/StatusPanel/ProgressValue
+@onready var _activity_indicator: Polygon2D = $VisualRoot/ProductionStatus/ActivityIndicator
 
 var _station_manager: ProductionStationManager
 var _station_available: bool = false
+var _is_cooking: bool = false
+var _current_progress: float = 0.0
+var _queued_order_count: int = 0
+var _active_order: Dictionary = {}
+var _pulse_time: float = 0.0
 
 
 func _ready() -> void:
 	_update_station_name()
 	_set_interaction_enabled(false)
+	_refresh_progress_presentation()
 
 	# A visual may be bound before it enters the scene tree. Re-apply the
-	# manager's authoritative availability after onready references exist.
+	# manager's authoritative state after onready references exist.
 	if is_instance_valid(_station_manager):
 		_apply_station_availability(
 			_station_manager.is_station_unlocked(station_id)
 		)
+		_sync_station_snapshot()
 
 	if station_id.strip_edges().is_empty():
 		push_error("ProductionStationVisual requires a station_id.")
 
 
-# Bind the visual to the matching station resource without changing progression.
 func configure(station_data: ProductionStationData) -> bool:
 	if station_data == null or not station_data.is_valid():
 		return false
@@ -45,8 +60,8 @@ func configure(station_data: ProductionStationData) -> bool:
 	return true
 
 
-# Connect this visual to the runtime station manager. Locked facilities remain
-# hidden and non-interactive until the manager reports that they are unlocked.
+# Bind this visual to the authoritative station manager. All production
+# progress is received through manager signals, never simulated locally.
 func bind_station_manager(manager: ProductionStationManager) -> bool:
 	if not is_instance_valid(manager) or not manager.is_initialized():
 		return false
@@ -66,7 +81,36 @@ func bind_station_manager(manager: ProductionStationManager) -> bool:
 			_on_station_availability_changed
 		)
 
+	if not manager.station_progress_changed.is_connected(
+		_on_station_progress_changed
+	):
+		manager.station_progress_changed.connect(
+			_on_station_progress_changed
+		)
+
+	if not manager.station_cooking_state_changed.is_connected(
+		_on_station_cooking_state_changed
+	):
+		manager.station_cooking_state_changed.connect(
+			_on_station_cooking_state_changed
+		)
+
+	if not manager.station_active_order_changed.is_connected(
+		_on_station_active_order_changed
+	):
+		manager.station_active_order_changed.connect(
+			_on_station_active_order_changed
+		)
+
+	if not manager.station_queue_changed.is_connected(
+		_on_station_queue_changed
+	):
+		manager.station_queue_changed.connect(
+			_on_station_queue_changed
+		)
+
 	_apply_station_availability(manager.is_station_unlocked(station_id))
+	_sync_station_snapshot()
 	return true
 
 
@@ -93,9 +137,18 @@ func is_interaction_enabled() -> bool:
 	)
 
 
-# Public entry point shared by mouse/touch input and automated tests.
-# An available idle station still emits an interaction request, allowing a
-# future station detail panel to respond. A busy station receives the tap boost.
+func get_progress_presentation_state() -> Dictionary:
+	return {
+		"station_id": station_id,
+		"is_available": _station_available,
+		"is_cooking": _is_cooking,
+		"progress": _current_progress,
+		"queued_orders": _queued_order_count,
+		"active_product_name": str(_active_order.get("product_name", "")),
+		"action_label": cooking_action_label
+	}
+
+
 func request_interaction() -> bool:
 	if not is_interaction_enabled():
 		return false
@@ -117,8 +170,7 @@ func _input_event(
 	event: InputEvent,
 	_shape_idx: int
 ) -> void:
-	# Match FoodCart's existing mouse-emulated touch interaction so Android
-	# retains the same input behavior as the current Level 1 control.
+	# Match FoodCart's existing mouse-emulated touch interaction.
 	if event is InputEventMouseButton:
 		var mouse_event: InputEventMouseButton = event as InputEventMouseButton
 		if (
@@ -126,6 +178,17 @@ func _input_event(
 			and mouse_event.pressed
 		):
 			request_interaction()
+
+
+func _process(delta: float) -> void:
+	if not _is_cooking or not is_instance_valid(_activity_indicator):
+		return
+
+	_pulse_time += delta
+	var pulse_alpha: float = 0.62 + (
+		0.38 * (0.5 + 0.5 * sin(_pulse_time * 6.0))
+	)
+	_activity_indicator.modulate = Color(1.0, 1.0, 1.0, pulse_alpha)
 
 
 func _on_station_availability_changed(
@@ -138,11 +201,127 @@ func _on_station_availability_changed(
 	_apply_station_availability(is_unlocked)
 
 
+func _on_station_progress_changed(
+	changed_station_id: String,
+	progress: float
+) -> void:
+	if changed_station_id != station_id:
+		return
+
+	_current_progress = clampf(progress, 0.0, 1.0)
+	_refresh_progress_presentation()
+
+
+func _on_station_cooking_state_changed(
+	changed_station_id: String,
+	is_cooking: bool
+) -> void:
+	if changed_station_id != station_id:
+		return
+
+	_is_cooking = is_cooking
+	if not is_cooking:
+		_current_progress = 0.0
+		_pulse_time = 0.0
+	_refresh_progress_presentation()
+
+
+func _on_station_active_order_changed(
+	changed_station_id: String,
+	order: Dictionary
+) -> void:
+	if changed_station_id != station_id:
+		return
+
+	_active_order = order.duplicate(true)
+	_refresh_progress_presentation()
+
+
+func _on_station_queue_changed(
+	changed_station_id: String,
+	queued_orders: int
+) -> void:
+	if changed_station_id != station_id:
+		return
+
+	_queued_order_count = maxi(queued_orders, 0)
+	_refresh_progress_presentation()
+
+
 func _apply_station_availability(is_unlocked: bool) -> void:
 	_station_available = is_unlocked
 	visible = is_unlocked
 	_set_interaction_enabled(is_unlocked)
+	_refresh_progress_presentation()
 	availability_changed.emit(station_id, is_unlocked)
+
+
+func _sync_station_snapshot() -> void:
+	if not is_instance_valid(_station_manager):
+		return
+
+	var snapshot: Dictionary = _station_manager.get_station_status(station_id)
+	if snapshot.is_empty():
+		return
+
+	_is_cooking = bool(snapshot.get("is_cooking", false))
+	_current_progress = clampf(float(snapshot.get("progress", 0.0)), 0.0, 1.0)
+	_queued_order_count = maxi(int(snapshot.get("queue_size", 0)), 0)
+	var active_order_value: Variant = snapshot.get("active_order", {})
+	if typeof(active_order_value) == TYPE_DICTIONARY:
+		_active_order = active_order_value.duplicate(true)
+	else:
+		_active_order.clear()
+
+	_refresh_progress_presentation()
+
+
+func _refresh_progress_presentation() -> void:
+	var has_active_order: bool = not _active_order.is_empty()
+	var show_progress: bool = _station_available and _is_cooking
+	var show_queue: bool = _station_available and _queued_order_count > 0
+
+	if is_instance_valid(_status_panel):
+		_status_panel.visible = _station_available
+
+	if is_instance_valid(_state_label):
+		if _is_cooking:
+			_state_label.text = cooking_action_label.to_upper()
+		elif _queued_order_count > 0:
+			_state_label.text = "MENUNGGU"
+		else:
+			_state_label.text = "SIAP"
+
+	if is_instance_valid(_order_label):
+		_order_label.visible = _station_available and has_active_order
+		if has_active_order:
+			_order_label.text = str(
+				_active_order.get("product_name", "PESANAN")
+			).to_upper()
+		else:
+			_order_label.text = ""
+
+	if is_instance_valid(_progress_bar):
+		_progress_bar.visible = show_progress
+		_progress_bar.value = _current_progress * 100.0
+
+	if is_instance_valid(_progress_value_label):
+		_progress_value_label.visible = show_progress
+		_progress_value_label.text = "%d%%" % int(
+			round(_current_progress * 100.0)
+		)
+
+	if is_instance_valid(_queue_label):
+		_queue_label.visible = show_queue
+		_queue_label.text = "ANTREAN: %d" % _queued_order_count
+
+	if is_instance_valid(_activity_indicator):
+		_activity_indicator.visible = show_progress
+		if not show_progress:
+			_activity_indicator.modulate = Color.WHITE
+
+	set_process(show_progress)
+	presentation_changed.emit(station_id, get_progress_presentation_state())
 
 
 func _set_interaction_enabled(enabled: bool) -> void:

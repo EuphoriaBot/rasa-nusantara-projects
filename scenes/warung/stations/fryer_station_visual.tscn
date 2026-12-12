@@ -5,6 +5,7 @@
 [node name="FryerStationVisual" instance=ExtResource("1_base")]
 station_id = "fryer"
 display_name = "Fryer"
+cooking_action_label = "MENGGORENG"
 
 [node name="FryerEquipment" type="Node2D" parent="VisualRoot"]
 position = Vector2(-12, -25)

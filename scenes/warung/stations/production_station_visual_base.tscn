@@ -1,9 +1,44 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scripts/visuals/production_station_visual.gd" id="1_visual_script"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_interaction"]
 size = Vector2(250, 180)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_status_panel"]
+bg_color = Color(0.25, 0.2, 0.16, 0.94)
+border_color = Color(0.75, 0.58, 0.38, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+content_margin_left = 8.0
+content_margin_top = 4.0
+content_margin_right = 8.0
+content_margin_bottom = 4.0
+corner_radius_top_left = 0
+corner_radius_top_right = 0
+corner_radius_bottom_right = 0
+corner_radius_bottom_left = 0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_progress_background"]
+bg_color = Color(0.18, 0.16, 0.14, 1)
+border_color = Color(0.42, 0.34, 0.27, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+corner_radius_top_left = 0
+corner_radius_top_right = 0
+corner_radius_bottom_right = 0
+corner_radius_bottom_left = 0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_progress_fill"]
+bg_color = Color(0.48, 0.69, 0.38, 1)
+corner_radius_top_left = 0
+corner_radius_top_right = 0
+corner_radius_bottom_right = 0
+corner_radius_bottom_left = 0
 
 [node name="ProductionStationVisual" type="Area2D"]
 collision_layer = 0
@@ -74,3 +109,82 @@ theme_override_font_sizes/font_size = 15
 text = "STATION"
 horizontal_alignment = 1
 vertical_alignment = 1
+
+[node name="ProductionStatus" type="Node2D" parent="VisualRoot"]
+position = Vector2(0, -190)
+
+[node name="StatusPanel" type="Panel" parent="VisualRoot/ProductionStatus"]
+offset_left = -118.0
+offset_top = -2.0
+offset_right = 118.0
+offset_bottom = 80.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_status_panel")
+
+[node name="StateLabel" type="Label" parent="VisualRoot/ProductionStatus/StatusPanel"]
+offset_left = 12.0
+offset_top = 4.0
+offset_right = 188.0
+offset_bottom = 24.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.9, 0.69, 1)
+theme_override_font_sizes/font_size = 13
+text = "SIAP"
+vertical_alignment = 1
+
+[node name="OrderLabel" type="Label" parent="VisualRoot/ProductionStatus/StatusPanel"]
+visible = false
+offset_left = 12.0
+offset_top = 24.0
+offset_right = 224.0
+offset_bottom = 42.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.95, 0.84, 1)
+theme_override_font_sizes/font_size = 12
+text = ""
+vertical_alignment = 1
+clip_text = true
+
+[node name="ProgressBar" type="ProgressBar" parent="VisualRoot/ProductionStatus/StatusPanel"]
+visible = false
+offset_left = 12.0
+offset_top = 44.0
+offset_right = 212.0
+offset_bottom = 58.0
+mouse_filter = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_progress_background")
+theme_override_styles/fill = SubResource("StyleBoxFlat_progress_fill")
+max_value = 100.0
+step = 0.0
+show_percentage = false
+
+[node name="QueueLabel" type="Label" parent="VisualRoot/ProductionStatus/StatusPanel"]
+visible = false
+offset_left = 12.0
+offset_top = 60.0
+offset_right = 142.0
+offset_bottom = 77.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.83, 0.78, 0.68, 1)
+theme_override_font_sizes/font_size = 10
+text = "ANTREAN: 0"
+vertical_alignment = 1
+
+[node name="ProgressValue" type="Label" parent="VisualRoot/ProductionStatus/StatusPanel"]
+visible = false
+offset_left = 158.0
+offset_top = 60.0
+offset_right = 212.0
+offset_bottom = 77.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.65, 0.83, 0.53, 1)
+theme_override_font_sizes/font_size = 11
+text = "0%"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="ActivityIndicator" type="Polygon2D" parent="VisualRoot/ProductionStatus"]
+position = Vector2(99, 13)
+color = Color(0.98, 0.69, 0.29, 1)
+visible = false
+polygon = PackedVector2Array(0, -6, 6, 0, 0, 6, -6, 0)

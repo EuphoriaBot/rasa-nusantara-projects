@@ -5,6 +5,7 @@
 [node name="BoilingPotStationVisual" instance=ExtResource("1_base")]
 station_id = "boiling_pot"
 display_name = "Boiling Pot"
+cooking_action_label = "MEREBUS"
 
 [node name="BoilingEquipment" type="Node2D" parent="VisualRoot"]
 position = Vector2(0, -25)
