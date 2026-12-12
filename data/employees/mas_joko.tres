@@ -10,3 +10,4 @@ role = "Juru Masak"
 description = "Memasak pesanan pelanggan secara otomatis."
 hire_cost = 10000
 unlocks_auto_cooking = true
+default_station_id = "drink_counter"
