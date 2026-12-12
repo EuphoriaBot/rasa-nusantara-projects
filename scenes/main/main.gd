@@ -156,6 +156,18 @@ func _ready() -> void:
 		_on_save_failed
 	)
 
+	# Build the runtime employee-to-station assignment only after saved hire
+	# state has been restored. The EmployeeData default is the initial duty.
+	if not _employee_system.setup_station_assignments(
+		_production_station_manager
+	):
+		get_tree().paused = true
+		call_deferred(
+			"_show_gameplay_initialization_issue",
+			"Penugasan karyawan ke fasilitas produksi gagal diinisialisasi."
+		)
+		return
+
 	# Apply the persisted production upgrade to all configured stations.
 	_apply_production_upgrade_to_stations()
 	_upgrade_system.upgrade_purchased.connect(
@@ -245,6 +257,9 @@ func _ready() -> void:
 	_employee_system.employee_hired.connect(
 		_on_employee_hired
 	)
+	_employee_system.employee_assignment_changed.connect(
+		_on_employee_assignment_changed
+	)
 
 	# Initialize employee visual
 	_employee_visual.set_employee_name(
@@ -255,9 +270,7 @@ func _ready() -> void:
 		_employee_system.is_hired()
 	)
 
-	_employee_visual.set_working(
-		_production_station_manager.get_total_active_stations() > 0
-	)
+	_update_employee_working_visual()
 
 	# Income feedback
 	_customer_system.sale_completed.connect(
@@ -390,9 +403,18 @@ func _update_employee_working_visual() -> void:
 		return
 	if not is_instance_valid(_production_station_manager):
 		return
+	var is_assigned_station_working: bool = false
+	for station_id in _employee_system.get_assigned_station_ids():
+		var assigned_station: ProductionStation = (
+			_production_station_manager.get_station(station_id)
+		)
+		if assigned_station != null and assigned_station.is_cooking():
+			is_assigned_station_working = true
+			break
+
 	_employee_visual.set_working(
 		_employee_system.is_hired()
-		and _production_station_manager.get_total_active_stations() > 0
+		and is_assigned_station_working
 	)
 
 
@@ -484,7 +506,12 @@ func _on_food_cart_interaction_requested() -> void:
 	):
 		return
 
-	await _production_order_coordinator.try_accept_next_customer_order()
+	var allowed_station_ids: Array[String] = [
+		PRIMARY_PRODUCTION_STATION_ID
+	]
+	await _production_order_coordinator.try_accept_next_customer_order(
+		allowed_station_ids
+	)
 
 
 func _on_upgrade_requested() -> void:
@@ -556,6 +583,14 @@ func _configure_menu_button_style() -> void:
 
 func _on_employee_hired() -> void:
 	_employee_visual.set_hired(true)
+	_update_employee_working_visual()
+
+
+func _on_employee_assignment_changed(
+	_employee_id: String,
+	_previous_station_id: String,
+	_new_station_id: String
+) -> void:
 	_update_employee_working_visual()
 
 

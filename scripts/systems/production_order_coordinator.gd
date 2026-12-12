@@ -68,12 +68,16 @@ func get_pending_completion_count() -> int:
 
 # Accepts one customer from the order line and routes its immutable snapshot
 # to the facility selected by production_station_id.
-func try_accept_next_customer_order() -> Dictionary:
+func try_accept_next_customer_order(
+	allowed_station_ids: Array[String] = []
+) -> Dictionary:
 	if not _initialized or _intake_in_progress:
 		return {}
 
 	_intake_in_progress = true
-	var accepted_order: Dictionary = await _customer_system.try_accept_next_customer_order()
+	var accepted_order: Dictionary = await _customer_system.try_accept_next_customer_order(
+		allowed_station_ids
+	)
 	if accepted_order.is_empty():
 		_intake_in_progress = false
 		return {}

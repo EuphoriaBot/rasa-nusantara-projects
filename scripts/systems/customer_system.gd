@@ -528,7 +528,9 @@ func try_begin_service() -> bool:
 # in the waiting area while the order remains tracked by customer ID.
 # The returned snapshot stays in WAITING state for the coordinator to
 # validate and route into the matching ProductionStation.
-func try_accept_next_customer_order() -> Dictionary:
+func try_accept_next_customer_order(
+	allowed_station_ids: Array[String] = []
+) -> Dictionary:
 	if _order_system == null or not is_visual_mode():
 		return {}
 
@@ -554,7 +556,8 @@ func try_accept_next_customer_order() -> Dictionary:
 		return {}
 
 	var generated_order: Dictionary = _order_system.generate_order(
-		customer_id
+		customer_id,
+		allowed_station_ids
 	)
 	if generated_order.is_empty():
 		_visual_queue.cancel_service()

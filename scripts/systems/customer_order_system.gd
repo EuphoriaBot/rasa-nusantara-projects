@@ -75,22 +75,31 @@ func is_initialized() -> bool:
 # Public queries
 # --------------------------------------------------
 
-func can_generate_order() -> bool:
+func can_generate_order(
+	allowed_station_ids: Array[String] = []
+) -> bool:
 	if not _initialized:
 		return false
 
-	return not _menu_system.get_orderable_products().is_empty()
+	return not _get_orderable_products_for_stations(
+		allowed_station_ids
+	).is_empty()
 
 
 func get_next_order_id() -> int:
 	return _next_order_id
 
 
-func get_available_product_ids() -> Array[String]:
+func get_available_product_ids(
+	allowed_station_ids: Array[String] = []
+) -> Array[String]:
+	var result: Array[String] = []
 	if not _initialized:
-		return []
+		return result
 
-	return _menu_system.get_orderable_product_ids()
+	for product in _get_orderable_products_for_stations(allowed_station_ids):
+		result.append(product.product_id)
+	return result
 
 
 # --------------------------------------------------
@@ -98,7 +107,8 @@ func get_available_product_ids() -> Array[String]:
 # --------------------------------------------------
 
 func generate_order(
-	customer_id: int = -1
+	customer_id: int = -1,
+	allowed_station_ids: Array[String] = []
 ) -> Dictionary:
 
 	if not _initialized:
@@ -108,7 +118,7 @@ func generate_order(
 		return {}
 
 	var candidates: Array[ProductData] = (
-		_menu_system.get_orderable_products()
+		_get_orderable_products_for_stations(allowed_station_ids)
 	)
 
 	if candidates.is_empty():
@@ -147,6 +157,36 @@ func generate_order(
 
 	order_generated.emit(order.duplicate(true))
 	return order
+
+
+
+
+func _get_orderable_products_for_stations(
+	allowed_station_ids: Array[String]
+) -> Array[ProductData]:
+	var candidates: Array[ProductData] = []
+	if not _initialized:
+		return candidates
+
+	var orderable_products: Array[ProductData] = (
+		_menu_system.get_orderable_products()
+	)
+	if allowed_station_ids.is_empty():
+		return orderable_products
+
+	var allowed_lookup: Dictionary = {}
+	for station_id in allowed_station_ids:
+		if station_id.strip_edges().is_empty():
+			return []
+		allowed_lookup[station_id] = true
+
+	for product in orderable_products:
+		if product == null:
+			continue
+		if allowed_lookup.has(product.production_station_id):
+			candidates.append(product)
+
+	return candidates
 
 
 # Notify automation when active menus or station availability change.

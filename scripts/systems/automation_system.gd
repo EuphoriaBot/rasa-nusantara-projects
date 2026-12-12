@@ -33,6 +33,9 @@ func _initialize_runtime() -> void:
 
 		_station_runtime = true
 		employee_system.employee_hired.connect(_on_employee_hired)
+		employee_system.employee_assignment_changed.connect(
+			_on_employee_assignment_changed
+		)
 		customer_system.customer_count_changed.connect(_on_customer_count_changed)
 		customer_system.service_ready.connect(_on_customer_service_ready)
 		_legacy_runtime_initialized = true
@@ -58,6 +61,14 @@ func _initialize_runtime() -> void:
 
 # Signal handlers
 func _on_employee_hired() -> void:
+	call_deferred("_try_start_next_order")
+
+
+func _on_employee_assignment_changed(
+	_employee_id: String,
+	_previous_station_id: String,
+	_new_station_id: String
+) -> void:
 	call_deferred("_try_start_next_order")
 
 
@@ -95,7 +106,17 @@ func _try_start_next_order() -> void:
 			and employee_system.is_auto_cooking_unlocked()
 			and customer_system.can_start_service()
 		):
-			var accepted_order: Dictionary = await production_order_coordinator.try_accept_next_customer_order()
+			# Automatic intake is limited to facilities with an assigned
+			# employee. Player taps can still operate an unlocked station manually.
+			var allowed_station_ids: Array[String] = (
+				employee_system.get_assigned_station_ids()
+			)
+			if allowed_station_ids.is_empty():
+				break
+
+			var accepted_order: Dictionary = await production_order_coordinator.try_accept_next_customer_order(
+				allowed_station_ids
+			)
 			if accepted_order.is_empty():
 				break
 		_station_intake_loop_active = false
