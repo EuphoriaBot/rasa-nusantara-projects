@@ -3,6 +3,7 @@ class_name CustomerQueueController
 extends Node2D
 
 signal queue_changed(customer_count: int)
+signal queue_idle
 
 const CUSTOMER_NPC_SCENE = preload(
 	"res://scenes/customers/customer_npc.tscn"
@@ -123,6 +124,7 @@ func add_customer() -> bool:
 	if not customer.walk_to_queue(route):
 		customer.queue_free()
 		_busy = false
+		queue_idle.emit()
 		return false
 
 	_customers.append(customer)
@@ -133,6 +135,8 @@ func add_customer() -> bool:
 	await customer.route_completed
 
 	_busy = false
+	queue_changed.emit(get_customer_count())
+	queue_idle.emit()
 
 	return true
 
@@ -158,6 +162,8 @@ func remove_front_customer() -> bool:
 
 		if not customer.walk_to_exit(exit_route):
 			_busy = false
+			queue_changed.emit(get_customer_count())
+			queue_idle.emit()
 			push_error("Failed to start customer departure.")
 			return false
 
@@ -190,12 +196,16 @@ func remove_front_customer() -> bool:
 
 		if not next_customer.walk_to_queue(route):
 			_busy = false
+			queue_changed.emit(get_customer_count())
+			queue_idle.emit()
 			push_error("Failed to advance customer queue.")
 			return false
 
 		await next_customer.route_completed
 
 	_busy = false
+	queue_changed.emit(get_customer_count())
+	queue_idle.emit()
 
 	return true
 
@@ -245,6 +255,7 @@ func move_front_customer_to_waiting_area() -> bool:
 
 	_busy = false
 	queue_changed.emit(get_customer_count())
+	queue_idle.emit()
 
 	if not queue_advanced:
 		push_error("Customer order line failed to advance after order intake.")
@@ -256,9 +267,9 @@ func move_front_customer_to_waiting_area() -> bool:
 
 
 # Called after the corresponding order has been completed and paid.
-# The customer leaves by the configured exit route and only their own
-# waiting-area entry is removed.
-func complete_waiting_customer(customer_id: int) -> bool:
+# Queue movement and customer departure share the queue activity lock so
+# simultaneous station completions cannot race waiting-slot compaction.
+func can_complete_waiting_customer(customer_id: int) -> bool:
 	if customer_id <= 0 or not _waiting_customers_by_id.has(customer_id):
 		return false
 
@@ -269,14 +280,32 @@ func complete_waiting_customer(customer_id: int) -> bool:
 	if customer.get_state() != CustomerNPC.State.WAITING_FOR_FOOD:
 		return false
 
-	var exit_route: PackedVector2Array = _build_exit_route()
-	if exit_route.is_empty():
+	return not _build_exit_route().is_empty()
+
+
+func complete_waiting_customer(customer_id: int) -> bool:
+	# An order can finish while the next customer is still walking into the
+	# waiting area. Wait until that queue operation is fully settled first.
+	while _busy:
+		await queue_idle
+
+	if not can_complete_waiting_customer(customer_id):
 		return false
 
+	var customer: CustomerNPC = get_waiting_customer(customer_id)
+	var exit_route: PackedVector2Array = _build_exit_route()
+	_busy = true
+
 	if not customer.mark_served():
+		_busy = false
+		queue_changed.emit(get_customer_count())
+		queue_idle.emit()
 		return false
 
 	if not customer.walk_to_exit(exit_route):
+		_busy = false
+		queue_changed.emit(get_customer_count())
+		queue_idle.emit()
 		return false
 
 	_waiting_customers_by_id.erase(customer_id)
@@ -291,6 +320,9 @@ func complete_waiting_customer(customer_id: int) -> bool:
 
 	customer.hide()
 	customer.queue_free()
+	_busy = false
+	queue_changed.emit(get_customer_count())
+	queue_idle.emit()
 	return true
 
 
@@ -424,6 +456,7 @@ func cancel_service() -> bool:
 		return false
 
 	_busy = false
+	queue_idle.emit()
 
 	return true
 

@@ -4,6 +4,13 @@ extends Node
 const PRODUCT_CATALOG: ProductCatalog = preload(
 	"res://data/products/product_catalog.tres"
 )
+const PRIMARY_PRODUCTION_STATION_ID: String = "drink_counter"
+const PRODUCTION_STATION_RESOURCES: Array[ProductionStationData] = [
+	preload("res://data/stations/drink_counter.tres"),
+	preload("res://data/stations/fryer.tres"),
+	preload("res://data/stations/stove.tres"),
+	preload("res://data/stations/boiling_pot.tres")
+]
 
 # Gameplay dependencies
 @onready var _food_cart: FoodCart = $World/CartSpawn/FoodCart
@@ -41,6 +48,9 @@ var _save_dialog: AcceptDialog
 var _product_unlock_system: ProductUnlockSystem
 var _product_menu_system: ProductMenuSystem
 var _customer_order_system: CustomerOrderSystem
+var _production_station_manager: ProductionStationManager
+var _production_order_coordinator
+@onready var _automation_system: AutomationSystem = $AutomationSystem
 
 # Offline modal state
 var _offline_modal_open: bool = false
@@ -55,6 +65,16 @@ var _background_previous_pause: bool = false
 const DEBUG_DESKTOP_LIFECYCLE: bool = false
 
 func _ready() -> void:
+
+	# Create production facilities before the product menu so orderable
+	# products are filtered by the stations that are currently unlocked.
+	if not _initialize_production_station_manager():
+		get_tree().paused = true
+		call_deferred(
+			"_show_gameplay_initialization_issue",
+			"Fasilitas produksi gagal diinisialisasi. Gameplay dihentikan."
+		)
+		return
 
 	# Initialize product unlock system.
 	_product_unlock_system = ProductUnlockSystem.new()
@@ -85,7 +105,7 @@ func _ready() -> void:
 	if not _product_menu_system.setup(
 		PRODUCT_CATALOG,
 		_product_unlock_system,
-		["drink_counter"],
+		_production_station_manager.get_unlocked_station_ids(),
 		3
 	):
 		push_error("Failed to initialize ProductMenuSystem.")
@@ -99,6 +119,10 @@ func _ready() -> void:
 		)
 
 		return
+
+	_production_station_manager.station_availability_changed.connect(
+		_on_production_station_availability_changed
+	)
 
 	# Initialize persistence before gameplay.
 	_save_session = SaveSession.new()
@@ -130,6 +154,12 @@ func _ready() -> void:
 
 	_save_session.save_failed.connect(
 		_on_save_failed
+	)
+
+	# Apply the persisted production upgrade to all configured stations.
+	_apply_production_upgrade_to_stations()
+	_upgrade_system.upgrade_purchased.connect(
+		_on_production_upgrade_purchased
 	)
 
 	# Connect live customer orders after saved menu progression is restored.
@@ -187,13 +217,18 @@ func _ready() -> void:
 		_on_upgrade_requested
 	)
 
-	# Cooking signals
-	_cooking_system.progress_changed.connect(
-		_food_cart.set_cooking_progress
+	# Production station signals drive the current FoodCart presentation.
+	_production_station_manager.station_progress_changed.connect(
+		_on_production_station_progress_changed
 	)
-
-	_cooking_system.cooking_state_changed.connect(
-		_food_cart.set_cooking_active
+	_production_station_manager.station_cooking_state_changed.connect(
+		_on_production_station_cooking_state_changed
+	)
+	_food_cart.set_cooking_progress(0.0)
+	_food_cart.set_cooking_active(
+		_production_station_manager.get_station(
+			PRIMARY_PRODUCTION_STATION_ID
+		).is_cooking()
 	)
 
 	# Upgrade signals
@@ -211,10 +246,6 @@ func _ready() -> void:
 		_on_employee_hired
 	)
 
-	_cooking_system.cooking_state_changed.connect(
-		_employee_visual.set_working
-	)
-
 	# Initialize employee visual
 	_employee_visual.set_employee_name(
 		_employee_system.get_employee_name()
@@ -225,7 +256,7 @@ func _ready() -> void:
 	)
 
 	_employee_visual.set_working(
-		_cooking_system.is_cooking()
+		_production_station_manager.get_total_active_stations() > 0
 	)
 
 	# Income feedback
@@ -245,14 +276,144 @@ func _ready() -> void:
 		push_error(
 			"Failed to initialize visual customer queue."
 		)
+		get_tree().paused = true
+		call_deferred(
+			"_show_gameplay_initialization_issue",
+			"Antrean pelanggan gagal diinisialisasi. Gameplay dihentikan."
+		)
+		return
 
-	
+	if not _initialize_production_order_coordinator():
+		get_tree().paused = true
+		call_deferred(
+			"_show_gameplay_initialization_issue",
+			"Penghubung pesanan ke fasilitas produksi gagal diinisialisasi."
+		)
+		return
+
 	# Offline reward UI integration.
 	_welcome_back_panel.claim_requested.connect(
 		_on_offline_claim_requested
 	)
 
 	_show_pending_offline_reward()
+
+func _initialize_production_station_manager() -> bool:
+	if is_instance_valid(_production_station_manager):
+		return false
+
+	_production_station_manager = ProductionStationManager.new()
+	_production_station_manager.name = "ProductionStationManager"
+	add_child(_production_station_manager)
+
+	if not _production_station_manager.setup(PRODUCTION_STATION_RESOURCES):
+		push_error("Failed to initialize ProductionStationManager.")
+		_production_station_manager.queue_free()
+		_production_station_manager = null
+		return false
+
+	print(
+		"[PRODUCTION] Stations initialized: ",
+		_production_station_manager.get_station_ids()
+	)
+	return true
+
+
+func _initialize_production_order_coordinator() -> bool:
+	if _production_order_coordinator != null:
+		return false
+	if not is_instance_valid(_customer_system):
+		return false
+	if not is_instance_valid(_production_station_manager):
+		return false
+
+	var coordinator_script = preload(
+		"res://scripts/systems/production_order_coordinator.gd"
+	)
+	_production_order_coordinator = coordinator_script.new()
+	_production_order_coordinator.name = "ProductionOrderCoordinator"
+	add_child(_production_order_coordinator)
+
+	if not _production_order_coordinator.setup(
+		_customer_system,
+		_production_station_manager
+	):
+		push_error("Failed to initialize ProductionOrderCoordinator.")
+		_production_order_coordinator.queue_free()
+		_production_order_coordinator = null
+		return false
+
+	_automation_system.production_order_coordinator = (
+		_production_order_coordinator
+	)
+	print("[PRODUCTION] Customer orders connected to production stations.")
+	return true
+
+
+func _on_production_station_availability_changed(
+	station_id: String,
+	is_unlocked: bool
+) -> void:
+	if is_instance_valid(_product_menu_system):
+		_product_menu_system.set_station_available(
+			station_id,
+			is_unlocked
+		)
+
+
+func _on_production_station_progress_changed(
+	station_id: String,
+	progress: float
+) -> void:
+	if station_id == PRIMARY_PRODUCTION_STATION_ID:
+		_food_cart.set_cooking_progress(progress)
+
+
+func _on_production_station_cooking_state_changed(
+	station_id: String,
+	_is_cooking: bool
+) -> void:
+	if station_id == PRIMARY_PRODUCTION_STATION_ID:
+		var primary_station: ProductionStation = (
+			_production_station_manager.get_station(
+				PRIMARY_PRODUCTION_STATION_ID
+			)
+		)
+		_food_cart.set_cooking_active(
+			primary_station != null and primary_station.is_cooking()
+		)
+	_update_employee_working_visual()
+
+
+func _update_employee_working_visual() -> void:
+	if not is_instance_valid(_employee_visual):
+		return
+	if not is_instance_valid(_production_station_manager):
+		return
+	_employee_visual.set_working(
+		_employee_system.is_hired()
+		and _production_station_manager.get_total_active_stations() > 0
+	)
+
+
+func _on_production_upgrade_purchased(_new_level: int) -> void:
+	_apply_production_upgrade_to_stations()
+
+
+func _apply_production_upgrade_to_stations() -> void:
+	if not is_instance_valid(_production_station_manager):
+		return
+
+	var multiplier: float = _upgrade_system.get_speed_multiplier()
+	for station_id in _production_station_manager.get_station_ids():
+		if not _production_station_manager.set_station_production_speed_multiplier(
+			station_id,
+			multiplier
+		):
+			push_warning(
+				"Could not apply production speed to station: %s" % station_id
+			)
+
 
 # Create one shared order generator and attach it to CustomerSystem.
 # This runs after SaveSession restores the player's active menu selection,
@@ -311,10 +472,19 @@ func _on_customer_order_generation_failed(reason: String) -> void:
 
 
 func _on_food_cart_interaction_requested() -> void:
-	if _cooking_system.is_cooking():
-		_cooking_system.accelerate_cooking()
-	else:
-		_cooking_system.try_start_cooking()
+	if not is_instance_valid(_production_station_manager):
+		return
+	if _production_order_coordinator == null:
+		return
+
+	# The current cart is the drink-counter interaction surface. Taps speed
+	# up its active order; when idle, a tap accepts the next customer order.
+	if _production_station_manager.accelerate_station(
+		PRIMARY_PRODUCTION_STATION_ID
+	):
+		return
+
+	await _production_order_coordinator.try_accept_next_customer_order()
 
 
 func _on_upgrade_requested() -> void:
@@ -386,10 +556,7 @@ func _configure_menu_button_style() -> void:
 
 func _on_employee_hired() -> void:
 	_employee_visual.set_hired(true)
-
-	_employee_visual.set_working(
-		_cooking_system.is_cooking()
-	)
+	_update_employee_working_visual()
 
 
 func _on_sale_completed(amount: int) -> void:

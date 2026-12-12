@@ -41,6 +41,7 @@ var _customer_id_by_order_key: Dictionary = {}
 # Compatibility pointer for the existing single-customer CookingSystem.
 # Multi-order tracking is available without changing the current service flow.
 var _active_customer_id: int = -1
+var _completing_customer_ids: Dictionary = {}
 
 # Node references
 @onready var _arrival_timer: Timer = $ArrivalTimer
@@ -525,8 +526,8 @@ func try_begin_service() -> bool:
 # Accept the next customer order without tying the customer to the
 # single legacy CookingSystem. The customer leaves the order line and waits
 # in the waiting area while the order remains tracked by customer ID.
-# The returned snapshot stays in WAITING state so ProductionStation can
-# validate and enqueue it in the next integration stage.
+# The returned snapshot stays in WAITING state for the coordinator to
+# validate and route into the matching ProductionStation.
 func try_accept_next_customer_order() -> Dictionary:
 	if _order_system == null or not is_visual_mode():
 		return {}
@@ -579,6 +580,102 @@ func try_accept_next_customer_order() -> Dictionary:
 	_notify_service_ready()
 
 	return order_snapshot
+
+
+# Finalizes a station-driven order for its own customer. The incoming
+# completion snapshot must match the immutable order stored at intake.
+func complete_waiting_customer_order(
+	completed_order: Dictionary
+) -> bool:
+	if not is_visual_mode() or completed_order.is_empty():
+		return false
+
+	var customer_id_value: Variant = completed_order.get("customer_id")
+	if typeof(customer_id_value) != TYPE_INT:
+		return false
+
+	var customer_id: int = int(customer_id_value)
+	if customer_id <= 0 or _completing_customer_ids.has(customer_id):
+		return false
+
+	var tracked_order: Dictionary = get_order_for_customer(customer_id)
+	if tracked_order.is_empty():
+		return false
+
+	if str(tracked_order.get("status", "")) != OrderStatus.PREPARING:
+		return false
+
+	if not _matches_completed_order_snapshot(
+		tracked_order,
+		completed_order
+	):
+		return false
+
+	var validated_completion: Dictionary = tracked_order.duplicate(true)
+	validated_completion["status"] = OrderStatus.COMPLETED
+	if not SalesSystem.can_sell_product_order(validated_completion):
+		return false
+
+	if not _visual_queue.can_complete_waiting_customer(customer_id):
+		return false
+
+	_completing_customer_ids[customer_id] = true
+	var customer_departed: bool = await _visual_queue.complete_waiting_customer(
+		customer_id
+	)
+
+	if not customer_departed:
+		_completing_customer_ids.erase(customer_id)
+		return false
+
+	if not update_customer_order_status(
+		customer_id,
+		OrderStatus.COMPLETED
+	):
+		_completing_customer_ids.erase(customer_id)
+		push_error("Customer order could not enter COMPLETED after departure.")
+		return false
+
+	var final_order: Dictionary = get_order_for_customer(customer_id)
+	var earned: int = SalesSystem.sell_product_order(final_order)
+	if earned <= 0:
+		_completing_customer_ids.erase(customer_id)
+		push_error("Completed customer order could not be committed to SalesSystem.")
+		return false
+
+	_remove_customer_order(customer_id)
+	_completing_customer_ids.erase(customer_id)
+	sale_completed.emit(earned)
+	_notify_queue_changed()
+	_notify_service_ready()
+	return true
+
+
+func _matches_completed_order_snapshot(
+	tracked_order: Dictionary,
+	completed_order: Dictionary
+) -> bool:
+	if str(completed_order.get("status", "")) != OrderStatus.COMPLETED:
+		return false
+
+	var identity_fields: Array[String] = [
+		"session_id",
+		"order_id",
+		"customer_id",
+		"product_id",
+		"product_name",
+		"sale_price",
+		"cooking_duration",
+		"production_station_id"
+	]
+
+	for field_name in identity_fields:
+		if not completed_order.has(field_name):
+			return false
+		if completed_order[field_name] != tracked_order.get(field_name):
+			return false
+
+	return true
 
 
 func cancel_active_service() -> bool:
