@@ -495,6 +495,72 @@ func _commit_snapshot(
 	return OK
 
 
+# Commit a business-level purchase as one persisted economy transaction.
+# Runtime money and level are rolled back if the save cannot be committed.
+func commit_business_level_upgrade(
+	expected_current_level: int,
+	target_level: int,
+	cost: int,
+	required_total_earnings: int
+) -> Error:
+	if not _active:
+		return ERR_UNCONFIGURED
+	if _transaction_in_progress:
+		return ERR_BUSY
+	if (
+		expected_current_level != GameState.get_warung_level()
+		or target_level != expected_current_level + 1
+		or cost <= 0
+		or required_total_earnings <= 0
+	):
+		return ERR_INVALID_PARAMETER
+	if GameState.get_total_earnings() < required_total_earnings:
+		return ERR_INVALID_PARAMETER
+	if not GameState.can_afford(cost):
+		return ERR_INVALID_PARAMETER
+
+	var previous_snapshot: Dictionary = capture_progress()
+	if previous_snapshot.is_empty():
+		return ERR_INVALID_DATA
+
+	_transaction_in_progress = true
+
+	if not GameState.spend_money(cost):
+		_transaction_in_progress = false
+		return ERR_INVALID_PARAMETER
+
+	if not GameState.try_advance_business_level(
+		expected_current_level,
+		target_level
+	):
+		GameState.restore_economy_progress(previous_snapshot)
+		_transaction_in_progress = false
+		return ERR_INVALID_PARAMETER
+
+	var candidate: Dictionary = capture_progress()
+	if candidate.is_empty():
+		GameState.restore_economy_progress(previous_snapshot)
+		_transaction_in_progress = false
+		return ERR_INVALID_DATA
+
+	var save_error: Error = _commit_snapshot(candidate)
+	if save_error != OK:
+		GameState.restore_economy_progress(previous_snapshot)
+
+	_transaction_in_progress = false
+
+	if save_error != OK:
+		return _report_save_error(save_error)
+
+	print(
+		"[BUSINESS] Business upgraded to level ",
+		target_level,
+		". Remaining balance: Rp ",
+		GameState.get_money()
+	)
+	return OK
+
+
 # Save operation
 func save_now() -> Error:
 	if not _active:

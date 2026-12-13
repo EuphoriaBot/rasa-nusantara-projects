@@ -4,6 +4,9 @@ extends Node
 const PRODUCT_CATALOG: ProductCatalog = preload(
 	"res://data/products/product_catalog.tres"
 )
+const BUSINESS_LEVEL_CATALOG: BusinessLevelCatalog = preload(
+	"res://data/business_levels/business_level_catalog.tres"
+)
 const PRIMARY_PRODUCTION_STATION_ID: String = "drink_counter"
 const PRODUCTION_STATION_RESOURCES: Array[ProductionStationData] = [
 	preload("res://data/stations/drink_counter.tres"),
@@ -42,6 +45,7 @@ const PRODUCTION_STATION_RESOURCES: Array[ProductionStationData] = [
 
 # Persistence
 var _save_session: SaveSession
+var _business_progression_system: BusinessProgressionSystem
 var _save_dialog: AcceptDialog
 
 # Product progression
@@ -155,6 +159,14 @@ func _ready() -> void:
 	_save_session.save_failed.connect(
 		_on_save_failed
 	)
+
+	if not _initialize_business_progression_system():
+		get_tree().paused = true
+		call_deferred(
+			"_show_gameplay_initialization_issue",
+			"Sistem perkembangan bisnis gagal diinisialisasi."
+		)
+		return
 
 	# Build the runtime employee-to-station assignment only after saved hire
 	# state has been restored. The EmployeeData default is the initial duty.
@@ -310,6 +322,44 @@ func _ready() -> void:
 	)
 
 	_show_pending_offline_reward()
+
+func _initialize_business_progression_system() -> bool:
+	if is_instance_valid(_business_progression_system):
+		return false
+	if not is_instance_valid(_save_session) or not _save_session.is_active():
+		return false
+
+	_business_progression_system = BusinessProgressionSystem.new()
+	_business_progression_system.name = "BusinessProgressionSystem"
+	add_child(_business_progression_system)
+
+	if not _business_progression_system.setup(
+		BUSINESS_LEVEL_CATALOG,
+		_save_session
+	):
+		push_error("Failed to initialize BusinessProgressionSystem.")
+		_business_progression_system.queue_free()
+		_business_progression_system = null
+		return false
+
+	_business_progression_system.business_level_upgraded.connect(
+		_on_business_level_upgraded
+	)
+	print(
+		"[BUSINESS] Business progression initialized at level ",
+		GameState.get_warung_level(),
+		"."
+	)
+	return true
+
+
+func _on_business_level_upgraded(
+	_previous_level: int,
+	new_level: int,
+	_remaining_balance: int
+) -> void:
+	print("[BUSINESS] New business level active: ", new_level)
+
 
 func _initialize_production_station_manager() -> bool:
 	if is_instance_valid(_production_station_manager):
