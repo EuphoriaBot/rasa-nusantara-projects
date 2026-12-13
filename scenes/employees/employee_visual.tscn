@@ -94,3 +94,16 @@ theme_override_colors/font_color = Color(0.25, 0.38, 0.27, 1)
 theme_override_font_sizes/font_size = 20
 text = "Menunggu"
 horizontal_alignment = 1
+
+[node name="StationLabel" type="Label" parent="."]
+visible = false
+offset_left = -160.0
+offset_top = -14.0
+offset_right = -40.0
+offset_bottom = 8.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.36, 0.29, 0.21, 1)
+theme_override_font_sizes/font_size = 13
+text = ""
+horizontal_alignment = 1
+vertical_alignment = 1

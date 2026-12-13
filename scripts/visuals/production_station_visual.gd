@@ -21,6 +21,7 @@ const INTERACTION_COLLISION_LAYER: int = 1
 @onready var _queue_label: Label = $VisualRoot/ProductionStatus/StatusPanel/QueueLabel
 @onready var _progress_value_label: Label = $VisualRoot/ProductionStatus/StatusPanel/ProgressValue
 @onready var _activity_indicator: Polygon2D = $VisualRoot/ProductionStatus/ActivityIndicator
+@onready var _employee_stand_point: Marker2D = $EmployeeStandPoint
 
 var _station_manager: ProductionStationManager
 var _station_available: bool = false
@@ -32,6 +33,7 @@ var _pulse_time: float = 0.0
 
 
 func _ready() -> void:
+	add_to_group("production_station_visual")
 	_update_station_name()
 	_set_interaction_enabled(false)
 	_refresh_progress_presentation()
@@ -120,6 +122,10 @@ func get_station_id() -> String:
 
 func get_display_name() -> String:
 	return display_name
+
+
+func get_employee_stand_point() -> Marker2D:
+	return _employee_stand_point
 
 
 func is_station_available() -> bool:

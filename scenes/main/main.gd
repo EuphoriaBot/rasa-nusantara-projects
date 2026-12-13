@@ -403,19 +403,73 @@ func _update_employee_working_visual() -> void:
 		return
 	if not is_instance_valid(_production_station_manager):
 		return
+	if not is_instance_valid(_employee_system):
+		return
+
+	# This visual represents one employee, so it follows that employee's
+	# single authoritative assignment rather than any active station.
+	var assigned_station_id: String = (
+		_employee_system.get_assigned_station_id()
+	)
+	var assigned_station_name: String = ""
 	var is_assigned_station_working: bool = false
-	for station_id in _employee_system.get_assigned_station_ids():
+
+	if not assigned_station_id.is_empty():
 		var assigned_station: ProductionStation = (
-			_production_station_manager.get_station(station_id)
+			_production_station_manager.get_station(assigned_station_id)
 		)
-		if assigned_station != null and assigned_station.is_cooking():
-			is_assigned_station_working = true
-			break
+		if assigned_station != null:
+			var station_data: ProductionStationData = (
+				assigned_station.get_station_data()
+			)
+			if station_data != null:
+				assigned_station_name = station_data.display_name
+			is_assigned_station_working = assigned_station.is_cooking()
+
+	_employee_visual.set_station_assignment(
+		assigned_station_id,
+		assigned_station_name
+	)
+
+	var employee_anchor: Node2D = _resolve_employee_station_anchor(
+		assigned_station_id
+	)
+	if employee_anchor != null:
+		_employee_visual.set_station_anchor(employee_anchor)
 
 	_employee_visual.set_working(
 		_employee_system.is_hired()
 		and is_assigned_station_working
 	)
+
+
+func _resolve_employee_station_anchor(
+	station_id: String
+) -> Node2D:
+	if station_id.is_empty():
+		return null
+
+	# Level 1 keeps the existing EmployeeSpawn marker behind the Drink Counter.
+	if station_id == PRIMARY_PRODUCTION_STATION_ID:
+		return get_node_or_null(
+			"World/CartSpawn/EmployeeSpawn"
+		) as Node2D
+
+	# Later progression levels can instance additional station visuals. Each
+	# visual exposes its own stand point, allowing the same employee visual to
+	# move without hard-coding coordinates for every restaurant layout.
+	for visual_node in get_tree().get_nodes_in_group(
+		"production_station_visual"
+	):
+		var station_visual := visual_node as ProductionStationVisual
+		if station_visual == null:
+			continue
+		if station_visual.get_station_id() != station_id:
+			continue
+
+		return station_visual.get_employee_stand_point()
+
+	return null
 
 
 func _on_production_upgrade_purchased(_new_level: int) -> void:

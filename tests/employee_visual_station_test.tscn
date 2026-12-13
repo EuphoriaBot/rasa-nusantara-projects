@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://dkeqrmodnonoe"]
+
+[ext_resource type="Script" uid="uid://t6rs5cbjewhg" path="res://tests/employee_visual_station_test.gd" id="1_test"]
+
+[node name="EmployeeVisualStationTest" type="Node2D" unique_id=378805625]
+script = ExtResource("1_test")

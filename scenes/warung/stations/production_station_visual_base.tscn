@@ -188,3 +188,6 @@ position = Vector2(99, 13)
 color = Color(0.98, 0.69, 0.29, 1)
 visible = false
 polygon = PackedVector2Array(0, -6, 6, 0, 0, 6, -6, 0)
+
+[node name="EmployeeStandPoint" type="Marker2D" parent="."]
+position = Vector2(0, -82)
