@@ -56,6 +56,7 @@ const PRODUCTION_STATION_RESOURCES: Array[ProductionStationData] = [
 var _save_session: SaveSession
 var _business_progression_system: BusinessProgressionSystem
 var _business_visual_stage_controller
+var _business_visual_transition_running: bool = false
 var _save_dialog: AcceptDialog
 
 # Product progression
@@ -391,15 +392,42 @@ func _on_business_level_upgraded(
 	new_level: int,
 	_remaining_balance: int
 ) -> void:
+	if _business_visual_transition_running:
+		push_warning("A business visual transition is already running.")
+		return
 	if _business_visual_stage_controller == null:
 		push_error("Business visual stage controller is unavailable after upgrade.")
 		return
 
-	if not _business_visual_stage_controller.apply_business_level(new_level):
-		push_error(
-			"Business level %d was saved, but its visual stage could not be applied." % new_level
+	_business_visual_transition_running = true
+	if is_instance_valid(_business_upgrade_panel) and _business_upgrade_panel.visible:
+		_business_upgrade_panel.close_panel()
+
+	# Freeze customer movement and production during the short building
+	# transformation. The transition Tween uses PROCESS pause mode so it can
+	# finish while the gameplay tree is paused.
+	var previous_pause_state: bool = get_tree().paused
+	get_tree().paused = true
+	var transition_accepted: bool = (
+		_business_visual_stage_controller.transition_to_business_level(new_level)
+	)
+	var transition_succeeded: bool = false
+	if transition_accepted:
+		transition_succeeded = await (
+			_business_visual_stage_controller.wait_for_transition()
 		)
-		return
+	get_tree().paused = previous_pause_state
+	_business_visual_transition_running = false
+
+	if not transition_succeeded:
+		push_warning(
+			"Animated business transition failed. Applying the validated visual stage immediately."
+		)
+		if not _business_visual_stage_controller.apply_business_level(new_level):
+			push_error(
+				"Business level %d was saved, but its visual stage could not be applied." % new_level
+			)
+			return
 
 	_update_employee_working_visual()
 	print("[BUSINESS] New business visual stage active: ", new_level)
@@ -441,7 +469,7 @@ func _initialize_business_visual_stage_controller() -> bool:
 
 
 func _on_business_button_pressed() -> void:
-	if _offline_modal_open or _background_suspended:
+	if _offline_modal_open or _background_suspended or _business_visual_transition_running:
 		return
 
 	if _business_upgrade_panel.visible:
