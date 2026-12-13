@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="BusinessLevelCatalog" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/business_level_catalog.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/data/business_level_data.gd" id="2"]
+[ext_resource type="Resource" path="res://data/business_levels/level_1_cart.tres" id="3"]
+[ext_resource type="Resource" path="res://data/business_levels/level_2_street_warung.tres" id="4"]
+[ext_resource type="Resource" path="res://data/business_levels/level_3_warung_makan.tres" id="5"]
+[ext_resource type="Resource" path="res://data/business_levels/level_4_restaurant.tres" id="6"]
+[ext_resource type="Resource" path="res://data/business_levels/level_5_nusantara_restaurant.tres" id="7"]
+
+[resource]
+script = ExtResource("1")
+levels = Array[ExtResource("2")]([ExtResource("3"), ExtResource("4"), ExtResource("5"), ExtResource("6"), ExtResource("7")])

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="BusinessLevelData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/business_level_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+level = 1
+business_type = "cart"
+visual_stage_id = "cart"
+display_name = "Gerobak Kecil"
+description = "Usaha awal dengan gerobak sederhana, pilihan menu terbatas, dan satu karyawan."
+upgrade_cost = 0
+required_total_earnings = 0
+max_customer_capacity = 5
+max_employee_capacity = 1
+max_active_menu_slots = 3
+unlocked_feature_ids = Array[String](["basic_counter", "manual_ordering"])

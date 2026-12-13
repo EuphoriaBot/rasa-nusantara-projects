@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="BusinessLevelData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/business_level_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+level = 4
+business_type = "restaurant"
+visual_stage_id = "restaurant"
+display_name = "Rumah Makan"
+description = "Bangunan rumah makan dengan area makan yang lebih besar, dekorasi lanjutan, dan kapasitas layanan yang meningkat."
+upgrade_cost = 1500000
+required_total_earnings = 4000000
+max_customer_capacity = 18
+max_employee_capacity = 5
+max_active_menu_slots = 9
+unlocked_feature_ids = Array[String]( ["basic_counter", "manual_ordering", "basic_dine_in", "furniture_placement", "fryer_access", "stove_access", "basic_decoration", "delivery_pickup", "boiling_pot_access", "restaurant_expansion", "advanced_furniture", "group_customers"])
