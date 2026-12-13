@@ -7,6 +7,12 @@ const PRODUCT_CATALOG: ProductCatalog = preload(
 const BUSINESS_LEVEL_CATALOG: BusinessLevelCatalog = preload(
 	"res://data/business_levels/business_level_catalog.tres"
 )
+const BUSINESS_VISUAL_STAGE_CATALOG: BusinessVisualStageCatalog = preload(
+	"res://data/business_visual_stages/business_visual_stage_catalog.tres"
+)
+const BUSINESS_VISUAL_STAGE_CONTROLLER_SCRIPT: Script = preload(
+	"res://scripts/systems/business_visual_stage_controller.gd"
+)
 const PRIMARY_PRODUCTION_STATION_ID: String = "drink_counter"
 const PRODUCTION_STATION_RESOURCES: Array[ProductionStationData] = [
 	preload("res://data/stations/drink_counter.tres"),
@@ -16,6 +22,7 @@ const PRODUCTION_STATION_RESOURCES: Array[ProductionStationData] = [
 ]
 
 # Gameplay dependencies
+@onready var _business_environment_root: Node2D = $World/Environment
 @onready var _food_cart: FoodCart = $World/CartSpawn/FoodCart
 @onready var _cooking_system: CookingSystem = $CookingSystem
 @onready var _upgrade_system: UpgradeSystem = $UpgradeSystem
@@ -48,6 +55,7 @@ const PRODUCTION_STATION_RESOURCES: Array[ProductionStationData] = [
 # Persistence
 var _save_session: SaveSession
 var _business_progression_system: BusinessProgressionSystem
+var _business_visual_stage_controller
 var _save_dialog: AcceptDialog
 
 # Product progression
@@ -167,6 +175,16 @@ func _ready() -> void:
 		call_deferred(
 			"_show_gameplay_initialization_issue",
 			"Sistem perkembangan bisnis gagal diinisialisasi."
+		)
+		return
+
+	# Restore the correct business building only after SaveSession has restored
+	# the persisted business level and BusinessProgressionSystem is ready.
+	if not _initialize_business_visual_stage_controller():
+		get_tree().paused = true
+		call_deferred(
+			"_show_gameplay_initialization_issue",
+			"Tampilan tahap bisnis gagal diinisialisasi."
 		)
 		return
 
@@ -373,7 +391,53 @@ func _on_business_level_upgraded(
 	new_level: int,
 	_remaining_balance: int
 ) -> void:
-	print("[BUSINESS] New business level active: ", new_level)
+	if _business_visual_stage_controller == null:
+		push_error("Business visual stage controller is unavailable after upgrade.")
+		return
+
+	if not _business_visual_stage_controller.apply_business_level(new_level):
+		push_error(
+			"Business level %d was saved, but its visual stage could not be applied." % new_level
+		)
+		return
+
+	_update_employee_working_visual()
+	print("[BUSINESS] New business visual stage active: ", new_level)
+
+
+func _initialize_business_visual_stage_controller() -> bool:
+	if _business_visual_stage_controller != null:
+		return false
+	if not is_instance_valid(_business_environment_root):
+		return false
+	if not is_instance_valid(_business_progression_system):
+		return false
+
+	_business_visual_stage_controller = (
+		BUSINESS_VISUAL_STAGE_CONTROLLER_SCRIPT.new()
+	)
+	_business_visual_stage_controller.name = "BusinessVisualStageController"
+	add_child(_business_visual_stage_controller)
+
+	if not _business_visual_stage_controller.setup(
+		_business_environment_root,
+		BUSINESS_VISUAL_STAGE_CATALOG,
+		BUSINESS_LEVEL_CATALOG,
+		GameState.get_warung_level()
+	):
+		push_error("Failed to initialize BusinessVisualStageController.")
+		_business_visual_stage_controller.queue_free()
+		_business_visual_stage_controller = null
+		return false
+
+	print(
+		"[BUSINESS] Visual stage restored: ",
+		_business_visual_stage_controller.get_active_display_name(),
+		" (Level ",
+		_business_visual_stage_controller.get_active_business_level(),
+		")."
+	)
+	return true
 
 
 func _on_business_button_pressed() -> void:
@@ -554,7 +618,17 @@ func _resolve_employee_station_anchor(
 	if station_id.is_empty():
 		return null
 
-	# Level 1 keeps the existing EmployeeSpawn marker behind the Drink Counter.
+	# Each active business visual stage owns the authoritative employee anchor
+	# for every supported production station. Level 1's drink anchor matches
+	# the existing EmployeeSpawn world position.
+	if _business_visual_stage_controller != null:
+		var stage_employee_anchor: Node2D = (
+			_business_visual_stage_controller.get_employee_anchor(station_id)
+		)
+		if stage_employee_anchor != null:
+			return stage_employee_anchor
+
+	# Keep the legacy marker as a safe fallback for the Level 1 cart.
 	if station_id == PRIMARY_PRODUCTION_STATION_ID:
 		return get_node_or_null(
 			"World/CartSpawn/EmployeeSpawn"
