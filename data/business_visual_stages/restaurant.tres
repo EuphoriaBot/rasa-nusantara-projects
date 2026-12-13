@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="BusinessVisualStageData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/business_visual_stage_data.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/business/stages/business_stage_restaurant.tscn" id="2_scene"]
+
+[resource]
+script = ExtResource("1_script")
+business_level = 4
+visual_stage_id = "restaurant"
+display_name = "Rumah Makan"
+scene = ExtResource("2_scene")

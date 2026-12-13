@@ -1,0 +1,46 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/visuals/business_visual_stage.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/world/kiosk_environment.tscn" id="2_kiosk"]
+
+[node name="BusinessStageCart" type="Node2D"]
+script = ExtResource("1_script")
+visual_stage_id = "cart"
+business_level = 1
+display_name = "Gerobak Kecil"
+footprint_size = Vector2(868, 462)
+
+[node name="KioskEnvironment" parent="." instance=ExtResource("2_kiosk")]
+
+[node name="Anchors" type="Node2D" parent="."]
+
+[node name="CustomerEntrance" type="Marker2D" parent="Anchors"]
+position = Vector2(0, 215)
+
+[node name="StationAnchors" type="Node2D" parent="Anchors"]
+
+[node name="DrinkCounter" type="Marker2D" parent="Anchors/StationAnchors"]
+position = Vector2(0, -80)
+
+[node name="Fryer" type="Marker2D" parent="Anchors/StationAnchors"]
+position = Vector2(-300, -70)
+
+[node name="Stove" type="Marker2D" parent="Anchors/StationAnchors"]
+position = Vector2(300, -70)
+
+[node name="BoilingPot" type="Marker2D" parent="Anchors/StationAnchors"]
+position = Vector2(0, -205)
+
+[node name="EmployeeAnchors" type="Node2D" parent="Anchors"]
+
+[node name="DrinkCounter" type="Marker2D" parent="Anchors/EmployeeAnchors"]
+position = Vector2(-75, -122)
+
+[node name="Fryer" type="Marker2D" parent="Anchors/EmployeeAnchors"]
+position = Vector2(-355, -112)
+
+[node name="Stove" type="Marker2D" parent="Anchors/EmployeeAnchors"]
+position = Vector2(355, -112)
+
+[node name="BoilingPot" type="Marker2D" parent="Anchors/EmployeeAnchors"]
+position = Vector2(-75, -247)

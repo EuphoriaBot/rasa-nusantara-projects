@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="BusinessVisualStageCatalog" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/business_visual_stage_catalog.gd" id="1_script"]
+[ext_resource type="Script" path="res://scripts/data/business_visual_stage_data.gd" id="7_data_script"]
+[ext_resource type="Resource" path="res://data/business_visual_stages/cart.tres" id="2_cart"]
+[ext_resource type="Resource" path="res://data/business_visual_stages/street_warung.tres" id="3_street"]
+[ext_resource type="Resource" path="res://data/business_visual_stages/warung.tres" id="4_warung"]
+[ext_resource type="Resource" path="res://data/business_visual_stages/restaurant.tres" id="5_restaurant"]
+[ext_resource type="Resource" path="res://data/business_visual_stages/premium_restaurant.tres" id="6_premium"]
+
+[resource]
+script = ExtResource("1_script")
+stages = Array[ExtResource("7_data_script")]([ExtResource("2_cart"), ExtResource("3_street"), ExtResource("4_warung"), ExtResource("5_restaurant"), ExtResource("6_premium")])

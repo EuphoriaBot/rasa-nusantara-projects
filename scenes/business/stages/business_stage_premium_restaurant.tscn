@@ -1,0 +1,137 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/visuals/business_visual_stage.gd" id="1_script"]
+
+[node name="BusinessStagePremiumRestaurant" type="Node2D"]
+script = ExtResource("1_script")
+visual_stage_id = "premium_restaurant"
+business_level = 5
+display_name = "Restoran Nusantara"
+footprint_size = Vector2(1220, 625)
+
+[node name="StageVisual" type="Node2D" parent="."]
+
+[node name="Ground" type="Polygon2D" parent="StageVisual"]
+color = Color(0.53, 0.63, 0.46, 1)
+polygon = PackedVector2Array(-2000, -2000, 2000, -2000, 2000, 2000, -2000, 2000)
+
+[node name="Road" type="Polygon2D" parent="StageVisual"]
+color = Color(0.58, 0.56, 0.53, 1)
+polygon = PackedVector2Array(-2000, 260, 2000, 260, 2000, 350, -2000, 350)
+
+[node name="Sidewalk" type="Polygon2D" parent="StageVisual"]
+color = Color(0.82, 0.76, 0.65, 1)
+polygon = PackedVector2Array(-2000, 235, 2000, 235, 2000, 260, -2000, 260)
+
+[node name="GrandFoundation" type="Polygon2D" parent="StageVisual"]
+color = Color(0.35, 0.26, 0.20, 1)
+polygon = PackedVector2Array(-610, -405, 610, -405, 610, 220, -610, 220)
+
+[node name="MainFloor" type="Polygon2D" parent="StageVisual"]
+color = Color(0.86, 0.77, 0.62, 1)
+polygon = PackedVector2Array(-590, -385, 590, -385, 590, 200, -590, 200)
+
+[node name="CentralFloor" type="Polygon2D" parent="StageVisual"]
+color = Color(0.92, 0.85, 0.72, 1)
+polygon = PackedVector2Array(-230, -350, 230, -350, 230, 165, -230, 165)
+
+[node name="LeftWingFloor" type="Polygon2D" parent="StageVisual"]
+color = Color(0.79, 0.67, 0.52, 1)
+polygon = PackedVector2Array(-565, -350, -250, -350, -250, 165, -565, 165)
+
+[node name="RightWingFloor" type="Polygon2D" parent="StageVisual"]
+color = Color(0.79, 0.67, 0.52, 1)
+polygon = PackedVector2Array(250, -350, 565, -350, 565, 165, 250, 165)
+
+[node name="BackWall" type="Polygon2D" parent="StageVisual"]
+color = Color(0.43, 0.29, 0.20, 1)
+polygon = PackedVector2Array(-590, -405, 590, -405, 590, -360, -590, -360)
+
+[node name="BackWallGoldTrim" type="Polygon2D" parent="StageVisual"]
+color = Color(0.83, 0.65, 0.32, 1)
+polygon = PackedVector2Array(-590, -405, 590, -405, 590, -387, -590, -387)
+
+[node name="LeftWall" type="Polygon2D" parent="StageVisual"]
+color = Color(0.43, 0.29, 0.20, 1)
+polygon = PackedVector2Array(-590, -360, -548, -360, -548, 200, -590, 200)
+
+[node name="RightWall" type="Polygon2D" parent="StageVisual"]
+color = Color(0.43, 0.29, 0.20, 1)
+polygon = PackedVector2Array(548, -360, 590, -360, 590, 200, 548, 200)
+
+[node name="FrontWallLeft" type="Polygon2D" parent="StageVisual"]
+color = Color(0.43, 0.29, 0.20, 1)
+polygon = PackedVector2Array(-548, 165, -120, 165, -120, 200, -548, 200)
+
+[node name="FrontWallRight" type="Polygon2D" parent="StageVisual"]
+color = Color(0.43, 0.29, 0.20, 1)
+polygon = PackedVector2Array(120, 165, 548, 165, 548, 200, 120, 200)
+
+[node name="GrandPorch" type="Polygon2D" parent="StageVisual"]
+color = Color(0.69, 0.52, 0.34, 1)
+polygon = PackedVector2Array(-155, 188, 155, 188, 155, 235, -155, 235)
+
+[node name="ColumnLeftOuter" type="Polygon2D" parent="StageVisual"]
+color = Color(0.88, 0.74, 0.49, 1)
+polygon = PackedVector2Array(-530, -350, -492, -350, -492, -275, -530, -275)
+
+[node name="ColumnRightOuter" type="Polygon2D" parent="StageVisual"]
+color = Color(0.88, 0.74, 0.49, 1)
+polygon = PackedVector2Array(492, -350, 530, -350, 530, -275, 492, -275)
+
+[node name="ColumnLeftInner" type="Polygon2D" parent="StageVisual"]
+color = Color(0.88, 0.74, 0.49, 1)
+polygon = PackedVector2Array(-225, -350, -190, -350, -190, -275, -225, -275)
+
+[node name="ColumnRightInner" type="Polygon2D" parent="StageVisual"]
+color = Color(0.88, 0.74, 0.49, 1)
+polygon = PackedVector2Array(190, -350, 225, -350, 225, -275, 190, -275)
+
+[node name="GrandSign" type="Polygon2D" parent="StageVisual"]
+color = Color(0.25, 0.19, 0.14, 1)
+polygon = PackedVector2Array(-285, -455, 285, -455, 285, -405, -285, -405)
+
+[node name="ShopName" type="Label" parent="StageVisual"]
+offset_left = -285.0
+offset_top = -455.0
+offset_right = 285.0
+offset_bottom = -405.0
+mouse_filter = 2
+text = "RESTORAN NUSANTARA"
+horizontal_alignment = 1
+vertical_alignment = 1
+theme_override_colors/font_color = Color(0.96, 0.84, 0.57, 1)
+theme_override_font_sizes/font_size = 26
+
+[node name="Anchors" type="Node2D" parent="."]
+
+[node name="CustomerEntrance" type="Marker2D" parent="Anchors"]
+position = Vector2(0, 215)
+
+[node name="StationAnchors" type="Node2D" parent="Anchors"]
+
+[node name="DrinkCounter" type="Marker2D" parent="Anchors/StationAnchors"]
+position = Vector2(0, -80)
+
+[node name="Fryer" type="Marker2D" parent="Anchors/StationAnchors"]
+position = Vector2(-300, -70)
+
+[node name="Stove" type="Marker2D" parent="Anchors/StationAnchors"]
+position = Vector2(300, -70)
+
+[node name="BoilingPot" type="Marker2D" parent="Anchors/StationAnchors"]
+position = Vector2(0, -205)
+
+[node name="EmployeeAnchors" type="Node2D" parent="Anchors"]
+
+[node name="DrinkCounter" type="Marker2D" parent="Anchors/EmployeeAnchors"]
+position = Vector2(-75, -122)
+
+[node name="Fryer" type="Marker2D" parent="Anchors/EmployeeAnchors"]
+position = Vector2(-355, -112)
+
+[node name="Stove" type="Marker2D" parent="Anchors/EmployeeAnchors"]
+position = Vector2(355, -112)
+
+[node name="BoilingPot" type="Marker2D" parent="Anchors/EmployeeAnchors"]
+position = Vector2(-75, -247)
