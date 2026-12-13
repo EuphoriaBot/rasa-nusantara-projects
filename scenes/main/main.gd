@@ -37,6 +37,8 @@ const PRODUCTION_STATION_RESOURCES: Array[ProductionStationData] = [
 	$UI/MenuManagementPanel
 )
 @onready var _menu_button: Button = $UI/MenuButton
+@onready var _business_button: Button = $UI/BusinessButton
+@onready var _business_upgrade_panel: BusinessUpgradePanel = $UI/BusinessUpgradePanel
 
 # Visual effects
 @onready var _income_spawn: Marker2D = (
@@ -167,6 +169,19 @@ func _ready() -> void:
 			"Sistem perkembangan bisnis gagal diinisialisasi."
 		)
 		return
+
+	# Configure the business upgrade UI only after progression and SaveSession
+	# have been initialized, so the preview always reflects restored progress.
+	if not _business_upgrade_panel.setup(_business_progression_system):
+		get_tree().paused = true
+		call_deferred(
+			"_show_gameplay_initialization_issue",
+			"Panel peningkatan bisnis gagal diinisialisasi."
+		)
+		return
+
+	_business_button.pressed.connect(_on_business_button_pressed)
+	_configure_business_button_style()
 
 	# Build the runtime employee-to-station assignment only after saved hire
 	# state has been restored. The EmployeeData default is the initial duty.
@@ -359,6 +374,46 @@ func _on_business_level_upgraded(
 	_remaining_balance: int
 ) -> void:
 	print("[BUSINESS] New business level active: ", new_level)
+
+
+func _on_business_button_pressed() -> void:
+	if _offline_modal_open or _background_suspended:
+		return
+
+	if _business_upgrade_panel.visible:
+		_business_upgrade_panel.close_panel()
+	else:
+		_business_upgrade_panel.open_panel()
+
+
+func _configure_business_button_style() -> void:
+	_business_button.custom_minimum_size = Vector2(142, 36)
+	_business_button.focus_mode = Control.FOCUS_NONE
+	_business_button.text = "BISNIS"
+	_business_button.add_theme_font_size_override("font_size", 12)
+
+	var normal_style := StyleBoxFlat.new()
+	normal_style.bg_color = Color("#65432D")
+	normal_style.border_color = Color("#D6B477")
+	normal_style.set_border_width_all(2)
+	normal_style.set_corner_radius_all(0)
+	normal_style.content_margin_left = 10.0
+	normal_style.content_margin_right = 10.0
+	normal_style.content_margin_top = 5.0
+	normal_style.content_margin_bottom = 5.0
+
+	var hover_style := normal_style.duplicate() as StyleBoxFlat
+	hover_style.bg_color = Color("#795638")
+	hover_style.border_color = Color("#E8CB8D")
+
+	var pressed_style := normal_style.duplicate() as StyleBoxFlat
+	pressed_style.bg_color = Color("#493023")
+
+	_business_button.add_theme_stylebox_override("normal", normal_style)
+	_business_button.add_theme_stylebox_override("hover", hover_style)
+	_business_button.add_theme_stylebox_override("pressed", pressed_style)
+	_business_button.add_theme_color_override("font_color", Color("#F1E2BF"))
+	_business_button.add_theme_color_override("font_hover_color", Color("#FFF1CD"))
 
 
 func _initialize_production_station_manager() -> bool:
