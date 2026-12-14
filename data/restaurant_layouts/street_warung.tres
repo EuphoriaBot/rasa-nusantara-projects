@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="RestaurantLayoutProfileData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/restaurant_layout_profile_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+business_level = 2
+layout_id = "street_warung"
+display_name = "Warung Tenda"
+cell_size = Vector2i(32, 32)
+grid_origin = Vector2(-416, -208)
+grid_dimensions = Vector2i(26, 11)
+furniture_placement_enabled = true
+buildable_zones = Array[Rect2]([Rect2(-416, -208, 832, 352)])
+reserved_customer_zones = Array[Rect2]([Rect2(-288, 16, 288, 128), Rect2(64, 16, 192, 128), Rect2(-32, 80, 64, 64)])
+reserved_station_zones = Array[Rect2]([Rect2(-128, -176, 256, 160), Rect2(-416, -176, 224, 160), Rect2(192, -176, 224, 160)])
+reserved_structure_zones = Array[Rect2]([])

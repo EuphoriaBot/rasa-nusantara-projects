@@ -13,6 +13,12 @@ const BUSINESS_VISUAL_STAGE_CATALOG: BusinessVisualStageCatalog = preload(
 const BUSINESS_VISUAL_STAGE_CONTROLLER_SCRIPT: Script = preload(
 	"res://scripts/systems/business_visual_stage_controller.gd"
 )
+const RESTAURANT_LAYOUT_CATALOG: RestaurantLayoutCatalog = preload(
+	"res://data/restaurant_layouts/restaurant_layout_catalog.tres"
+)
+const RESTAURANT_LAYOUT_SYSTEM_SCRIPT: Script = preload(
+	"res://scripts/systems/restaurant_layout_system.gd"
+)
 const PRIMARY_PRODUCTION_STATION_ID: String = "drink_counter"
 const PRODUCTION_STATION_RESOURCES: Array[ProductionStationData] = [
 	preload("res://data/stations/drink_counter.tres"),
@@ -56,6 +62,7 @@ const PRODUCTION_STATION_RESOURCES: Array[ProductionStationData] = [
 var _save_session: SaveSession
 var _business_progression_system: BusinessProgressionSystem
 var _business_visual_stage_controller
+var _restaurant_layout_system
 var _business_visual_transition_running: bool = false
 var _save_dialog: AcceptDialog
 
@@ -186,6 +193,17 @@ func _ready() -> void:
 		call_deferred(
 			"_show_gameplay_initialization_issue",
 			"Tampilan tahap bisnis gagal diinisialisasi."
+		)
+		return
+
+	# Initialize the runtime layout from the same restored business level.
+	# The layout system follows BusinessVisualStageController.stage_changed,
+	# so its active profile always matches the visible building.
+	if not _initialize_restaurant_layout_system():
+		get_tree().paused = true
+		call_deferred(
+			"_show_gameplay_initialization_issue",
+			"Tata ruang restoran gagal diinisialisasi."
 		)
 		return
 
@@ -465,6 +483,35 @@ func _initialize_business_visual_stage_controller() -> bool:
 		_business_visual_stage_controller.get_active_business_level(),
 		")."
 	)
+	return true
+
+
+func _initialize_restaurant_layout_system() -> bool:
+	if is_instance_valid(_restaurant_layout_system):
+		return false
+	if not is_instance_valid(_business_visual_stage_controller):
+		return false
+
+	_restaurant_layout_system = RESTAURANT_LAYOUT_SYSTEM_SCRIPT.new()
+	_restaurant_layout_system.name = "RestaurantLayoutSystem"
+	add_child(_restaurant_layout_system)
+
+	var initialized: bool = bool(
+		_restaurant_layout_system.setup(
+			RESTAURANT_LAYOUT_CATALOG,
+			BUSINESS_LEVEL_CATALOG,
+			BUSINESS_VISUAL_STAGE_CATALOG,
+			_business_visual_stage_controller,
+			GameState.get_warung_level()
+		)
+	)
+
+	if not initialized:
+		push_error("Failed to initialize RestaurantLayoutSystem.")
+		_restaurant_layout_system.queue_free()
+		_restaurant_layout_system = null
+		return false
+
 	return true
 
 
