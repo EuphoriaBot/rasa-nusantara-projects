@@ -19,6 +19,9 @@ const RESTAURANT_LAYOUT_CATALOG: RestaurantLayoutCatalog = preload(
 const RESTAURANT_LAYOUT_SYSTEM_SCRIPT: Script = preload(
 	"res://scripts/systems/restaurant_layout_system.gd"
 )
+const RESTAURANT_LAYOUT_OCCUPANCY_SYSTEM_SCRIPT: Script = preload(
+	"res://scripts/systems/restaurant_layout_occupancy_system.gd"
+)
 const PRIMARY_PRODUCTION_STATION_ID: String = "drink_counter"
 const PRODUCTION_STATION_RESOURCES: Array[ProductionStationData] = [
 	preload("res://data/stations/drink_counter.tres"),
@@ -63,6 +66,7 @@ var _save_session: SaveSession
 var _business_progression_system: BusinessProgressionSystem
 var _business_visual_stage_controller
 var _restaurant_layout_system
+var _restaurant_layout_occupancy_system
 var _business_visual_transition_running: bool = false
 var _save_dialog: AcceptDialog
 
@@ -512,6 +516,21 @@ func _initialize_restaurant_layout_system() -> bool:
 		_restaurant_layout_system = null
 		return false
 
+	_restaurant_layout_occupancy_system = (
+		RESTAURANT_LAYOUT_OCCUPANCY_SYSTEM_SCRIPT.new()
+	)
+	_restaurant_layout_occupancy_system.name = "RestaurantLayoutOccupancySystem"
+	add_child(_restaurant_layout_occupancy_system)
+
+	if not _restaurant_layout_occupancy_system.setup(_restaurant_layout_system):
+		push_error("Failed to initialize RestaurantLayoutOccupancySystem.")
+		_restaurant_layout_occupancy_system.queue_free()
+		_restaurant_layout_occupancy_system = null
+		_restaurant_layout_system.queue_free()
+		_restaurant_layout_system = null
+		return false
+
+	print("[LAYOUT] Restaurant occupancy initialized (runtime collision registry ready).")
 	return true
 
 
