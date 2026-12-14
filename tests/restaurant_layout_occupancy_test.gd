@@ -205,9 +205,10 @@ func _run_tests() -> void:
 	))
 	_pass("Duplicate furniture IDs cannot create a second placement")
 
-	# A cell is buildable on Level 2 but is reserved for a station on Level 3.
+	# This cell is buildable on Level 2 but falls inside the Level 3 left station zone.
+	# The differing grid origins are intentional: occupancy retains cell coordinates across stages.
 	# The tracked item is retained as invalid, rather than silently deleted.
-	var migration_cell := Vector2i(13, 0)
+	var migration_cell := Vector2i(2, 6)
 	assert(_layout_system.can_place_cells(migration_cell, Vector2i.ONE))
 	assert(_occupancy_system.try_place(
 		"migration_table",

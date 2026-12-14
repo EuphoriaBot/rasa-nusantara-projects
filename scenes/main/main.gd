@@ -1,4 +1,3 @@
-
 extends Node
 
 const PRODUCT_CATALOG: ProductCatalog = preload(
@@ -21,6 +20,9 @@ const RESTAURANT_LAYOUT_SYSTEM_SCRIPT: Script = preload(
 )
 const RESTAURANT_LAYOUT_OCCUPANCY_SYSTEM_SCRIPT: Script = preload(
 	"res://scripts/systems/restaurant_layout_occupancy_system.gd"
+)
+const RESTAURANT_LAYOUT_SYNCHRONIZATION_SYSTEM_SCRIPT: Script = preload(
+	"res://scripts/systems/restaurant_layout_synchronization_system.gd"
 )
 const PRIMARY_PRODUCTION_STATION_ID: String = "drink_counter"
 const PRODUCTION_STATION_RESOURCES: Array[ProductionStationData] = [
@@ -67,6 +69,7 @@ var _business_progression_system: BusinessProgressionSystem
 var _business_visual_stage_controller
 var _restaurant_layout_system
 var _restaurant_layout_occupancy_system
+var _restaurant_layout_synchronization_system
 var _business_visual_transition_running: bool = false
 var _save_dialog: AcceptDialog
 
@@ -531,6 +534,30 @@ func _initialize_restaurant_layout_system() -> bool:
 		return false
 
 	print("[LAYOUT] Restaurant occupancy initialized (runtime collision registry ready).")
+
+	_restaurant_layout_synchronization_system = (
+		RESTAURANT_LAYOUT_SYNCHRONIZATION_SYSTEM_SCRIPT.new()
+	)
+	_restaurant_layout_synchronization_system.name = (
+		"RestaurantLayoutSynchronizationSystem"
+	)
+	add_child(_restaurant_layout_synchronization_system)
+
+	if not _restaurant_layout_synchronization_system.setup(
+		_restaurant_layout_system,
+		_business_visual_stage_controller,
+		_customer_path,
+		_food_cart
+	):
+		push_error("Failed to initialize RestaurantLayoutSynchronizationSystem.")
+		_restaurant_layout_synchronization_system.queue_free()
+		_restaurant_layout_synchronization_system = null
+		_restaurant_layout_occupancy_system.queue_free()
+		_restaurant_layout_occupancy_system = null
+		_restaurant_layout_system.queue_free()
+		_restaurant_layout_system = null
+		return false
+
 	return true
 
 
