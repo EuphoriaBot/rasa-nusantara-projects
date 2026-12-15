@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="FurnitureData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/furniture_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+furniture_id = "floor_lamp"
+display_name = "Lampu Lantai"
+category = "lighting"
+description = "Lampu berdiri untuk memberikan pencahayaan hangat."
+purchase_cost = 18000
+resale_value = 9000
+footprint_cells = Vector2i(1, 1)
+can_rotate = false
+required_business_level = 2
+max_owned_count = 8
+display_order = 50
+seating_capacity = 0
+style_tags = Array[String](["lighting", "warm", "interior"])

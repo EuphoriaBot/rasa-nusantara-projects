@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="FurnitureData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/furniture_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+furniture_id = "wooden_chair"
+display_name = "Kursi Kayu"
+category = "chair"
+description = "Kursi kayu sederhana untuk area makan warung."
+purchase_cost = 12000
+resale_value = 6000
+footprint_cells = Vector2i(1, 1)
+can_rotate = true
+required_business_level = 2
+max_owned_count = 20
+display_order = 30
+seating_capacity = 1
+style_tags = Array[String](["wood", "nusantara", "seating"])
