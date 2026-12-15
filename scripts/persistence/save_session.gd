@@ -15,6 +15,7 @@ var _upgrade_system: UpgradeSystem
 var _employee_system: EmployeeSystem
 var _product_unlock_system: ProductUnlockSystem
 var _product_menu_system: ProductMenuSystem
+var _furniture_inventory_system: FurnitureInventorySystem
 
 # Runtime state
 var _save_path: String = SaveManager.SAVE_PATH
@@ -64,7 +65,8 @@ func start_session(
 	path: String = SaveManager.SAVE_PATH,
 	cooking_system: CookingSystem = null,
 	product_unlock_system: ProductUnlockSystem = null,
-	product_menu_system: ProductMenuSystem = null
+	product_menu_system: ProductMenuSystem = null,
+	furniture_inventory_system: FurnitureInventorySystem = null
 ) -> Error:
 
 	if _started:
@@ -93,10 +95,17 @@ func start_session(
 		):
 			return ERR_UNCONFIGURED
 
+	if (
+		furniture_inventory_system != null
+		and not furniture_inventory_system.is_initialized()
+	):
+		return ERR_UNCONFIGURED
+
 	_upgrade_system = upgrade_system
 	_employee_system = employee_system
 	_product_unlock_system = product_unlock_system
 	_product_menu_system = product_menu_system
+	_furniture_inventory_system = furniture_inventory_system
 	_save_path = path
 
 	# Load or recover existing progression.
@@ -171,41 +180,100 @@ func start_session(
 	return OK
 
 
-# Progress restoration
-func _restore_progress(
-	snapshot: Dictionary
-) -> bool:
+func _restore_progress(snapshot: Dictionary) -> bool:
+	var validation_error: String = _get_restore_validation_error(snapshot)
 
-	if not _can_restore_progress(snapshot):
+	if not validation_error.is_empty():
+		push_error(
+			"[SAVE][RESTORE] Validation failed: " + validation_error
+		)
 		return false
 
-	# Restore without purchase transactions.
-	if not _upgrade_system.restore_upgrade_progress(
-		snapshot
-	):
+	if not _upgrade_system.restore_upgrade_progress(snapshot):
+		push_error("[SAVE][RESTORE] Upgrade restoration failed.")
 		return false
 
-	if not _employee_system.restore_employee_progress(
-		snapshot
-	):
+	if not _employee_system.restore_employee_progress(snapshot):
+		push_error("[SAVE][RESTORE] Employee restoration failed.")
 		return false
 
 	if _product_unlock_system != null:
-		if not _product_unlock_system.restore_product_progress(
-			snapshot
-		):
+		if not _product_unlock_system.restore_product_progress(snapshot):
+			push_error("[SAVE][RESTORE] Product unlock restoration failed.")
 			return false
 
 	if _product_menu_system != null:
-		if not _product_menu_system.restore_menu_progress(
-			snapshot
-		):
+		if not _product_menu_system.restore_menu_progress(snapshot):
+			push_error("[SAVE][RESTORE] Product menu restoration failed.")
 			return false
 
+	var furniture_data: Dictionary = snapshot.get("furniture", {})
+	var owned_counts: Dictionary = furniture_data.get("owned_counts", {})
+
+	if _furniture_inventory_system != null:
+		if not _furniture_inventory_system.restore_owned_counts(owned_counts):
+			push_error(
+				"[SAVE][RESTORE] Furniture inventory restoration failed. Reason: "
+				+ _furniture_inventory_system.get_last_rejection_reason()
+			)
+			return false
+	elif not owned_counts.is_empty():
+		push_error(
+			"[SAVE][RESTORE] Furniture data exists but inventory system is unavailable."
+		)
+		return false
+
 	if not GameState.restore_economy_progress(snapshot):
+		push_error("[SAVE][RESTORE] Economy restoration failed.")
 		return false
 
 	return true
+
+
+func _get_restore_validation_error(snapshot: Dictionary) -> String:
+	var save_error: String = SaveData.validate(snapshot)
+
+	if not save_error.is_empty():
+		return "SaveData: " + save_error
+
+	var offline_data: Dictionary = OfflineRewardPersistence.read(snapshot)
+
+	if offline_data["error"] != OK:
+		return "Offline reward data: " + error_string(offline_data["error"])
+
+	if _upgrade_system == null:
+		return "UpgradeSystem dependency is missing."
+
+	if not _upgrade_system.can_restore_upgrade_progress(snapshot):
+		return "Upgrade progression rejected. Check whether cooking is active."
+
+	if _employee_system == null:
+		return "EmployeeSystem dependency is missing."
+
+	if not _employee_system.can_restore_employee_progress(snapshot):
+		return "Employee progression rejected."
+
+	if _product_unlock_system != null:
+		if not _product_unlock_system.can_restore_product_progress(snapshot):
+			return "Product unlock progression rejected."
+
+	if _product_menu_system != null:
+		if not _product_menu_system.can_restore_menu_progress(snapshot):
+			return "Product menu progression rejected."
+
+	var furniture_data: Dictionary = snapshot.get("furniture", {})
+	var owned_counts: Dictionary = furniture_data.get("owned_counts", {})
+
+	if _furniture_inventory_system != null:
+		if not _furniture_inventory_system.can_restore_owned_counts(owned_counts):
+			return (
+				"Furniture inventory rejected: "
+				+ _furniture_inventory_system.get_last_rejection_reason()
+			)
+	elif not owned_counts.is_empty():
+		return "Furniture data exists but inventory dependency is missing."
+
+	return ""
 
 
 # Progress capture
@@ -251,6 +319,16 @@ func capture_progress() -> Dictionary:
 
 		if snapshot.is_empty():
 			return {}
+
+	if _furniture_inventory_system != null:
+		var owned_counts: Dictionary = (
+			_furniture_inventory_system.get_owned_counts_snapshot()
+		)
+		if owned_counts.is_empty():
+			return {}
+		snapshot["furniture"] = {
+			"owned_counts": owned_counts
+		}
 
 	if not SaveData.is_valid(snapshot):
 		return {}
@@ -643,6 +721,14 @@ func _connect_gameplay_signals() -> void:
 				_on_menu_changed
 			)
 
+	if _furniture_inventory_system != null:
+		if not _furniture_inventory_system.ownership_changed.is_connected(
+			_on_furniture_ownership_changed
+		):
+			_furniture_inventory_system.ownership_changed.connect(
+				_on_furniture_ownership_changed
+			)
+
 
 func _on_upgrade_purchased(
 	_new_level: int
@@ -664,6 +750,14 @@ func _on_product_unlocked(
 
 func _on_menu_changed(
 	_active_product_ids: Array[String]
+) -> void:
+	_queue_important_save()
+
+
+func _on_furniture_ownership_changed(
+	_furniture_id: String,
+	_total_owned_count: int,
+	_available_owned_count: int
 ) -> void:
 	_queue_important_save()
 
@@ -704,44 +798,8 @@ func _report_save_error(
 
 	return error
 
-
-func _can_restore_progress(
-	snapshot: Dictionary
-) -> bool:
-
-	if not SaveData.is_valid(snapshot):
-		return false
-
-	var offline_data: Dictionary = (
-		OfflineRewardPersistence.read(snapshot)
-	)
-
-	if offline_data["error"] != OK:
-		return false
-
-	if not _upgrade_system.can_restore_upgrade_progress(
-		snapshot
-	):
-		return false
-
-	if not _employee_system.can_restore_employee_progress(
-		snapshot
-	):
-		return false
-
-	if _product_unlock_system != null:
-		if not _product_unlock_system.can_restore_product_progress(
-			snapshot
-		):
-			return false
-
-	if _product_menu_system != null:
-		if not _product_menu_system.can_restore_menu_progress(
-			snapshot
-		):
-			return false
-
-	return true
+func _can_restore_progress(snapshot: Dictionary) -> bool:
+	return _get_restore_validation_error(snapshot).is_empty()
 
 
 # Process offline earnings when the application

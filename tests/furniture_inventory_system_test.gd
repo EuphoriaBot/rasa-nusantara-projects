@@ -190,10 +190,15 @@ func _run_tests() -> void:
 	assert(_inventory_system.get_owned_count("small_dining_table") == 3)
 	_pass("Restore validates per-item maximums before applying any count")
 
+	var whole_number_float_snapshot: Dictionary = before_invalid_restore.duplicate(true)
+	whole_number_float_snapshot["small_dining_table"] = 2.0
+	assert(_inventory_system.can_restore_owned_counts(whole_number_float_snapshot))
+	_pass("Restore accepts whole-number JSON values decoded as floats")
+
 	var bad_type_snapshot: Dictionary = before_invalid_restore.duplicate(true)
 	bad_type_snapshot["small_dining_table"] = 1.5
 	assert(not _inventory_system.can_restore_owned_counts(bad_type_snapshot))
-	_pass("Restore rejects non-integer ownership values")
+	_pass("Restore rejects fractional ownership values")
 
 	print("[SUCCESS] All FurnitureInventorySystem tests passed! (%d checks)" % _passed)
 

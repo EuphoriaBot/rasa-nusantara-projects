@@ -279,8 +279,10 @@ func _build_candidate_counts(snapshot: Variant) -> Dictionary:
 
 	for furniture_id in _catalog.get_furniture_ids():
 		var count_variant: Variant = source.get(furniture_id, 0)
-		if typeof(count_variant) != TYPE_INT:
+		if not _is_valid_saved_count(count_variant):
 			return {"valid": false, "reason": REASON_INVALID_COUNT}
+		# JSON.parse may decode an integer-looking JSON number as float
+		# (for example 3.0). Normalize it to int after strict validation.
 		var count: int = int(count_variant)
 		var furniture: FurnitureData = _catalog.get_furniture(furniture_id)
 		var placed_count: int = _placement_system.get_placed_count_for_furniture(
@@ -296,6 +298,26 @@ func _build_candidate_counts(snapshot: Variant) -> Dictionary:
 		candidate[furniture_id] = count
 
 	return {"valid": true, "reason": "", "counts": candidate}
+
+
+func _is_valid_saved_count(value: Variant) -> bool:
+	var numeric_count: float
+	match typeof(value):
+		TYPE_INT:
+			numeric_count = float(value)
+		TYPE_FLOAT:
+			numeric_count = value
+			if not is_finite(numeric_count):
+				return false
+			if floorf(numeric_count) != numeric_count:
+				return false
+		_:
+			return false
+
+	return (
+		numeric_count >= 0.0
+		and numeric_count <= float(FurnitureData.MAX_OWNED_COUNT)
+	)
 
 
 func _is_count_valid_for_item(
