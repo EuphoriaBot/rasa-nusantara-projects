@@ -1,6 +1,6 @@
-[gd_scene format=3 uid="uid://ccnatr2diqvx1"]
+[gd_scene format=3]
 
-[ext_resource type="Script" uid="uid://cocmhfof06snc" path="res://tests/furniture_store_panel_test.gd" id="1_test"]
+[ext_resource type="Script" path="res://tests/furniture_store_panel_test.gd" id="1_test"]
 
-[node name="FurnitureStorePanelTest" type="Node" unique_id=1027208497]
+[node name="FurnitureStorePanelTest" type="Node"]
 script = ExtResource("1_test")

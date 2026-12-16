@@ -136,12 +136,60 @@ func _run_tests() -> void:
 	_store.set_purchase_quantity(2)
 	assert(_store.get_selected_quantity() == 2)
 	assert(int(_store.get_selected_purchase_preview().get("total_cost", 0)) == 60000)
-	assert(_store.purchase_selected())
+	var selected_detail: Dictionary = _store.get_selected_details()
+	assert(int(selected_detail.get("resale_value", -1)) == 15000)
+	assert(int(selected_detail.get("max_owned_count", -1)) == 10)
+	_pass("Detail panel exposes resale estimate and maximum ownership information")
+
+	var purchase_button: Button = _store.find_child(
+		"PurchaseButton", true, false
+	) as Button
+	assert(purchase_button != null)
+	purchase_button.pressed.emit()
+	assert(_store.is_purchase_confirmation_open())
+	var confirmation: Dictionary = _store.get_purchase_confirmation_details()
+	assert(str(confirmation.get("furniture_id", "")) == "small_dining_table")
+	assert(int(confirmation.get("quantity", 0)) == 2)
+	assert(int(confirmation.get("unit_cost", 0)) == 30000)
+	assert(int(confirmation.get("total_cost", 0)) == 60000)
+	assert(int(confirmation.get("balance_before", 0)) == 100000)
+	assert(int(confirmation.get("balance_after", 0)) == 40000)
+	assert(GameState.get_money() == 100000)
+	assert(_inventory_system.get_owned_count("small_dining_table") == 0)
+	_pass("Purchase confirmation displays item, quantity, full cost, and projected balance without charging")
+
+	var cancel_button: Button = _store.find_child(
+		"CancelPurchaseButton", true, false
+	) as Button
+	assert(cancel_button != null)
+	cancel_button.pressed.emit()
+	assert(not _store.is_purchase_confirmation_open())
+	assert(GameState.get_money() == 100000)
+	assert(_inventory_system.get_owned_count("small_dining_table") == 0)
+	_pass("Cancelling confirmation leaves money and inventory unchanged")
+
+	purchase_button.pressed.emit()
+	assert(_store.is_purchase_confirmation_open())
+	assert(_set_test_economy(50000, 0, 2))
+	assert(not _store.confirm_purchase())
+	assert(_store.is_purchase_confirmation_open())
+	assert(GameState.get_money() == 50000)
+	assert(_inventory_system.get_owned_count("small_dining_table") == 0)
+	assert(not _store.get_purchase_confirmation_feedback().is_empty())
+	_pass("Confirmation revalidates live balance and blocks a stale unaffordable purchase")
+
+	assert(_set_test_economy(100000, 0, 2))
+	var confirm_button: Button = _store.find_child(
+		"ConfirmPurchaseButton", true, false
+	) as Button
+	assert(confirm_button != null)
+	confirm_button.pressed.emit()
+	assert(not _store.is_purchase_confirmation_open())
 	assert(GameState.get_money() == 40000)
 	assert(_inventory_system.get_owned_count("small_dining_table") == 2)
 	assert(_session.capture_progress()["furniture"]["owned_counts"]["small_dining_table"] == 2)
 	assert(_purchase_events.size() == 1)
-	_pass("Purchase action updates economy, ownership, persistence snapshot, and UI event")
+	_pass("Confirmed purchase updates economy, ownership, persistence snapshot, and UI event")
 
 	_store.set_purchase_quantity(99)
 	assert(_store.get_selected_quantity() == 8)

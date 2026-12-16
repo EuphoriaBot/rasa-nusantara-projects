@@ -10,6 +10,13 @@ signal purchase_succeeded(
 	remaining_balance: int
 )
 signal action_failed(reason: String)
+signal purchase_confirmation_opened(
+	furniture_id: String,
+	quantity: int,
+	total_cost: int,
+	balance_after: int
+)
+signal purchase_confirmation_cancelled(furniture_id: String)
 
 const CurrencyFormatter = preload(
 	"res://scripts/utils/currency_formatter.gd"
@@ -41,6 +48,8 @@ var _category_filter: String = "all"
 var _search_query: String = ""
 var _purchase_quantity: int = 1
 var _feedback_text: String = ""
+var _confirmation_feedback: String = ""
+var _pending_confirmation: Dictionary = {}
 
 var _grid: GridContainer
 var _search_input: LineEdit
@@ -58,6 +67,8 @@ var _detail_owned: Label
 var _detail_placed: Label
 var _detail_available: Label
 var _detail_price: Label
+var _detail_resale: Label
+var _detail_max_owned: Label
 var _quantity_label: Label
 var _purchase_total_label: Label
 var _feedback_label: Label
@@ -66,6 +77,17 @@ var _placement_button: Button
 var _category_buttons: Dictionary = {}
 var _preview_texture: TextureRect
 var _preview_placeholder: Label
+var _confirmation_layer: Control
+var _confirmation_title: Label
+var _confirmation_description: Label
+var _confirmation_icon: TextureRect
+var _confirmation_quantity: Label
+var _confirmation_unit_price: Label
+var _confirmation_total: Label
+var _confirmation_balance_before: Label
+var _confirmation_balance_after: Label
+var _confirmation_feedback_label: Label
+var _confirmation_button: Button
 
 
 func _ready() -> void:
@@ -112,6 +134,8 @@ func open_panel() -> void:
 func close_panel() -> void:
 	if not visible:
 		return
+	if is_purchase_confirmation_open():
+		cancel_purchase_confirmation()
 	hide()
 	close_requested.emit()
 
@@ -225,11 +249,31 @@ func get_action_feedback() -> String:
 	return _feedback_text
 
 
-func purchase_selected() -> bool:
+func is_purchase_confirmation_open() -> bool:
+	return (
+		is_instance_valid(_confirmation_layer)
+		and _confirmation_layer.visible
+	)
+
+
+func get_purchase_confirmation_details() -> Dictionary:
+	return _pending_confirmation.duplicate(true)
+
+
+func get_purchase_confirmation_feedback() -> String:
+	return _confirmation_feedback
+
+
+func request_purchase_confirmation() -> bool:
 	if not is_configured() or _selected_furniture_id.is_empty():
 		return _fail_action("Pilih furnitur terlebih dahulu.")
+	if is_purchase_confirmation_open():
+		return false
 
+	var details: Dictionary = get_selected_details()
 	var preview: Dictionary = get_selected_purchase_preview()
+	if details.is_empty():
+		return _fail_action("Data furnitur tidak ditemukan.")
 	if not bool(preview.get("can_purchase", false)):
 		var reason: String = str(preview.get("reason", "purchase_rejected"))
 		_feedback_text = _format_reason(reason)
@@ -237,21 +281,99 @@ func purchase_selected() -> bool:
 		action_failed.emit(reason)
 		return false
 
-	var succeeded: bool = _controller.purchase_furniture(
+	_pending_confirmation = _build_confirmation_snapshot(
 		_selected_furniture_id,
-		_purchase_quantity
+		_purchase_quantity,
+		details,
+		preview
 	)
-	if not succeeded:
-		var action_error: String = _controller.get_last_action_error()
-		_feedback_text = _format_reason(action_error)
-		_refresh_details()
-		action_failed.emit(action_error)
+	_confirmation_feedback = ""
+	_refresh_confirmation_dialog()
+	_confirmation_layer.show()
+	_confirmation_layer.move_to_front()
+	purchase_confirmation_opened.emit(
+		str(_pending_confirmation.get("furniture_id", "")),
+		int(_pending_confirmation.get("quantity", 0)),
+		int(_pending_confirmation.get("total_cost", 0)),
+		int(_pending_confirmation.get("balance_after", 0))
+	)
+	return true
+
+
+func cancel_purchase_confirmation() -> bool:
+	if not is_purchase_confirmation_open():
+		return false
+	var furniture_id: String = str(_pending_confirmation.get("furniture_id", ""))
+	_confirmation_layer.hide()
+	_pending_confirmation.clear()
+	_confirmation_feedback = ""
+	purchase_confirmation_cancelled.emit(furniture_id)
+	return true
+
+
+func confirm_purchase() -> bool:
+	if not is_purchase_confirmation_open() or not is_configured():
 		return false
 
-	_feedback_text = "Pembelian berhasil."
+	var furniture_id: String = str(_pending_confirmation.get("furniture_id", ""))
+	var quantity: int = int(_pending_confirmation.get("quantity", 0))
+	if furniture_id.is_empty() or quantity <= 0:
+		_confirmation_feedback = "Data konfirmasi tidak valid. Tutup dan coba lagi."
+		_refresh_confirmation_dialog()
+		return false
+
+	# Revalidate against live money, business level, and ownership immediately
+	# before charging. The confirmation snapshot is never trusted as authority.
+	var live_preview: Dictionary = _controller.get_purchase_preview(
+		furniture_id,
+		quantity
+	)
+	if not bool(live_preview.get("can_purchase", false)):
+		_confirmation_feedback = _format_reason(
+			str(live_preview.get("reason", "purchase_rejected"))
+		)
+		_refresh_confirmation_dialog(live_preview)
+		return false
+
+	var live_details: Dictionary = _controller.get_furniture_details(furniture_id)
+	var live_balance: int = GameState.get_money()
+	var live_total: int = int(live_preview.get("total_cost", 0))
+	var snapshot_changed: bool = (
+		live_total != int(_pending_confirmation.get("total_cost", -1))
+		or live_balance != int(_pending_confirmation.get("balance_before", -1))
+	)
+	if snapshot_changed:
+		_pending_confirmation = _build_confirmation_snapshot(
+			furniture_id,
+			quantity,
+			live_details,
+			live_preview
+		)
+		_confirmation_feedback = (
+			"Saldo atau total berubah. Periksa kembali sebelum mengonfirmasi."
+		)
+		_refresh_confirmation_dialog()
+		return false
+
+	var succeeded: bool = _controller.purchase_furniture(furniture_id, quantity)
+	if not succeeded:
+		var reason: String = _controller.get_last_action_error()
+		_confirmation_feedback = _format_reason(reason)
+		_refresh_confirmation_dialog()
+		action_failed.emit(reason)
+		return false
+
 	_purchase_quantity = 1
+	_confirmation_layer.hide()
+	_pending_confirmation.clear()
+	_confirmation_feedback = ""
 	_refresh_all()
 	return true
+
+
+func purchase_selected() -> bool:
+	# Public purchase entry point always asks for explicit confirmation.
+	return request_purchase_confirmation()
 
 
 func request_placement_selected() -> bool:
@@ -270,6 +392,69 @@ func request_placement_selected() -> bool:
 	placement_requested.emit(furniture_id)
 	close_panel()
 	return true
+
+
+func _build_confirmation_snapshot(
+	furniture_id: String,
+	quantity: int,
+	details: Dictionary,
+	preview: Dictionary
+) -> Dictionary:
+	var total_cost: int = int(preview.get("total_cost", 0))
+	var balance_before: int = GameState.get_money()
+	return {
+		"furniture_id": furniture_id,
+		"display_name": str(details.get("display_name", furniture_id)),
+		"description": str(details.get("description", "")),
+		"icon": details.get("icon") as Texture2D,
+		"quantity": quantity,
+		"unit_cost": int(details.get("purchase_cost", 0)),
+		"total_cost": total_cost,
+		"balance_before": balance_before,
+		"balance_after": maxi(0, balance_before - total_cost)
+	}
+
+
+func _refresh_confirmation_dialog(preview_override: Dictionary = {}) -> void:
+	if not is_instance_valid(_confirmation_layer) or _pending_confirmation.is_empty():
+		return
+
+	_confirmation_title.text = str(
+		_pending_confirmation.get("display_name", "Nama Perabot")
+	)
+	_confirmation_description.text = str(
+		_pending_confirmation.get("description", "")
+	)
+	_confirmation_icon.texture = (
+		_pending_confirmation.get("icon") as Texture2D
+	)
+	_confirmation_icon.visible = _confirmation_icon.texture != null
+	_confirmation_quantity.text = str(
+		_pending_confirmation.get("quantity", 0)
+	) + " unit"
+	_confirmation_unit_price.text = CurrencyFormatter.format_rupiah(
+		int(_pending_confirmation.get("unit_cost", 0))
+	)
+	_confirmation_total.text = CurrencyFormatter.format_rupiah(
+		int(_pending_confirmation.get("total_cost", 0))
+	)
+	_confirmation_balance_before.text = CurrencyFormatter.format_rupiah(
+		int(_pending_confirmation.get("balance_before", 0))
+	)
+	_confirmation_balance_after.text = CurrencyFormatter.format_rupiah(
+		int(_pending_confirmation.get("balance_after", 0))
+	)
+	_confirmation_feedback_label.text = _confirmation_feedback
+	_confirmation_feedback_label.visible = not _confirmation_feedback.is_empty()
+
+	var purchase_allowed: bool = true
+	if not preview_override.is_empty():
+		purchase_allowed = bool(preview_override.get("can_purchase", false))
+	_confirmation_button.disabled = not purchase_allowed
+	if purchase_allowed:
+		_confirmation_button.text = "KONFIRMASI BELI"
+	else:
+		_confirmation_button.text = "TIDAK DAPAT DIBELI"
 
 
 func _build_interface() -> void:
@@ -308,6 +493,136 @@ func _build_interface() -> void:
 	_build_header(column)
 	_build_body(column)
 	_build_footer(column)
+	_build_purchase_confirmation()
+
+
+func _build_purchase_confirmation() -> void:
+	_confirmation_layer = Control.new()
+	_confirmation_layer.name = "PurchaseConfirmationLayer"
+	_confirmation_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_confirmation_layer.mouse_filter = Control.MOUSE_FILTER_STOP
+	_confirmation_layer.z_index = 20
+	_confirmation_layer.hide()
+	add_child(_confirmation_layer)
+
+	var shade := ColorRect.new()
+	shade.name = "ConfirmationBackdrop"
+	shade.color = Color(0.035, 0.022, 0.014, 0.74)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_filter = Control.MOUSE_FILTER_STOP
+	shade.gui_input.connect(_on_confirmation_backdrop_input)
+	_confirmation_layer.add_child(shade)
+
+	var center := CenterContainer.new()
+	center.name = "ConfirmationCenter"
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_PASS
+	_confirmation_layer.add_child(center)
+
+	var frame := PanelContainer.new()
+	frame.name = "PurchaseConfirmationFrame"
+	frame.custom_minimum_size = Vector2(430, 0)
+	frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	frame.add_theme_stylebox_override(
+		"panel",
+		_make_stylebox(COLOR_INK, COLOR_GOLD, 3, 4, 10)
+	)
+	center.add_child(frame)
+
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 12)
+	margin.add_theme_constant_override("margin_right", 12)
+	margin.add_theme_constant_override("margin_top", 12)
+	margin.add_theme_constant_override("margin_bottom", 12)
+	frame.add_child(margin)
+
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 8)
+	margin.add_child(column)
+
+	column.add_child(_make_label(
+		"KONFIRMASI PEMBELIAN",
+		16,
+		COLOR_GOLD,
+		HORIZONTAL_ALIGNMENT_CENTER
+	))
+	column.add_child(_make_label(
+		"Pastikan jumlah dan total pembayaran sudah benar.",
+		9,
+		COLOR_PAPER_DARK,
+		HORIZONTAL_ALIGNMENT_CENTER
+	))
+
+	var item_panel := PanelContainer.new()
+	item_panel.name = "ConfirmationItemPanel"
+	item_panel.add_theme_stylebox_override(
+		"panel",
+		_make_stylebox(COLOR_PAPER, COLOR_WOOD_LIGHT, 1, 3, 6)
+	)
+	column.add_child(item_panel)
+
+	var item_row := HBoxContainer.new()
+	item_row.name = "ItemRow"
+	item_row.add_theme_constant_override("separation", 10)
+	item_panel.add_child(item_row)
+
+	_confirmation_icon = TextureRect.new()
+	_confirmation_icon.name = "ItemIcon"
+	_confirmation_icon.custom_minimum_size = Vector2(76, 76)
+	_confirmation_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_confirmation_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_confirmation_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_confirmation_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_confirmation_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	item_row.add_child(_confirmation_icon)
+
+	var item_copy := VBoxContainer.new()
+	item_copy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	item_copy.alignment = BoxContainer.ALIGNMENT_CENTER
+	item_copy.add_theme_constant_override("separation", 3)
+	item_row.add_child(item_copy)
+
+	_confirmation_title = _make_label("Nama Perabot", 13, COLOR_INK)
+	_confirmation_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	item_copy.add_child(_confirmation_title)
+	_confirmation_description = _make_label("Detail perabot", 9, COLOR_MUTED)
+	_confirmation_description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	item_copy.add_child(_confirmation_description)
+
+	var divider := HSeparator.new()
+	column.add_child(divider)
+
+	_confirmation_quantity = _add_info_row(column, "Jumlah")
+	_confirmation_unit_price = _add_info_row(column, "Harga satuan")
+	_confirmation_total = _add_info_row(column, "Total pembayaran")
+	_confirmation_balance_before = _add_info_row(column, "Saldo sebelum")
+	_confirmation_balance_after = _add_info_row(column, "Saldo setelah")
+	_confirmation_total.add_theme_color_override("font_color", COLOR_GREEN)
+
+	_confirmation_feedback_label = _make_label("", 9, COLOR_RED)
+	_confirmation_feedback_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_confirmation_feedback_label.custom_minimum_size = Vector2(0, 28)
+	column.add_child(_confirmation_feedback_label)
+
+	var button_row := HBoxContainer.new()
+	button_row.add_theme_constant_override("separation", 8)
+	column.add_child(button_row)
+
+	var cancel_button := _make_button(
+		"BATAL", Vector2(0, 38), COLOR_WOOD_LIGHT
+	)
+	cancel_button.name = "CancelPurchaseButton"
+	cancel_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cancel_button.pressed.connect(cancel_purchase_confirmation)
+	button_row.add_child(cancel_button)
+
+	_confirmation_button = _make_button(
+		"KONFIRMASI BELI", Vector2(0, 38), COLOR_GREEN
+	)
+	_confirmation_button.name = "ConfirmPurchaseButton"
+	_confirmation_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_confirmation_button.pressed.connect(confirm_purchase)
+	button_row.add_child(_confirmation_button)
 
 
 func _build_header(parent: VBoxContainer) -> void:
@@ -483,7 +798,7 @@ func _build_detail_area(parent: PanelContainer) -> void:
 	column.add_child(_detail_title)
 
 	var preview_panel := PanelContainer.new()
-	preview_panel.custom_minimum_size = Vector2(0, 108)
+	preview_panel.custom_minimum_size = Vector2(0, 92)
 	preview_panel.add_theme_stylebox_override(
 		"panel",
 		_make_stylebox(Color("#E4CF9F"), COLOR_WOOD_LIGHT, 2, 2, 4)
@@ -521,7 +836,7 @@ func _build_detail_area(parent: PanelContainer) -> void:
 		COLOR_MUTED
 	)
 	_detail_description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_detail_description.custom_minimum_size = Vector2(0, 32)
+	_detail_description.custom_minimum_size = Vector2(0, 28)
 	column.add_child(_detail_description)
 
 	_detail_tags = HFlowContainer.new()
@@ -532,6 +847,8 @@ func _build_detail_area(parent: PanelContainer) -> void:
 	column.add_child(_detail_tags)
 
 	_detail_price = _add_info_row(column, "Harga beli")
+	_detail_resale = _add_info_row(column, "Estimasi jual kembali")
+	_detail_max_owned = _add_info_row(column, "Batas kepemilikan")
 	_detail_footprint = _add_info_row(column, "Ukuran grid")
 	_detail_seating = _add_info_row(column, "Kapasitas kursi")
 	_detail_level = _add_info_row(column, "Level tersedia")
@@ -565,7 +882,7 @@ func _build_detail_area(parent: PanelContainer) -> void:
 
 	_feedback_label = _make_label("", 9, COLOR_RED)
 	_feedback_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_feedback_label.custom_minimum_size = Vector2(0, 27)
+	_feedback_label.custom_minimum_size = Vector2(0, 20)
 	column.add_child(_feedback_label)
 
 	_purchase_button = _make_button(
@@ -573,9 +890,10 @@ func _build_detail_area(parent: PanelContainer) -> void:
 		Vector2(0, 34),
 		COLOR_GREEN
 	)
+	_purchase_button.name = "PurchaseButton"
 	_purchase_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_purchase_button.add_theme_color_override("font_color", COLOR_PAPER)
-	_purchase_button.pressed.connect(purchase_selected)
+	_purchase_button.pressed.connect(request_purchase_confirmation)
 	column.add_child(_purchase_button)
 
 	_placement_button = _make_button(
@@ -654,6 +972,8 @@ func _refresh_details() -> void:
 		_detail_description.text = "Coba kategori atau kata pencarian lain."
 		_clear_container(_detail_tags)
 		_detail_price.text = "-"
+		_detail_resale.text = "-"
+		_detail_max_owned.text = "-"
 		_detail_footprint.text = "-"
 		_detail_seating.text = "-"
 		_detail_level.text = "-"
@@ -682,6 +1002,13 @@ func _refresh_details() -> void:
 	_refresh_detail_tags(detail_style_tags)
 	_detail_price.text = CurrencyFormatter.format_rupiah(
 		int(details.get("purchase_cost", 0))
+	)
+	_detail_resale.text = CurrencyFormatter.format_rupiah(
+		int(details.get("resale_value", 0))
+	)
+	var max_owned_count: int = int(details.get("max_owned_count", 0))
+	_detail_max_owned.text = (
+		"Tidak terbatas" if max_owned_count <= 0 else str(max_owned_count) + " unit"
 	)
 	var footprint: Vector2i = details.get("footprint_cells", Vector2i.ONE)
 	_detail_footprint.text = "%d × %d petak" % [footprint.x, footprint.y]
@@ -1248,7 +1575,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		and not event.echo
 		and event.keycode == KEY_ESCAPE
 	):
-		close_panel()
+		if is_purchase_confirmation_open():
+			cancel_purchase_confirmation()
+		else:
+			close_panel()
 		get_viewport().set_input_as_handled()
 
 
@@ -1261,8 +1591,39 @@ func _on_backdrop_input(event: InputEvent) -> void:
 		close_panel()
 
 
+func _on_confirmation_backdrop_input(event: InputEvent) -> void:
+	if (
+		event is InputEventMouseButton
+		and event.button_index == MOUSE_BUTTON_LEFT
+		and event.pressed
+	):
+		cancel_purchase_confirmation()
+
+
 func _on_money_changed(_new_balance: int) -> void:
 	_refresh_all()
+	if not is_purchase_confirmation_open() or not is_configured():
+		return
+
+	var furniture_id: String = str(_pending_confirmation.get("furniture_id", ""))
+	var quantity: int = int(_pending_confirmation.get("quantity", 0))
+	if furniture_id.is_empty() or quantity <= 0:
+		return
+
+	var preview: Dictionary = _controller.get_purchase_preview(furniture_id, quantity)
+	if bool(preview.get("can_purchase", false)):
+		var details: Dictionary = _controller.get_furniture_details(furniture_id)
+		_pending_confirmation = _build_confirmation_snapshot(
+			furniture_id, quantity, details, preview
+		)
+		_confirmation_feedback = (
+			"Saldo berubah. Periksa kembali total pembayaran."
+		)
+	else:
+		_confirmation_feedback = _format_reason(
+			str(preview.get("reason", "purchase_rejected"))
+		)
+	_refresh_confirmation_dialog(preview)
 
 
 func _on_inventory_changed(
@@ -1295,6 +1656,9 @@ func _on_purchase_completed(
 
 func _on_purchase_rejected(_furniture_id: String, reason: String) -> void:
 	_feedback_text = _format_reason(reason)
+	if is_purchase_confirmation_open():
+		_confirmation_feedback = _feedback_text
+		_refresh_confirmation_dialog()
 	action_failed.emit(reason)
 	_refresh_all()
 
