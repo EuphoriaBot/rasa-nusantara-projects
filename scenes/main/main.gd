@@ -42,6 +42,7 @@ const PRODUCTION_STATION_RESOURCES: Array[ProductionStationData] = [
 @onready var _upgrade_system: UpgradeSystem = $UpgradeSystem
 @onready var _employee_system: EmployeeSystem = $EmployeeSystem
 @onready var _employee_recruitment: EmployeeRecruitment = $UI/EmployeeRecruitment
+@onready var _employee_recruitment_panel: Control = $UI/EmployeeRecruitment/Panel
 @onready var _employee_visual: EmployeeVisual = $World/CartSpawn/EmployeeSpawn/EmployeeVisual
 
 # Customer dependencies
@@ -79,6 +80,8 @@ var _furniture_purchase_system: FurniturePurchaseSystem
 var _furniture_visual_instance_system: FurnitureVisualInstanceSystem
 var _furniture_placement_preview: FurniturePlacementPreview
 var _furniture_placement_interaction: FurniturePlacementInteraction
+var _furniture_gameplay_controller: FurnitureGameplayController
+var _furniture_placement_input_requested: bool = true
 var _business_visual_transition_running: bool = false
 var _save_dialog: AcceptDialog
 
@@ -400,6 +403,8 @@ func _ready() -> void:
 		_on_offline_claim_requested
 	)
 
+	_connect_furniture_input_gate_signals()
+	_refresh_furniture_placement_input_state()
 	_show_pending_offline_reward()
 
 func _initialize_business_progression_system() -> bool:
@@ -445,6 +450,7 @@ func _on_business_level_upgraded(
 		return
 
 	_business_visual_transition_running = true
+	_refresh_furniture_placement_input_state()
 	if is_instance_valid(_business_upgrade_panel) and _business_upgrade_panel.visible:
 		_business_upgrade_panel.close_panel()
 
@@ -463,6 +469,7 @@ func _on_business_level_upgraded(
 		)
 	get_tree().paused = previous_pause_state
 	_business_visual_transition_running = false
+	_refresh_furniture_placement_input_state()
 
 	if not transition_succeeded:
 		push_warning(
@@ -695,7 +702,24 @@ func _initialize_furniture_runtime_systems() -> bool:
 		push_error("Failed to initialize FurniturePlacementInteraction.")
 		return false
 
+	_furniture_gameplay_controller = FurnitureGameplayController.new()
+	_furniture_gameplay_controller.name = "FurnitureGameplayController"
+	add_child(_furniture_gameplay_controller)
+	if not _furniture_gameplay_controller.setup(
+		FURNITURE_CATALOG,
+		_furniture_inventory_system,
+		_furniture_purchase_system,
+		_furniture_placement_system,
+		_furniture_placement_interaction,
+		_save_session
+	):
+		push_error("Failed to initialize FurnitureGameplayController.")
+		_furniture_gameplay_controller.queue_free()
+		_furniture_gameplay_controller = null
+		return false
+
 	print("[FURNITURE] Runtime systems initialized and inventory restored.")
+	print("[FURNITURE] Gameplay controller connected to purchase, placement, and save systems.")
 	return true
 
 
@@ -715,6 +739,10 @@ func get_furniture_placement_interaction() -> FurniturePlacementInteraction:
 	return _furniture_placement_interaction
 
 
+func get_furniture_gameplay_controller() -> FurnitureGameplayController:
+	return _furniture_gameplay_controller
+
+
 func try_purchase_furniture(furniture_id: String, quantity: int = 1) -> bool:
 	if (
 		_offline_modal_open
@@ -723,7 +751,9 @@ func try_purchase_furniture(furniture_id: String, quantity: int = 1) -> bool:
 		or not is_instance_valid(_furniture_purchase_system)
 	):
 		return false
-	return _furniture_purchase_system.try_purchase(furniture_id, quantity)
+	if not is_instance_valid(_furniture_gameplay_controller):
+		return false
+	return _furniture_gameplay_controller.purchase_furniture(furniture_id, quantity)
 
 
 func begin_furniture_placement(furniture_id: String) -> bool:
@@ -734,17 +764,97 @@ func begin_furniture_placement(furniture_id: String) -> bool:
 		or not is_instance_valid(_furniture_placement_interaction)
 	):
 		return false
-	return _furniture_placement_interaction.begin_placement(furniture_id)
+	if _is_furniture_placement_blocked_by_ui():
+		return false
+	if not is_instance_valid(_furniture_gameplay_controller):
+		return false
+	return _furniture_gameplay_controller.begin_placement(furniture_id)
 
 
 func cancel_furniture_placement() -> void:
-	if is_instance_valid(_furniture_placement_interaction):
+	if is_instance_valid(_furniture_gameplay_controller):
+		_furniture_gameplay_controller.cancel_placement()
+	elif is_instance_valid(_furniture_placement_interaction):
 		_furniture_placement_interaction.cancel_placement()
 
 
 func set_furniture_placement_input_enabled(enabled: bool) -> void:
-	if is_instance_valid(_furniture_placement_interaction):
-		_furniture_placement_interaction.set_input_enabled(enabled)
+	_furniture_placement_input_requested = enabled
+	_refresh_furniture_placement_input_state()
+
+
+func move_furniture_placement(placement_id: String, target_cell: Vector2i) -> bool:
+	if _is_furniture_gameplay_suspended():
+		return false
+	if not is_instance_valid(_furniture_gameplay_controller):
+		return false
+	return _furniture_gameplay_controller.move_placement(placement_id, target_cell)
+
+
+func remove_furniture_placement(placement_id: String) -> bool:
+	if _is_furniture_gameplay_suspended():
+		return false
+	if not is_instance_valid(_furniture_gameplay_controller):
+		return false
+	return _furniture_gameplay_controller.remove_placement(placement_id)
+
+
+func _connect_furniture_input_gate_signals() -> void:
+	var blocking_panels: Array[Control] = [
+		_upgrade_panel,
+		_menu_management_panel,
+		_business_upgrade_panel,
+		_employee_recruitment_panel
+	]
+	for panel in blocking_panels:
+		if is_instance_valid(panel) and not panel.visibility_changed.is_connected(
+			_on_furniture_blocking_ui_visibility_changed
+		):
+			panel.visibility_changed.connect(
+				_on_furniture_blocking_ui_visibility_changed
+			)
+
+
+func _on_furniture_blocking_ui_visibility_changed() -> void:
+	_refresh_furniture_placement_input_state()
+
+
+func _is_furniture_gameplay_suspended() -> bool:
+	return (
+		_offline_modal_open
+		or _background_suspended
+		or _business_visual_transition_running
+		or get_tree().paused
+	)
+
+
+func _is_furniture_placement_blocked_by_ui() -> bool:
+	if _is_furniture_gameplay_suspended():
+		return true
+	if is_instance_valid(_upgrade_panel) and _upgrade_panel.visible:
+		return true
+	if is_instance_valid(_menu_management_panel) and _menu_management_panel.visible:
+		return true
+	if is_instance_valid(_business_upgrade_panel) and _business_upgrade_panel.visible:
+		return true
+	if is_instance_valid(_employee_recruitment_panel) and _employee_recruitment_panel.visible:
+		return true
+	if is_instance_valid(_save_dialog) and _save_dialog.visible:
+		return true
+	return not _furniture_placement_input_requested
+
+
+func _refresh_furniture_placement_input_state() -> void:
+	if not is_instance_valid(_furniture_placement_interaction):
+		return
+	var input_enabled: bool = (
+		_furniture_placement_input_requested
+		and not _is_furniture_placement_blocked_by_ui()
+	)
+	if is_instance_valid(_furniture_gameplay_controller):
+		_furniture_gameplay_controller.set_placement_input_enabled(input_enabled)
+	else:
+		_furniture_placement_interaction.set_input_enabled(input_enabled)
 
 
 func _on_business_button_pressed() -> void:
@@ -1214,8 +1324,10 @@ func _show_gameplay_initialization_issue(message: String) -> void:
 	_save_dialog.ok_button_text = "Tutup Game"
 	_save_dialog.confirmed.connect(_quit_after_load_failure)
 	_save_dialog.canceled.connect(_quit_after_load_failure)
+	_save_dialog.visibility_changed.connect(_refresh_furniture_placement_input_state)
 	add_child(_save_dialog)
 	_save_dialog.popup_centered()
+	_refresh_furniture_placement_input_state()
 
 
 func _show_save_issue(
@@ -1265,9 +1377,10 @@ func _show_save_issue(
 
 		_save_dialog.ok_button_text = "OK"
 
+	_save_dialog.visibility_changed.connect(_refresh_furniture_placement_input_state)
 	add_child(_save_dialog)
-
 	_save_dialog.popup_centered()
+	_refresh_furniture_placement_input_state()
 
 
 func _quit_after_load_failure() -> void:
@@ -1302,6 +1415,7 @@ func _show_pending_offline_reward() -> void:
 	# Lock gameplay while the reward is available.
 	_previous_pause_state = get_tree().paused
 	_offline_modal_open = true
+	_refresh_furniture_placement_input_state()
 
 	get_tree().paused = true
 
@@ -1343,6 +1457,7 @@ func _on_offline_claim_requested() -> void:
 	_offline_modal_open = false
 
 	get_tree().paused = _previous_pause_state
+	_refresh_furniture_placement_input_state()
 
 	print("[OFFLINE] Gameplay resumed.")
 
@@ -1356,6 +1471,7 @@ func _on_application_suspended() -> void:
 		return
 
 	_background_suspended = true
+	_refresh_furniture_placement_input_state()
 
 	_background_previous_pause = (
 		get_tree().paused
@@ -1430,6 +1546,7 @@ func _on_application_resumed() -> void:
 		return
 
 	get_tree().paused = previous_pause
+	_refresh_furniture_placement_input_state()
 
 	# Display a persisted reward when available.
 	_show_pending_offline_reward()
