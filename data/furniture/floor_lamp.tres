@@ -1,6 +1,7 @@
-[gd_resource type="Resource" script_class="FurnitureData" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="FurnitureData" load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/data/furniture_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/furniture/icons/floor_lamp.png" id="2_icon"]
 
 [resource]
 script = ExtResource("1")
@@ -17,3 +18,4 @@ max_owned_count = 8
 display_order = 50
 seating_capacity = 0
 style_tags = Array[String](["lighting", "warm", "interior"])
+icon = ExtResource("2_icon")

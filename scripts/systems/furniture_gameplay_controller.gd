@@ -164,6 +164,7 @@ func get_inventory_rows(category: String = "") -> Array[Dictionary]:
 			"display_name": furniture.display_name,
 			"category": furniture.category,
 			"description": furniture.description,
+			"style_tags": furniture.style_tags.duplicate(),
 			"icon": furniture.icon,
 			"purchase_cost": furniture.purchase_cost,
 			"resale_value": furniture.resale_value,

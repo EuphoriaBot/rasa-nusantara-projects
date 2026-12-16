@@ -90,10 +90,21 @@ func _run_tests() -> void:
 	assert(_store.get_visible_item_count() == FURNITURE_CATALOG.get_furniture_count())
 	_pass("Opening the store displays the complete furniture catalog")
 
+	assert(
+		_store.get_visible_card_artwork_count()
+		== _store.get_visible_item_count()
+	)
+	_pass("Every catalog card renders its dedicated pixel-art furniture icon")
+
+	assert(_store.get_visible_card_style_tag_count() > 0)
+	_pass("Furniture cards display localized style-tag chips from catalog data")
+
 	assert(_store.set_category_filter("chair"))
 	assert(_store.get_visible_item_count() == 1)
+	assert(_store.get_visible_card_artwork_count() == 1)
 	assert(_store.set_category_filter("lighting"))
 	assert(_store.get_visible_item_count() == 1)
+	assert(_store.get_visible_card_artwork_count() == 1)
 	assert(not _store.set_category_filter("invalid_category"))
 	_pass("Category tabs filter furniture and reject unsupported categories")
 

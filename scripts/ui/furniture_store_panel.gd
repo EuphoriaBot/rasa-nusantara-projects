@@ -49,6 +49,8 @@ var _balance_label: Label
 var _detail_title: Label
 var _detail_category: Label
 var _detail_description: Label
+var _detail_status: Label
+var _detail_tags: HFlowContainer
 var _detail_footprint: Label
 var _detail_seating: Label
 var _detail_level: Label
@@ -176,6 +178,32 @@ func get_selected_quantity() -> int:
 
 func get_visible_item_count() -> int:
 	return _get_filtered_rows().size()
+
+
+func get_visible_card_artwork_count() -> int:
+	if not is_instance_valid(_grid):
+		return 0
+	var artwork_count: int = 0
+	for card in _grid.get_children():
+		var artwork: TextureRect = card.get_node_or_null(
+			"CardContent/ArtworkPanel/ArtworkRow/Artwork"
+		) as TextureRect
+		if artwork != null and artwork.texture != null:
+			artwork_count += 1
+	return artwork_count
+
+
+func get_visible_card_style_tag_count() -> int:
+	if not is_instance_valid(_grid):
+		return 0
+	var tag_count: int = 0
+	for card in _grid.get_children():
+		var tag_row: HFlowContainer = card.get_node_or_null(
+			"CardContent/StyleTags"
+		) as HFlowContainer
+		if tag_row != null:
+			tag_count += tag_row.get_child_count()
+	return tag_count
 
 
 func get_selected_details() -> Dictionary:
@@ -436,18 +464,26 @@ func _build_detail_area(parent: PanelContainer) -> void:
 	parent.add_child(margin)
 
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 5)
+	column.add_theme_constant_override("separation", 4)
 	margin.add_child(column)
 
+	var detail_heading_row := HBoxContainer.new()
+	detail_heading_row.add_theme_constant_override("separation", 5)
+	column.add_child(detail_heading_row)
+
 	_detail_category = _make_label("PILIHAN PERABOT", 9, COLOR_MUTED)
-	column.add_child(_detail_category)
+	_detail_category.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	detail_heading_row.add_child(_detail_category)
+
+	_detail_status = _make_label("", 8, COLOR_GREEN, HORIZONTAL_ALIGNMENT_RIGHT)
+	detail_heading_row.add_child(_detail_status)
 
 	_detail_title = _make_label("Pilih Perabot", 17, COLOR_TEXT)
 	_detail_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(_detail_title)
 
 	var preview_panel := PanelContainer.new()
-	preview_panel.custom_minimum_size = Vector2(0, 100)
+	preview_panel.custom_minimum_size = Vector2(0, 108)
 	preview_panel.add_theme_stylebox_override(
 		"panel",
 		_make_stylebox(Color("#E4CF9F"), COLOR_WOOD_LIGHT, 2, 2, 4)
@@ -463,9 +499,10 @@ func _build_detail_area(parent: PanelContainer) -> void:
 	preview_center.add_child(preview_stack)
 
 	_preview_texture = TextureRect.new()
-	_preview_texture.custom_minimum_size = Vector2(104, 64)
+	_preview_texture.custom_minimum_size = Vector2(132, 82)
 	_preview_texture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_preview_texture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_preview_texture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_preview_texture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_preview_texture.visible = false
 	preview_stack.add_child(_preview_texture)
@@ -484,8 +521,15 @@ func _build_detail_area(parent: PanelContainer) -> void:
 		COLOR_MUTED
 	)
 	_detail_description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_detail_description.custom_minimum_size = Vector2(0, 42)
+	_detail_description.custom_minimum_size = Vector2(0, 32)
 	column.add_child(_detail_description)
+
+	_detail_tags = HFlowContainer.new()
+	_detail_tags.name = "DetailStyleTags"
+	_detail_tags.add_theme_constant_override("h_separation", 4)
+	_detail_tags.add_theme_constant_override("v_separation", 3)
+	_detail_tags.custom_minimum_size = Vector2(0, 16)
+	column.add_child(_detail_tags)
 
 	_detail_price = _add_info_row(column, "Harga beli")
 	_detail_footprint = _add_info_row(column, "Ukuran grid")
@@ -605,8 +649,10 @@ func _refresh_details() -> void:
 	var details: Dictionary = get_selected_details()
 	if details.is_empty():
 		_detail_category.text = "PILIHAN PERABOT"
+		_detail_status.text = ""
 		_detail_title.text = "Tidak ada perabot ditemukan"
 		_detail_description.text = "Coba kategori atau kata pencarian lain."
+		_clear_container(_detail_tags)
 		_detail_price.text = "-"
 		_detail_footprint.text = "-"
 		_detail_seating.text = "-"
@@ -623,9 +669,17 @@ func _refresh_details() -> void:
 		_placement_button.disabled = true
 		return
 
-	_detail_category.text = _get_category_label(str(details.get("category", "")))
+	var category: String = str(details.get("category", ""))
+	_detail_category.text = _get_category_label(category)
+	_detail_status.text = _get_item_status(details)
+	_detail_status.add_theme_color_override(
+		"font_color",
+		_get_status_color(details)
+	)
 	_detail_title.text = str(details.get("display_name", "Perabot"))
 	_detail_description.text = str(details.get("description", ""))
+	var detail_style_tags: Array = details.get("style_tags", [])
+	_refresh_detail_tags(detail_style_tags)
 	_detail_price.text = CurrencyFormatter.format_rupiah(
 		int(details.get("purchase_cost", 0))
 	)
@@ -642,6 +696,11 @@ func _refresh_details() -> void:
 
 	var item_icon: Texture2D = details.get("icon") as Texture2D
 	_preview_texture.texture = item_icon
+	_preview_texture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_preview_texture.modulate = (
+		Color.WHITE if bool(details.get("is_unlocked", false))
+		else Color(0.72, 0.68, 0.60, 1.0)
+	)
 	_preview_texture.visible = item_icon != null
 	_preview_placeholder.visible = item_icon == null
 	_preview_placeholder.text = _get_category_mark(str(details.get("category", "")))
@@ -683,100 +742,195 @@ func _refresh_details() -> void:
 func _create_furniture_card(details: Dictionary) -> Button:
 	var furniture_id: String = str(details.get("furniture_id", ""))
 	var selected: bool = furniture_id == _selected_furniture_id
+	var category: String = str(details.get("category", "decoration"))
 	var unlocked: bool = bool(details.get("is_unlocked", false))
 	var owned_count: int = int(details.get("owned_count", 0))
 	var available_count: int = int(details.get("available_count", 0))
+	var accent: Color = _get_category_accent(category)
+	var surface: Color = _get_category_surface(category)
 
 	var button := Button.new()
-	button.custom_minimum_size = Vector2(0, 112)
+	button.name = "FurnitureCard_" + furniture_id
+	button.set_meta("furniture_id", furniture_id)
+	button.custom_minimum_size = Vector2(0, 148)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.focus_mode = Control.FOCUS_NONE
 	button.add_theme_stylebox_override(
 		"normal",
 		_make_stylebox(
-			Color("#F7EAC9"),
+			Color("#F8EDCF") if not selected else Color("#FFF5DB"),
 			COLOR_GREEN if selected else COLOR_WOOD_LIGHT,
 			2 if selected else 1,
-			2,
+			3,
 			5
 		)
 	)
 	button.add_theme_stylebox_override(
 		"hover",
-		_make_stylebox(Color("#FFF5DA"), COLOR_GOLD, 2, 2, 5)
+		_make_stylebox(Color("#FFF7E2"), COLOR_GOLD, 2, 3, 5)
 	)
 	button.add_theme_stylebox_override(
 		"pressed",
-		_make_stylebox(Color("#E0C99A"), COLOR_WOOD, 2, 2, 5)
+		_make_stylebox(Color("#E8D3A7"), COLOR_WOOD, 2, 3, 5)
 	)
 
 	var content := VBoxContainer.new()
+	content.name = "CardContent"
 	content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	content.offset_left = 3
-	content.offset_right = -3
-	content.offset_top = 3
-	content.offset_bottom = -3
-	content.add_theme_constant_override("separation", 2)
+	content.offset_left = 4
+	content.offset_right = -4
+	content.offset_top = 4
+	content.offset_bottom = -4
+	content.add_theme_constant_override("separation", 4)
 	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	button.add_child(content)
 
+	# Category and stock status are separated into small readable chips.
 	var top_row := HBoxContainer.new()
 	top_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top_row.add_child(_make_label(
-		_get_category_mark(str(details.get("category", ""))),
-		9,
-		COLOR_WOOD
+	top_row.add_theme_constant_override("separation", 4)
+	top_row.add_child(_make_chip(
+		_get_category_mark(category),
+		surface,
+		accent,
+		accent,
+		8
 	))
-	var status_text: String
-	var status_color: Color
+
+	var status_text: String = _get_item_status(details)
+	var status_color: Color = _get_status_color(details)
+	var status_bg: Color = Color("#F1E2BF")
 	if not unlocked:
-		status_text = "LEVEL %d" % int(details.get("required_business_level", 2))
-		status_color = COLOR_RED
+		status_bg = Color("#F2D8CD")
 	elif available_count > 0:
-		status_text = "STOK %d" % available_count
-		status_color = COLOR_GREEN
+		status_bg = Color("#E2EBD8")
 	elif owned_count > 0:
-		status_text = "TERPASANG"
-		status_color = COLOR_TEXT
-	else:
-		status_text = "BELUM DIMILIKI"
-		status_color = COLOR_MUTED
-	var status_label := _make_label(
+		status_bg = Color("#E9DFC9")
+	var status_chip := _make_chip(
 		status_text,
-		8,
+		status_bg,
 		status_color,
-		HORIZONTAL_ALIGNMENT_RIGHT
+		status_color,
+		7
 	)
-	status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top_row.add_child(status_label)
+	status_chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top_row.add_child(status_chip)
 	content.add_child(top_row)
+
+	# Illustrated area uses the per-item Texture2D from FurnitureData.
+	var artwork_panel := PanelContainer.new()
+	artwork_panel.name = "ArtworkPanel"
+	artwork_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	artwork_panel.custom_minimum_size = Vector2(0, 66)
+	artwork_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	artwork_panel.add_theme_stylebox_override(
+		"panel",
+		_make_stylebox(surface, accent, 1, 3, 3)
+	)
+	content.add_child(artwork_panel)
+
+	var artwork_row := HBoxContainer.new()
+	artwork_row.name = "ArtworkRow"
+	artwork_row.add_theme_constant_override("separation", 5)
+	artwork_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	artwork_panel.add_child(artwork_row)
+
+	var artwork := TextureRect.new()
+	artwork.name = "Artwork"
+	artwork.custom_minimum_size = Vector2(58, 58)
+	artwork.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	artwork.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	artwork.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	artwork.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var item_icon: Texture2D = details.get("icon") as Texture2D
+	artwork.texture = item_icon
+	artwork.modulate = (
+		Color.WHITE if unlocked else Color(0.72, 0.68, 0.60, 1.0)
+	)
+	artwork.visible = item_icon != null
+	artwork_row.add_child(artwork)
+
+	if item_icon == null:
+		var artwork_fallback := _make_label(
+			_get_category_mark(category),
+			12,
+			accent,
+			HORIZONTAL_ALIGNMENT_CENTER
+		)
+		artwork_fallback.name = "ArtworkFallback"
+		artwork_fallback.custom_minimum_size = Vector2(58, 58)
+		artwork_row.add_child(artwork_fallback)
+
+	var item_copy := VBoxContainer.new()
+	item_copy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	item_copy.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	item_copy.add_theme_constant_override("separation", 2)
+	item_copy.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	artwork_row.add_child(item_copy)
 
 	var title := _make_label(
 		str(details.get("display_name", "Perabot")),
-		11,
-		COLOR_TEXT
+		10,
+		COLOR_INK
 	)
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	title.custom_minimum_size = Vector2(0, 34)
-	content.add_child(title)
+	title.custom_minimum_size = Vector2(0, 26)
+	item_copy.add_child(title)
 
-	var bottom := HBoxContainer.new()
-	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var description := _make_label(
+		str(details.get("description", "")),
+		8,
+		COLOR_MUTED
+	)
+	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	description.custom_minimum_size = Vector2(0, 25)
+	description.max_lines_visible = 2
+	item_copy.add_child(description)
+
+	# Price, footprint, and capacity remain visible without opening the detail pane.
+	var stats_row := HBoxContainer.new()
+	stats_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stats_row.add_theme_constant_override("separation", 4)
 	var cost := _make_label(
 		CurrencyFormatter.format_rupiah(int(details.get("purchase_cost", 0))),
-		10,
+		9,
 		COLOR_GREEN
 	)
 	cost.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bottom.add_child(cost)
+	stats_row.add_child(cost)
 	var footprint: Vector2i = details.get("footprint_cells", Vector2i.ONE)
-	bottom.add_child(_make_label(
+	stats_row.add_child(_make_label(
 		"%d×%d" % [footprint.x, footprint.y],
-		9,
+		8,
 		COLOR_MUTED,
 		HORIZONTAL_ALIGNMENT_RIGHT
 	))
-	content.add_child(bottom)
+	var seating_capacity: int = int(details.get("seating_capacity", 0))
+	if seating_capacity > 0:
+		stats_row.add_child(_make_label(
+			"%d kursi" % seating_capacity,
+			8,
+			COLOR_WOOD,
+			HORIZONTAL_ALIGNMENT_RIGHT
+		))
+	content.add_child(stats_row)
+
+	var tags: Array = details.get("style_tags", [])
+	if not tags.is_empty():
+		var tag_row := HFlowContainer.new()
+		tag_row.name = "StyleTags"
+		tag_row.add_theme_constant_override("h_separation", 3)
+		tag_row.add_theme_constant_override("v_separation", 2)
+		tag_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		for index in mini(tags.size(), 2):
+			tag_row.add_child(_make_chip(
+				_format_style_tag(str(tags[index])),
+				Color("#EDE2C7"),
+				COLOR_MUTED,
+				Color("#C9B58A"),
+				7
+			))
+		content.add_child(tag_row)
 
 	button.pressed.connect(select_furniture.bind(furniture_id))
 	return button
@@ -803,6 +957,127 @@ func _get_filtered_rows() -> Array[Dictionary]:
 		if query in searchable:
 			result.append(row)
 	return result
+
+
+func _refresh_detail_tags(tags: Array) -> void:
+	if not is_instance_valid(_detail_tags):
+		return
+	_clear_container(_detail_tags)
+	for index in mini(tags.size(), 3):
+		_detail_tags.add_child(_make_chip(
+			_format_style_tag(str(tags[index])),
+			Color("#EDE2C7"),
+			COLOR_WOOD,
+			Color("#C9B58A"),
+			8
+		))
+
+
+func _clear_container(container: Node) -> void:
+	if not is_instance_valid(container):
+		return
+	for child in container.get_children():
+		container.remove_child(child)
+		child.queue_free()
+
+
+func _make_chip(
+	text_value: String,
+	background: Color,
+	foreground: Color,
+	border: Color,
+	font_size: int = 8
+) -> PanelContainer:
+	var chip := PanelContainer.new()
+	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chip.add_theme_stylebox_override(
+		"panel",
+		_make_stylebox(background, border, 1, 3, 3)
+	)
+	var label := _make_label(
+		text_value,
+		font_size,
+		foreground,
+		HORIZONTAL_ALIGNMENT_CENTER
+	)
+	chip.add_child(label)
+	return chip
+
+
+func _get_category_accent(category: String) -> Color:
+	match category:
+		"dining_table":
+			return Color("#9C663A")
+		"chair":
+			return Color("#80543A")
+		"decoration":
+			return Color("#668653")
+		"lighting":
+			return Color("#B58A38")
+		_:
+			return COLOR_WOOD_LIGHT
+
+
+func _get_category_surface(category: String) -> Color:
+	match category:
+		"dining_table":
+			return Color("#EAD5AF")
+		"chair":
+			return Color("#E7D4C1")
+		"decoration":
+			return Color("#E1E8D7")
+		"lighting":
+			return Color("#F1E5BF")
+		_:
+			return Color("#E4D0A5")
+
+
+func _get_item_status(details: Dictionary) -> String:
+	if not bool(details.get("is_unlocked", false)):
+		return "LEVEL %d" % int(details.get("required_business_level", 2))
+	var available_count: int = int(details.get("available_count", 0))
+	var owned_count: int = int(details.get("owned_count", 0))
+	if available_count > 0:
+		return "STOK %d" % available_count
+	if owned_count > 0:
+		return "TERPASANG"
+	return "BELUM DIMILIKI"
+
+
+func _get_status_color(details: Dictionary) -> Color:
+	if not bool(details.get("is_unlocked", false)):
+		return COLOR_RED
+	if int(details.get("available_count", 0)) > 0:
+		return COLOR_GREEN
+	if int(details.get("owned_count", 0)) > 0:
+		return COLOR_TEXT
+	return COLOR_MUTED
+
+
+func _format_style_tag(tag: String) -> String:
+	match tag:
+		"wood":
+			return "KAYU"
+		"nusantara":
+			return "NUSANTARA"
+		"compact":
+			return "RINGKAS"
+		"dining":
+			return "MAKAN"
+		"seating":
+			return "DUDUK"
+		"greenery":
+			return "TANAMAN"
+		"decoration":
+			return "HIASAN"
+		"lighting":
+			return "LAMPU"
+		"warm":
+			return "HANGAT"
+		"interior":
+			return "INTERIOR"
+		_:
+			return tag.replace("_", " ").to_upper()
 
 
 func _refresh_category_button_styles() -> void:
