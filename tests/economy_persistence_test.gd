@@ -76,8 +76,8 @@ func _ready() -> void:
 	extended["upgrades"]["production_equipment"] = 4
 	extended["employees"]["hired_ids"] = ["mas_joko"]
 
-	extended["furniture"] = {
-		"owned_ids": ["wooden_table"]
+	extended["furniture"]["custom_extension"] = {
+		"legacy_label": "wooden_table"
 	}
 
 	var captured: Dictionary = (
@@ -94,9 +94,10 @@ func _ready() -> void:
 	)
 
 	assert(
-		captured["furniture"]["owned_ids"]
-		== ["wooden_table"]
+		captured["furniture"]["custom_extension"]["legacy_label"]
+		== "wooden_table"
 	)
+	assert(captured["furniture"]["placements"].is_empty())
 
 	assert(extended["economy"]["money"] == 0)
 

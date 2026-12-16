@@ -236,7 +236,7 @@ func _find_valid_selected_cell(
 func _find_valid_move_cell(
 	layout_system: RestaurantLayoutSystem,
 	occupancy_system: RestaurantLayoutOccupancySystem,
-	placement_id: String,
+	_placement_id: String,
 	footprint: Vector2i,
 	excluded_cell: Vector2i
 ) -> Vector2i:

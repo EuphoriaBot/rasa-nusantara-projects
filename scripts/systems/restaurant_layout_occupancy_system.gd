@@ -128,6 +128,42 @@ func try_place(
 	return true
 
 
+# Register an owned placement that cannot currently occupy the active layout.
+# Invalid placements remain tracked (but reserve no cells) so an expansion or
+# layout change can make them valid later without losing the furniture.
+func restore_invalid_placement(
+	object_id: String,
+	top_left_cell: Vector2i,
+	footprint_cells: Vector2i,
+	invalid_reason: String
+) -> bool:
+	if not _initialized:
+		return _reject_placement(object_id, REASON_NOT_INITIALIZED)
+	if not _is_valid_object_id(object_id):
+		return _reject_placement(object_id, REASON_INVALID_OBJECT_ID)
+	if _placements.has(object_id):
+		return _reject_placement(object_id, REASON_DUPLICATE_OBJECT_ID)
+	if (
+		footprint_cells.x <= 0
+		or footprint_cells.y <= 0
+		or footprint_cells.x * footprint_cells.y > MAX_FOOTPRINT_CELLS
+	):
+		return _reject_placement(object_id, REASON_INVALID_FOOTPRINT)
+	if invalid_reason.is_empty():
+		return _reject_placement(object_id, REASON_NOT_BUILDABLE)
+
+	_placements[object_id] = {
+		"object_id": object_id,
+		"top_left_cell": top_left_cell,
+		"footprint_cells": footprint_cells,
+		"is_valid": false,
+		"invalid_reason": invalid_reason
+	}
+	placement_added.emit(object_id, top_left_cell, footprint_cells)
+	placement_validity_changed.emit(object_id, false, invalid_reason)
+	return true
+
+
 func can_move(object_id: String, new_top_left_cell: Vector2i) -> bool:
 	if not _initialized or not _placements.has(object_id):
 		return false

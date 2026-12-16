@@ -660,6 +660,21 @@ func _initialize_furniture_runtime_systems() -> bool:
 		push_error("Failed to initialize FurnitureVisualInstanceSystem.")
 		return false
 
+	# Restore saved furniture placements only after the visual manager has
+	# subscribed to placement signals. This rebuilds furniture art through the
+	# same runtime path used by normal player placement.
+	var placement_attach_error: Error = (
+		_save_session.attach_furniture_placement_system(
+			_furniture_placement_system
+		)
+	)
+	if placement_attach_error != OK:
+		push_error(
+			"Failed to attach furniture placements to SaveSession: "
+			+ error_string(placement_attach_error)
+		)
+		return false
+
 	_furniture_placement_preview = FurniturePlacementPreview.new()
 	_furniture_placement_preview.name = "FurniturePlacementPreview"
 	_business_environment_root.add_child(_furniture_placement_preview)

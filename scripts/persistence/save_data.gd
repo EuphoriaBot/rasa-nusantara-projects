@@ -4,13 +4,16 @@ extends RefCounted
 # Save configuration.
 const LEGACY_SCHEMA_VERSION: int = 1
 const PREVIOUS_SCHEMA_VERSION: int = 2
-const SCHEMA_VERSION: int = 3
+const FURNITURE_INVENTORY_SCHEMA_VERSION: int = 3
+const SCHEMA_VERSION: int = 4
 
 # Maximum safe integer for JSON serialization.
 const MAX_SAFE_INTEGER: int = 9007199254740991
 const MAX_PRODUCT_IDS: int = 10000
 const MAX_FURNITURE_ITEMS: int = 10000
 const MAX_FURNITURE_OWNED_COUNT: int = 1000
+const MAX_FURNITURE_PLACEMENTS: int = 10000
+const MAX_FURNITURE_GRID_COORDINATE: int = 100000
 
 
 # Create a new game save structure.
@@ -43,10 +46,10 @@ static func create_default() -> Dictionary:
 			"active_ids": []
 		},
 
-		# Furniture ownership is stored separately from placement.
-		# Physical placement coordinates are handled by a later milestone.
+		# Furniture ownership and physical placement are persisted separately.
 		"furniture": {
-			"owned_counts": {}
+			"owned_counts": {},
+			"placements": []
 		}
 	}
 
@@ -98,7 +101,6 @@ static func migrate(data: Variant) -> Dictionary:
 
 	var snapshot: Dictionary = data.duplicate(true)
 	var version: Variant = snapshot.get("schema_version")
-
 	if not _is_valid_integer(version, 1):
 		return _migration_result(
 			ERR_INVALID_DATA,
@@ -113,33 +115,14 @@ static func migrate(data: Variant) -> Dictionary:
 	if numeric_version == SCHEMA_VERSION:
 		var current_error: String = validate(snapshot)
 		if not current_error.is_empty():
-			return _migration_result(
-				ERR_INVALID_DATA,
-				{},
-				current_error,
-				false
-			)
-		return _migration_result(
-			OK,
-			snapshot,
-			"Save data is already current.",
-			false
-		)
+			return _migration_result(ERR_INVALID_DATA, {}, current_error, false)
+		return _migration_result(OK, snapshot, "Save data is already current.", false)
 
-	# Version 1 had no required product section. Preserve a valid extension
-	# when present, otherwise add the empty product progression defaults.
+	# Version 1 -> 2: add product progression.
 	if numeric_version == LEGACY_SCHEMA_VERSION:
-		var legacy_error: String = _validate_core(
-			snapshot,
-			LEGACY_SCHEMA_VERSION
-		)
+		var legacy_error: String = _validate_core(snapshot, LEGACY_SCHEMA_VERSION)
 		if not legacy_error.is_empty():
-			return _migration_result(
-				ERR_INVALID_DATA,
-				{},
-				legacy_error,
-				false
-			)
+			return _migration_result(ERR_INVALID_DATA, {}, legacy_error, false)
 
 		if not snapshot.has("products"):
 			snapshot["products"] = {
@@ -148,93 +131,81 @@ static func migrate(data: Variant) -> Dictionary:
 			}
 		elif typeof(snapshot["products"]) != TYPE_DICTIONARY:
 			return _migration_result(
-				ERR_INVALID_DATA,
-				{},
-				"Invalid legacy product extension.",
-				false
+				ERR_INVALID_DATA, {}, "Invalid legacy product extension.", false
 			)
 		else:
 			var legacy_products: Dictionary = snapshot["products"]
-			legacy_products["unlocked_ids"] = legacy_products.get(
-				"unlocked_ids",
-				[]
-			)
-			legacy_products["active_ids"] = legacy_products.get(
-				"active_ids",
-				[]
-			)
+			legacy_products["unlocked_ids"] = legacy_products.get("unlocked_ids", [])
+			legacy_products["active_ids"] = legacy_products.get("active_ids", [])
 			snapshot["products"] = legacy_products
 
-		var legacy_products_error: String = _validate_products(
-			snapshot.get("products")
-		)
+		var legacy_products_error: String = _validate_products(snapshot.get("products"))
 		if not legacy_products_error.is_empty():
-			return _migration_result(
-				ERR_INVALID_DATA,
-				{},
-				legacy_products_error,
-				false
-			)
-
+			return _migration_result(ERR_INVALID_DATA, {}, legacy_products_error, false)
 		snapshot["schema_version"] = PREVIOUS_SCHEMA_VERSION
 		numeric_version = PREVIOUS_SCHEMA_VERSION
 
-	# Version 2 already contains validated product progression but has no
-	# required furniture ownership section.
+	# Version 2 -> 3: add furniture ownership.
 	if numeric_version == PREVIOUS_SCHEMA_VERSION:
-		var previous_core_error: String = _validate_core(
-			snapshot,
-			PREVIOUS_SCHEMA_VERSION
-		)
+		var previous_core_error: String = _validate_core(snapshot, PREVIOUS_SCHEMA_VERSION)
 		if not previous_core_error.is_empty():
-			return _migration_result(
-				ERR_INVALID_DATA,
-				{},
-				previous_core_error,
-				false
-			)
-
-		var previous_products_error: String = _validate_products(
-			snapshot.get("products")
-		)
+			return _migration_result(ERR_INVALID_DATA, {}, previous_core_error, false)
+		var previous_products_error: String = _validate_products(snapshot.get("products"))
 		if not previous_products_error.is_empty():
-			return _migration_result(
-				ERR_INVALID_DATA,
-				{},
-				previous_products_error,
-				false
-			)
+			return _migration_result(ERR_INVALID_DATA, {}, previous_products_error, false)
 
 		if not snapshot.has("furniture"):
-			snapshot["furniture"] = {
-				"owned_counts": {}
-			}
+			snapshot["furniture"] = {"owned_counts": {}}
 		elif typeof(snapshot["furniture"]) != TYPE_DICTIONARY:
 			return _migration_result(
-				ERR_INVALID_DATA,
-				{},
-				"Invalid legacy furniture extension.",
-				false
+				ERR_INVALID_DATA, {}, "Invalid legacy furniture extension.", false
 			)
 		else:
 			var legacy_furniture: Dictionary = snapshot["furniture"]
-			legacy_furniture["owned_counts"] = legacy_furniture.get(
-				"owned_counts",
-				{}
-			)
+			legacy_furniture["owned_counts"] = legacy_furniture.get("owned_counts", {})
 			snapshot["furniture"] = legacy_furniture
 
+		var ownership_error: String = _validate_furniture_ownership(
+			snapshot["furniture"].get("owned_counts")
+		)
+		if not ownership_error.is_empty():
+			return _migration_result(ERR_INVALID_DATA, {}, ownership_error, false)
+		snapshot["schema_version"] = FURNITURE_INVENTORY_SCHEMA_VERSION
+		numeric_version = FURNITURE_INVENTORY_SCHEMA_VERSION
+
+	# Version 3 -> 4: add physical furniture placements.
+	if numeric_version == FURNITURE_INVENTORY_SCHEMA_VERSION:
+		var v3_core_error: String = _validate_core(
+			snapshot,
+			FURNITURE_INVENTORY_SCHEMA_VERSION
+		)
+		if not v3_core_error.is_empty():
+			return _migration_result(ERR_INVALID_DATA, {}, v3_core_error, false)
+		var v3_products_error: String = _validate_products(snapshot.get("products"))
+		if not v3_products_error.is_empty():
+			return _migration_result(ERR_INVALID_DATA, {}, v3_products_error, false)
+		if typeof(snapshot.get("furniture")) != TYPE_DICTIONARY:
+			return _migration_result(
+				ERR_INVALID_DATA, {}, "Missing or invalid furniture progression.", false
+			)
+		var v3_furniture: Dictionary = snapshot["furniture"]
+		var v3_ownership_error: String = _validate_furniture_ownership(
+			v3_furniture.get("owned_counts")
+		)
+		if not v3_ownership_error.is_empty():
+			return _migration_result(ERR_INVALID_DATA, {}, v3_ownership_error, false)
+		if not v3_furniture.has("placements"):
+			v3_furniture["placements"] = []
+		elif typeof(v3_furniture["placements"]) != TYPE_ARRAY:
+			return _migration_result(
+				ERR_INVALID_DATA, {}, "Invalid legacy furniture placement list.", false
+			)
+		snapshot["furniture"] = v3_furniture
 		snapshot["schema_version"] = SCHEMA_VERSION
 
 		var migrated_error: String = validate(snapshot)
 		if not migrated_error.is_empty():
-			return _migration_result(
-				ERR_INVALID_DATA,
-				{},
-				migrated_error,
-				false
-			)
-
+			return _migration_result(ERR_INVALID_DATA, {}, migrated_error, false)
 		return _migration_result(
 			OK,
 			snapshot,
@@ -344,27 +315,84 @@ static func _validate_furniture_inventory(value: Variant) -> String:
 		return "Missing or invalid furniture progression."
 
 	var furniture: Dictionary = value
-	var owned_counts_value: Variant = furniture.get("owned_counts")
-	if typeof(owned_counts_value) != TYPE_DICTIONARY:
-		return "Invalid furniture ownership counts."
+	var ownership_error: String = _validate_furniture_ownership(
+		furniture.get("owned_counts")
+	)
+	if not ownership_error.is_empty():
+		return ownership_error
 
-	var owned_counts: Dictionary = owned_counts_value
+	var placements_value: Variant = furniture.get("placements")
+	if typeof(placements_value) != TYPE_ARRAY:
+		return "Invalid furniture placement list."
+	var placements: Array = placements_value
+	if placements.size() > MAX_FURNITURE_PLACEMENTS:
+		return "Too many furniture placements."
+
+	var owned_counts: Dictionary = furniture["owned_counts"]
+	var registered_placement_ids: Dictionary = {}
+	var placed_counts: Dictionary = {}
+	for record_variant in placements:
+		if typeof(record_variant) != TYPE_DICTIONARY:
+			return "Invalid furniture placement record."
+		var record: Dictionary = record_variant
+		var placement_id: Variant = record.get("placement_id")
+		var furniture_id: Variant = record.get("furniture_id")
+		if typeof(placement_id) != TYPE_STRING or typeof(furniture_id) != TYPE_STRING:
+			return "Invalid furniture placement identity."
+		var placement_id_text: String = placement_id
+		var furniture_id_text: String = furniture_id
+		if not _is_valid_id(placement_id_text) or not _is_valid_id(furniture_id_text):
+			return "Malformed furniture placement ID."
+		if registered_placement_ids.has(placement_id_text):
+			return "Duplicate furniture placement ID."
+		registered_placement_ids[placement_id_text] = true
+
+		if not _is_valid_integer(record.get("cell_x"), 0):
+			return "Invalid furniture placement X coordinate."
+		if not _is_valid_integer(record.get("cell_y"), 0):
+			return "Invalid furniture placement Y coordinate."
+		var cell_x: int = int(record["cell_x"])
+		var cell_y: int = int(record["cell_y"])
+		if cell_x > MAX_FURNITURE_GRID_COORDINATE or cell_y > MAX_FURNITURE_GRID_COORDINATE:
+			return "Furniture placement coordinate exceeds the safe maximum."
+
+		var rotation_value: Variant = record.get("rotation_degrees")
+		if not _is_valid_integer(rotation_value, 0):
+			return "Invalid furniture placement rotation."
+		if int(rotation_value) not in [0, 90, 180, 270]:
+			return "Unsupported furniture placement rotation."
+
+		placed_counts[furniture_id_text] = int(
+			placed_counts.get(furniture_id_text, 0)
+		) + 1
+
+	for placed_furniture_id_variant in placed_counts.keys():
+		var placed_furniture_id: String = str(placed_furniture_id_variant)
+		if not owned_counts.has(placed_furniture_id):
+			return "Placed furniture is missing from ownership counts."
+		if int(placed_counts[placed_furniture_id]) > int(owned_counts[placed_furniture_id]):
+			return "Placed furniture exceeds the owned quantity."
+
+	return ""
+
+
+static func _validate_furniture_ownership(value: Variant) -> String:
+	if typeof(value) != TYPE_DICTIONARY:
+		return "Invalid furniture ownership counts."
+	var owned_counts: Dictionary = value
 	if owned_counts.size() > MAX_FURNITURE_ITEMS:
 		return "Too many furniture ownership entries."
-
 	for key_variant in owned_counts.keys():
 		if typeof(key_variant) != TYPE_STRING:
 			return "Invalid furniture ID type."
 		var furniture_id: String = str(key_variant)
 		if not _is_valid_id(furniture_id):
 			return "Invalid furniture ID."
-
 		var count_variant: Variant = owned_counts[key_variant]
 		if not _is_valid_integer(count_variant, 0):
 			return "Invalid furniture ownership count."
 		if int(count_variant) > MAX_FURNITURE_OWNED_COUNT:
 			return "Furniture ownership count exceeds the safe maximum."
-
 	return ""
 
 

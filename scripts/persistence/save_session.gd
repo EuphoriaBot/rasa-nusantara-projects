@@ -16,6 +16,7 @@ var _employee_system: EmployeeSystem
 var _product_unlock_system: ProductUnlockSystem
 var _product_menu_system: ProductMenuSystem
 var _furniture_inventory_system: FurnitureInventorySystem
+var _furniture_placement_system: FurniturePlacementSystem
 
 # Runtime state
 var _save_path: String = SaveManager.SAVE_PATH
@@ -26,6 +27,7 @@ var _active: bool = false
 var _important_save_queued: bool = false
 
 var _transaction_in_progress: bool = false
+var _suppress_furniture_saves: bool = false
 
 var _last_error: Error = OK
 var _autosave_timer: Timer
@@ -131,6 +133,109 @@ func has_furniture_inventory_system() -> bool:
 		and is_instance_valid(_furniture_inventory_system)
 		and _furniture_inventory_system.is_initialized()
 	)
+
+
+# Attach placements only after the furniture visual manager is initialized.
+# Restoring placements emits the normal placement signals so occupancy,
+# inventory stock, and the visual manager all rebuild through their existing APIs.
+func attach_furniture_placement_system(
+	furniture_placement_system: FurniturePlacementSystem
+) -> Error:
+	if not _active:
+		return ERR_UNCONFIGURED
+	if _furniture_placement_system != null:
+		return ERR_ALREADY_IN_USE
+	if not has_furniture_inventory_system():
+		return ERR_UNCONFIGURED
+	if (
+		furniture_placement_system == null
+		or not furniture_placement_system.is_initialized()
+		or not furniture_placement_system.has_method("restore_placements")
+		or not furniture_placement_system.has_method("get_placement_snapshot")
+	):
+		return ERR_UNCONFIGURED
+
+	var furniture_data: Variant = _base_snapshot.get("furniture", {})
+	if typeof(furniture_data) != TYPE_DICTIONARY:
+		return ERR_INVALID_DATA
+	var placements: Variant = furniture_data.get("placements", [])
+	if typeof(placements) != TYPE_ARRAY:
+		return ERR_INVALID_DATA
+
+	_suppress_furniture_saves = true
+	var restored: bool = furniture_placement_system.restore_placements(placements)
+	_suppress_furniture_saves = false
+	if not restored:
+		push_error("[SAVE] Furniture placement snapshot was rejected by the runtime placement system.")
+		return ERR_INVALID_DATA
+
+	_furniture_placement_system = furniture_placement_system
+	var placed_callback: Callable = Callable(self, "_on_furniture_placement_placed")
+	var moved_callback: Callable = Callable(self, "_on_furniture_placement_moved")
+	var removed_callback: Callable = Callable(self, "_on_furniture_placement_removed")
+	var connected_callbacks: Array[Dictionary] = []
+	var connections: Array[Dictionary] = [
+		{"signal": "furniture_placed", "callback": placed_callback},
+		{"signal": "furniture_moved", "callback": moved_callback},
+		{"signal": "furniture_removed", "callback": removed_callback}
+	]
+	for connection in connections:
+		var signal_name: String = str(connection["signal"])
+		var callback: Callable = connection["callback"]
+		if not _furniture_placement_system.has_signal(signal_name):
+			_disconnect_furniture_placement_callbacks(connected_callbacks)
+			_furniture_placement_system = null
+			_suppress_furniture_saves = true
+			for placement_id in furniture_placement_system.get_placement_ids():
+				furniture_placement_system.remove_placement(placement_id)
+			_suppress_furniture_saves = false
+			return ERR_UNCONFIGURED
+		if not _furniture_placement_system.is_connected(signal_name, callback):
+			var connect_error: Error = (
+				_furniture_placement_system.connect(signal_name, callback) as Error
+			)
+			if connect_error != OK:
+				_disconnect_furniture_placement_callbacks(connected_callbacks)
+				_furniture_placement_system = null
+				_suppress_furniture_saves = true
+				for placement_id in furniture_placement_system.get_placement_ids():
+					furniture_placement_system.remove_placement(placement_id)
+				_suppress_furniture_saves = false
+				return connect_error
+			connected_callbacks.append(connection)
+
+	var save_error: Error = save_now()
+	if save_error != OK:
+		_disconnect_furniture_placement_callbacks(connected_callbacks)
+		_furniture_placement_system = null
+		_suppress_furniture_saves = true
+		for placement_id in furniture_placement_system.get_placement_ids():
+			furniture_placement_system.remove_placement(placement_id)
+		_suppress_furniture_saves = false
+		return save_error
+
+	print("[SAVE] Furniture placements attached to the active session.")
+	return OK
+
+
+func has_furniture_placement_system() -> bool:
+	return (
+		_active
+		and is_instance_valid(_furniture_placement_system)
+		and _furniture_placement_system.is_initialized()
+	)
+
+
+func _disconnect_furniture_placement_callbacks(
+	connections: Array[Dictionary]
+) -> void:
+	if not is_instance_valid(_furniture_placement_system):
+		return
+	for connection in connections:
+		var signal_name: String = str(connection.get("signal", ""))
+		var callback: Callable = connection.get("callback", Callable())
+		if not signal_name.is_empty() and _furniture_placement_system.is_connected(signal_name, callback):
+			_furniture_placement_system.disconnect(signal_name, callback)
 
 
 # Session initialization
@@ -386,15 +491,21 @@ func capture_progress() -> Dictionary:
 		if snapshot.is_empty():
 			return {}
 
+	var furniture_snapshot: Dictionary = snapshot.get("furniture", {}).duplicate(true)
 	if _furniture_inventory_system != null:
 		var owned_counts: Dictionary = (
 			_furniture_inventory_system.get_owned_counts_snapshot()
 		)
 		if owned_counts.is_empty():
 			return {}
-		snapshot["furniture"] = {
-			"owned_counts": owned_counts
-		}
+		furniture_snapshot["owned_counts"] = owned_counts
+	if _furniture_placement_system != null:
+		furniture_snapshot["placements"] = (
+			_furniture_placement_system.get_placement_snapshot()
+		)
+	if not furniture_snapshot.has("placements"):
+		furniture_snapshot["placements"] = []
+	snapshot["furniture"] = furniture_snapshot
 
 	if not SaveData.is_valid(snapshot):
 		return {}
@@ -824,6 +935,34 @@ func _on_furniture_ownership_changed(
 	_furniture_id: String,
 	_total_owned_count: int,
 	_available_owned_count: int
+) -> void:
+	if _suppress_furniture_saves:
+		return
+	_queue_important_save()
+
+
+func _on_furniture_placement_placed(
+	_placement_id: String,
+	_furniture_id: String,
+	_top_left_cell: Vector2i,
+	_footprint_cells: Vector2i,
+	_rotation_degrees: int
+) -> void:
+	_queue_important_save()
+
+
+func _on_furniture_placement_moved(
+	_placement_id: String,
+	_furniture_id: String,
+	_previous_top_left_cell: Vector2i,
+	_new_top_left_cell: Vector2i
+) -> void:
+	_queue_important_save()
+
+
+func _on_furniture_placement_removed(
+	_placement_id: String,
+	_furniture_id: String
 ) -> void:
 	_queue_important_save()
 

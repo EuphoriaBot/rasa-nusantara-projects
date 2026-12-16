@@ -412,6 +412,13 @@ func move_placement(placement_id: String, new_top_left_cell: Vector2i) -> bool:
 	)
 	var placement_data: Dictionary = _placed_furniture[placement_id]
 	var furniture_id: String = str(placement_data.get("furniture_id", ""))
+	var furniture: FurnitureData = _catalog.get_furniture(furniture_id)
+	if furniture == null or not _layout_system.is_furniture_placement_enabled():
+		return false
+	if not furniture.is_available_at_business_level(
+		_layout_system.get_active_business_level()
+	):
+		return false
 	if not _occupancy_system.try_move(placement_id, new_top_left_cell):
 		return false
 
@@ -465,6 +472,176 @@ func get_placement(placement_id: String) -> Dictionary:
 	if furniture != null:
 		occupancy_record["display_name"] = furniture.display_name
 	return occupancy_record
+
+
+# Export a JSON-compatible, deterministic snapshot of all tracked placements.
+# Footprints are derived from FurnitureData and therefore are not duplicated.
+func get_placement_snapshot() -> Array[Dictionary]:
+	var snapshot: Array[Dictionary] = []
+	for placement_id in get_placement_ids():
+		var placement: Dictionary = get_placement(placement_id)
+		if placement.is_empty():
+			continue
+		var top_left_cell: Vector2i = placement.get(
+			"top_left_cell",
+			Vector2i(-1, -1)
+		)
+		snapshot.append({
+			"placement_id": placement_id,
+			"furniture_id": str(placement.get("furniture_id", "")),
+			"cell_x": top_left_cell.x,
+			"cell_y": top_left_cell.y,
+			"rotation_degrees": int(placement.get("rotation_degrees", 0))
+		})
+	return snapshot
+
+
+# Restore all placements transactionally. Existing placements are not replaced;
+# callers must attach this system to an empty runtime placement registry.
+func restore_placements(snapshot: Variant) -> bool:
+	if not _initialized:
+		return false
+	if typeof(snapshot) != TYPE_ARRAY:
+		return false
+	if not _placed_furniture.is_empty() or _occupancy_system.get_placement_count() > 0:
+		return false
+	var records: Array = snapshot
+	if records.size() > SaveData.MAX_FURNITURE_PLACEMENTS:
+		return false
+	if records.is_empty():
+		clear_selection()
+		return true
+
+	var normalized_records: Array[Dictionary] = []
+	var placement_ids: Dictionary = {}
+	var required_counts: Dictionary = {}
+
+	# Validate identity, catalog membership, rotation, coordinates and ownership
+	# before mutating occupancy. JSON integer values may arrive as whole floats.
+	for record_variant in records:
+		if typeof(record_variant) != TYPE_DICTIONARY:
+			return false
+		var record: Dictionary = record_variant
+		var placement_id_value: Variant = record.get("placement_id")
+		var furniture_id_value: Variant = record.get("furniture_id")
+		if typeof(placement_id_value) != TYPE_STRING or typeof(furniture_id_value) != TYPE_STRING:
+			return false
+		var placement_id: String = placement_id_value
+		var furniture_id: String = furniture_id_value
+		if not _is_valid_placement_id(placement_id) or placement_ids.has(placement_id):
+			return false
+		if _occupancy_system.has_placement(placement_id):
+			return false
+		var furniture: FurnitureData = _catalog.get_furniture(furniture_id)
+		if furniture == null:
+			return false
+		var cell_x: Variant = record.get("cell_x")
+		var cell_y: Variant = record.get("cell_y")
+		var rotation_value: Variant = record.get("rotation_degrees")
+		if not _is_valid_persistence_integer(cell_x, 0, SaveData.MAX_FURNITURE_GRID_COORDINATE):
+			return false
+		if not _is_valid_persistence_integer(cell_y, 0, SaveData.MAX_FURNITURE_GRID_COORDINATE):
+			return false
+		if not _is_valid_persistence_integer(rotation_value, 0, 270):
+			return false
+		var rotation_degrees: int = int(rotation_value)
+		if rotation_degrees not in [0, 90, 180, 270]:
+			return false
+		var footprint: Vector2i = furniture.get_footprint_for_rotation(rotation_degrees)
+		if footprint == Vector2i.ZERO:
+			return false
+		placement_ids[placement_id] = true
+		required_counts[furniture_id] = int(required_counts.get(furniture_id, 0)) + 1
+		normalized_records.append({
+			"placement_id": placement_id,
+			"furniture_id": furniture_id,
+			"top_left_cell": Vector2i(int(cell_x), int(cell_y)),
+			"rotation_degrees": rotation_degrees,
+			"footprint_cells": footprint
+		})
+
+	for furniture_id_variant in required_counts.keys():
+		var furniture_id: String = str(furniture_id_variant)
+		if int(required_counts[furniture_id]) > get_owned_count(furniture_id):
+			return false
+
+	var restored_ids: Array[String] = []
+	for record in normalized_records:
+		var placement_id: String = str(record["placement_id"])
+		var furniture_id: String = str(record["furniture_id"])
+		var top_left_cell: Vector2i = record["top_left_cell"]
+		var rotation_degrees: int = int(record["rotation_degrees"])
+		var footprint: Vector2i = record["footprint_cells"]
+
+		_selected_furniture_id = furniture_id
+		_selected_rotation_degrees = rotation_degrees
+		_preview_top_left_cell = top_left_cell
+		var reason: String = _get_validation_reason(
+			furniture_id,
+			rotation_degrees,
+			top_left_cell,
+			true
+		)
+
+		var restored: bool = false
+		if reason.is_empty():
+			_refresh_preview()
+			restored = place_selected(placement_id) == placement_id
+		elif reason in [
+			REASON_PLACEMENT_DISABLED,
+			REASON_LEVEL_LOCKED,
+			REASON_OUT_OF_BOUNDS,
+			REASON_NOT_BUILDABLE,
+			REASON_RESERVED,
+			REASON_OCCUPIED
+		]:
+			if _occupancy_system.restore_invalid_placement(
+				placement_id,
+				top_left_cell,
+				footprint,
+				reason
+			):
+				_placed_furniture[placement_id] = {
+					"furniture_id": furniture_id,
+					"rotation_degrees": rotation_degrees
+				}
+				furniture_placed.emit(
+					placement_id,
+					furniture_id,
+					top_left_cell,
+					footprint,
+					rotation_degrees
+				)
+				_emit_selection_changed()
+				restored = true
+
+		if not restored:
+			for restored_id in restored_ids:
+				remove_placement(restored_id)
+			clear_selection()
+			return false
+		restored_ids.append(placement_id)
+
+	clear_selection()
+	return true
+
+
+func _is_valid_persistence_integer(
+	value: Variant,
+	minimum: int,
+	maximum: int
+) -> bool:
+	var numeric_value: float
+	match typeof(value):
+		TYPE_INT:
+			numeric_value = float(value)
+		TYPE_FLOAT:
+			numeric_value = value
+			if not is_finite(numeric_value) or floorf(numeric_value) != numeric_value:
+				return false
+		_:
+			return false
+	return numeric_value >= float(minimum) and numeric_value <= float(maximum)
 
 
 func get_placement_ids() -> Array[String]:
