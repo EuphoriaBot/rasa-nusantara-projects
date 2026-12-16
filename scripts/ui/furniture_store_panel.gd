@@ -1,0 +1,1032 @@
+class_name FurnitureStorePanel
+extends Control
+
+signal close_requested
+signal placement_requested(furniture_id: String)
+signal purchase_succeeded(
+	furniture_id: String,
+	quantity: int,
+	total_cost: int,
+	remaining_balance: int
+)
+signal action_failed(reason: String)
+
+const CurrencyFormatter = preload(
+	"res://scripts/utils/currency_formatter.gd"
+)
+
+const COLOR_INK: Color = Color("#493023")
+const COLOR_WOOD: Color = Color("#65432D")
+const COLOR_WOOD_LIGHT: Color = Color("#95683D")
+const COLOR_GOLD: Color = Color("#D6B477")
+const COLOR_PAPER: Color = Color("#F1E2BF")
+const COLOR_PAPER_DARK: Color = Color("#E4D0A5")
+const COLOR_TEXT: Color = Color("#563D2B")
+const COLOR_MUTED: Color = Color("#927654")
+const COLOR_GREEN: Color = Color("#667B4D")
+const COLOR_GREEN_LIGHT: Color = Color("#82945F")
+const COLOR_RED: Color = Color("#A54D3C")
+
+const CATEGORY_LABELS: Dictionary = {
+	"all": "SEMUA",
+	"dining_table": "MEJA",
+	"chair": "KURSI",
+	"decoration": "DEKORASI",
+	"lighting": "LAMPU"
+}
+
+var _controller: FurnitureGameplayController
+var _selected_furniture_id: String = ""
+var _category_filter: String = "all"
+var _search_query: String = ""
+var _purchase_quantity: int = 1
+var _feedback_text: String = ""
+
+var _grid: GridContainer
+var _search_input: LineEdit
+var _count_label: Label
+var _balance_label: Label
+var _detail_title: Label
+var _detail_category: Label
+var _detail_description: Label
+var _detail_footprint: Label
+var _detail_seating: Label
+var _detail_level: Label
+var _detail_owned: Label
+var _detail_placed: Label
+var _detail_available: Label
+var _detail_price: Label
+var _quantity_label: Label
+var _purchase_total_label: Label
+var _feedback_label: Label
+var _purchase_button: Button
+var _placement_button: Button
+var _category_buttons: Dictionary = {}
+var _preview_texture: TextureRect
+var _preview_placeholder: Label
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_build_interface()
+	hide()
+
+
+func is_configured() -> bool:
+	return is_instance_valid(_controller) and _controller.is_initialized()
+
+
+func configure(controller: FurnitureGameplayController) -> bool:
+	if is_configured() or controller == null:
+		return false
+	if not controller.is_initialized():
+		return false
+
+	_controller = controller
+
+	if not _controller.inventory_changed.is_connected(_on_inventory_changed):
+		_controller.inventory_changed.connect(_on_inventory_changed)
+	if not _controller.purchase_completed.is_connected(_on_purchase_completed):
+		_controller.purchase_completed.connect(_on_purchase_completed)
+	if not _controller.purchase_rejected.is_connected(_on_purchase_rejected):
+		_controller.purchase_rejected.connect(_on_purchase_rejected)
+	if not GameState.money_changed.is_connected(_on_money_changed):
+		GameState.money_changed.connect(_on_money_changed)
+
+	_refresh_all()
+	return true
+
+
+func open_panel() -> void:
+	if not is_configured():
+		return
+	_feedback_text = ""
+	_refresh_all()
+	show()
+	move_to_front()
+
+
+func close_panel() -> void:
+	if not visible:
+		return
+	hide()
+	close_requested.emit()
+
+
+func refresh_store() -> void:
+	if is_configured():
+		_refresh_all()
+
+
+func set_category_filter(category: String) -> bool:
+	if category != "all" and category not in FurnitureData.VALID_CATEGORIES:
+		return false
+	_category_filter = category
+	_refresh_catalog()
+	_refresh_details()
+	return true
+
+
+func set_search_query(query: String) -> void:
+	_search_query = query.strip_edges()
+	if is_instance_valid(_search_input) and _search_input.text != _search_query:
+		_search_input.text = _search_query
+	_refresh_catalog()
+	_refresh_details()
+
+
+func select_furniture(furniture_id: String) -> bool:
+	if not is_configured():
+		return false
+	if _controller.get_furniture_details(furniture_id).is_empty():
+		return false
+	_selected_furniture_id = furniture_id
+	_feedback_text = ""
+	_refresh_catalog()
+	_refresh_details()
+	return true
+
+
+func set_purchase_quantity(quantity: int) -> void:
+	if not is_configured():
+		return
+	var details: Dictionary = get_selected_details()
+	if details.is_empty():
+		_purchase_quantity = 1
+		return
+
+	var maximum_quantity: int = FurnitureData.MAX_OWNED_COUNT
+	var item_limit: int = int(details.get("max_owned_count", 0))
+	var owned_count: int = int(details.get("owned_count", 0))
+	if item_limit > 0:
+		maximum_quantity = mini(maximum_quantity, maxi(1, item_limit - owned_count))
+
+	_purchase_quantity = clampi(quantity, 1, maximum_quantity)
+	_refresh_details()
+
+
+func get_selected_furniture_id() -> String:
+	return _selected_furniture_id
+
+
+func get_selected_quantity() -> int:
+	return _purchase_quantity
+
+
+func get_visible_item_count() -> int:
+	return _get_filtered_rows().size()
+
+
+func get_selected_details() -> Dictionary:
+	if not is_configured() or _selected_furniture_id.is_empty():
+		return {}
+	return _controller.get_furniture_details(_selected_furniture_id)
+
+
+func get_selected_purchase_preview() -> Dictionary:
+	if not is_configured() or _selected_furniture_id.is_empty():
+		return {"can_purchase": false, "reason": "no_furniture_selected"}
+	return _controller.get_purchase_preview(
+		_selected_furniture_id,
+		_purchase_quantity
+	)
+
+
+func get_action_feedback() -> String:
+	return _feedback_text
+
+
+func purchase_selected() -> bool:
+	if not is_configured() or _selected_furniture_id.is_empty():
+		return _fail_action("Pilih furnitur terlebih dahulu.")
+
+	var preview: Dictionary = get_selected_purchase_preview()
+	if not bool(preview.get("can_purchase", false)):
+		var reason: String = str(preview.get("reason", "purchase_rejected"))
+		_feedback_text = _format_reason(reason)
+		_refresh_details()
+		action_failed.emit(reason)
+		return false
+
+	var succeeded: bool = _controller.purchase_furniture(
+		_selected_furniture_id,
+		_purchase_quantity
+	)
+	if not succeeded:
+		var action_error: String = _controller.get_last_action_error()
+		_feedback_text = _format_reason(action_error)
+		_refresh_details()
+		action_failed.emit(action_error)
+		return false
+
+	_feedback_text = "Pembelian berhasil."
+	_purchase_quantity = 1
+	_refresh_all()
+	return true
+
+
+func request_placement_selected() -> bool:
+	if not is_configured() or _selected_furniture_id.is_empty():
+		return _fail_action("Pilih furnitur terlebih dahulu.")
+
+	var details: Dictionary = get_selected_details()
+	if details.is_empty():
+		return _fail_action("Data furnitur tidak ditemukan.")
+	if not bool(details.get("is_unlocked", false)):
+		return _fail_action("Furnitur ini belum tersedia pada level bisnis sekarang.")
+	if int(details.get("available_count", 0)) <= 0:
+		return _fail_action("Belum ada stok furnitur yang siap dipasang.")
+
+	var furniture_id: String = _selected_furniture_id
+	placement_requested.emit(furniture_id)
+	close_panel()
+	return true
+
+
+func _build_interface() -> void:
+	var backdrop := ColorRect.new()
+	backdrop.name = "Backdrop"
+	backdrop.color = Color(0.035, 0.022, 0.014, 0.82)
+	backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
+	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	backdrop.gui_input.connect(_on_backdrop_input)
+	add_child(backdrop)
+
+	var frame := PanelContainer.new()
+	frame.name = "FurnitureStoreFrame"
+	frame.set_anchors_preset(Control.PRESET_CENTER)
+	frame.offset_left = -530.0
+	frame.offset_top = -300.0
+	frame.offset_right = 530.0
+	frame.offset_bottom = 300.0
+	frame.add_theme_stylebox_override(
+		"panel",
+		_make_stylebox(COLOR_WOOD, COLOR_GOLD, 4, 3, 10)
+	)
+	add_child(frame)
+
+	var outer_margin := MarginContainer.new()
+	outer_margin.add_theme_constant_override("margin_left", 8)
+	outer_margin.add_theme_constant_override("margin_right", 8)
+	outer_margin.add_theme_constant_override("margin_top", 8)
+	outer_margin.add_theme_constant_override("margin_bottom", 8)
+	frame.add_child(outer_margin)
+
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 7)
+	outer_margin.add_child(column)
+
+	_build_header(column)
+	_build_body(column)
+	_build_footer(column)
+
+
+func _build_header(parent: VBoxContainer) -> void:
+	var header := PanelContainer.new()
+	header.custom_minimum_size = Vector2(0, 48)
+	header.add_theme_stylebox_override(
+		"panel",
+		_make_stylebox(COLOR_INK, COLOR_GOLD, 2, 2, 8)
+	)
+	parent.add_child(header)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	header.add_child(row)
+
+	var title_column := VBoxContainer.new()
+	title_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_column.add_theme_constant_override("separation", 0)
+	row.add_child(title_column)
+
+	title_column.add_child(_make_label(
+		"PADEPOKAN PERABOT NUSANTARA",
+		17,
+		COLOR_GOLD
+	))
+	title_column.add_child(_make_label(
+		"Perlengkapan untuk membangun restoran impianmu",
+		9,
+		COLOR_PAPER_DARK
+	))
+
+	_balance_label = _make_label(
+		CurrencyFormatter.format_rupiah(GameState.get_money()),
+		14,
+		COLOR_PAPER,
+		HORIZONTAL_ALIGNMENT_RIGHT
+	)
+	_balance_label.custom_minimum_size = Vector2(150, 0)
+	row.add_child(_balance_label)
+
+	var close_button := _make_button("X", Vector2(32, 30), COLOR_RED)
+	close_button.add_theme_color_override("font_color", COLOR_PAPER)
+	close_button.pressed.connect(close_panel)
+	row.add_child(close_button)
+
+
+func _build_body(parent: VBoxContainer) -> void:
+	var body := HBoxContainer.new()
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 8)
+	parent.add_child(body)
+
+	var catalog_panel := PanelContainer.new()
+	catalog_panel.custom_minimum_size = Vector2(630, 0)
+	catalog_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	catalog_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	catalog_panel.add_theme_stylebox_override(
+		"panel",
+		_make_stylebox(COLOR_PAPER_DARK, COLOR_WOOD_LIGHT, 2, 2, 7)
+	)
+	body.add_child(catalog_panel)
+	_build_catalog_area(catalog_panel)
+
+	var detail_panel := PanelContainer.new()
+	detail_panel.custom_minimum_size = Vector2(350, 0)
+	detail_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	detail_panel.add_theme_stylebox_override(
+		"panel",
+		_make_stylebox(COLOR_PAPER, COLOR_GOLD, 2, 2, 7)
+	)
+	body.add_child(detail_panel)
+	_build_detail_area(detail_panel)
+
+
+func _build_catalog_area(parent: PanelContainer) -> void:
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 5)
+	margin.add_theme_constant_override("margin_right", 5)
+	margin.add_theme_constant_override("margin_top", 5)
+	margin.add_theme_constant_override("margin_bottom", 5)
+	parent.add_child(margin)
+
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 5)
+	margin.add_child(column)
+
+	var heading_row := HBoxContainer.new()
+	heading_row.add_child(_make_label("KOLEKSI PERABOT", 12, COLOR_TEXT))
+	column.add_child(heading_row)
+
+	var category_row := HBoxContainer.new()
+	category_row.add_theme_constant_override("separation", 4)
+	column.add_child(category_row)
+	_add_category_button(category_row, "all")
+	_add_category_button(category_row, "dining_table")
+	_add_category_button(category_row, "chair")
+	_add_category_button(category_row, "decoration")
+	_add_category_button(category_row, "lighting")
+
+	_search_input = LineEdit.new()
+	_search_input.placeholder_text = "Cari meja, kursi, tanaman, lampu..."
+	_search_input.custom_minimum_size = Vector2(0, 30)
+	_search_input.add_theme_font_size_override("font_size", 11)
+	_search_input.add_theme_color_override("font_color", COLOR_TEXT)
+	_search_input.add_theme_color_override("font_placeholder_color", COLOR_MUTED)
+	_search_input.add_theme_stylebox_override(
+		"normal",
+		_make_stylebox(Color("#FFF5D9"), COLOR_WOOD_LIGHT, 1, 2, 6)
+	)
+	_search_input.add_theme_stylebox_override(
+		"focus",
+		_make_stylebox(Color("#FFF9E8"), COLOR_GOLD, 2, 2, 6)
+	)
+	_search_input.text_changed.connect(set_search_query)
+	column.add_child(_search_input)
+
+	_count_label = _make_label("0 PERABOT", 9, COLOR_MUTED)
+	column.add_child(_count_label)
+
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	column.add_child(scroll)
+
+	_grid = GridContainer.new()
+	_grid.name = "FurnitureGrid"
+	_grid.columns = 3
+	_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_grid.add_theme_constant_override("h_separation", 6)
+	_grid.add_theme_constant_override("v_separation", 6)
+	scroll.add_child(_grid)
+
+
+func _add_category_button(parent: HBoxContainer, category: String) -> void:
+	var button := _make_button(
+		str(CATEGORY_LABELS.get(category, category.to_upper())),
+		Vector2(0, 28),
+		COLOR_WOOD_LIGHT
+	)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.add_theme_font_size_override("font_size", 9)
+	button.pressed.connect(set_category_filter.bind(category))
+	_category_buttons[category] = button
+	parent.add_child(button)
+
+
+func _build_detail_area(parent: PanelContainer) -> void:
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 6)
+	margin.add_theme_constant_override("margin_right", 6)
+	margin.add_theme_constant_override("margin_top", 6)
+	margin.add_theme_constant_override("margin_bottom", 6)
+	parent.add_child(margin)
+
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 5)
+	margin.add_child(column)
+
+	_detail_category = _make_label("PILIHAN PERABOT", 9, COLOR_MUTED)
+	column.add_child(_detail_category)
+
+	_detail_title = _make_label("Pilih Perabot", 17, COLOR_TEXT)
+	_detail_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(_detail_title)
+
+	var preview_panel := PanelContainer.new()
+	preview_panel.custom_minimum_size = Vector2(0, 100)
+	preview_panel.add_theme_stylebox_override(
+		"panel",
+		_make_stylebox(Color("#E4CF9F"), COLOR_WOOD_LIGHT, 2, 2, 4)
+	)
+	column.add_child(preview_panel)
+
+	var preview_center := CenterContainer.new()
+	preview_panel.add_child(preview_center)
+
+	var preview_stack := VBoxContainer.new()
+	preview_stack.add_theme_constant_override("separation", 2)
+	preview_stack.alignment = BoxContainer.ALIGNMENT_CENTER
+	preview_center.add_child(preview_stack)
+
+	_preview_texture = TextureRect.new()
+	_preview_texture.custom_minimum_size = Vector2(104, 64)
+	_preview_texture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_preview_texture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_preview_texture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_preview_texture.visible = false
+	preview_stack.add_child(_preview_texture)
+
+	_preview_placeholder = _make_label(
+		"MEJA",
+		22,
+		COLOR_INK,
+		HORIZONTAL_ALIGNMENT_CENTER
+	)
+	preview_stack.add_child(_preview_placeholder)
+
+	_detail_description = _make_label(
+		"Pilih perabot untuk melihat detail.",
+		10,
+		COLOR_MUTED
+	)
+	_detail_description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_detail_description.custom_minimum_size = Vector2(0, 42)
+	column.add_child(_detail_description)
+
+	_detail_price = _add_info_row(column, "Harga beli")
+	_detail_footprint = _add_info_row(column, "Ukuran grid")
+	_detail_seating = _add_info_row(column, "Kapasitas kursi")
+	_detail_level = _add_info_row(column, "Level tersedia")
+	_detail_owned = _add_info_row(column, "Dimiliki")
+	_detail_placed = _add_info_row(column, "Terpasang")
+	_detail_available = _add_info_row(column, "Stok tersedia")
+
+	var separator := HSeparator.new()
+	column.add_child(separator)
+
+	column.add_child(_make_label("JUMLAH PEMBELIAN", 9, COLOR_MUTED))
+
+	var quantity_row := HBoxContainer.new()
+	quantity_row.add_theme_constant_override("separation", 8)
+	column.add_child(quantity_row)
+
+	var minus_button := _make_button("-", Vector2(38, 30), COLOR_WOOD_LIGHT)
+	minus_button.pressed.connect(_decrease_purchase_quantity)
+	quantity_row.add_child(minus_button)
+
+	_quantity_label = _make_label("1", 14, COLOR_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
+	_quantity_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	quantity_row.add_child(_quantity_label)
+
+	var plus_button := _make_button("+", Vector2(38, 30), COLOR_WOOD_LIGHT)
+	plus_button.pressed.connect(_increase_purchase_quantity)
+	quantity_row.add_child(plus_button)
+
+	_purchase_total_label = _make_label("Total: Rp 0", 11, COLOR_TEXT)
+	column.add_child(_purchase_total_label)
+
+	_feedback_label = _make_label("", 9, COLOR_RED)
+	_feedback_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_feedback_label.custom_minimum_size = Vector2(0, 27)
+	column.add_child(_feedback_label)
+
+	_purchase_button = _make_button(
+		"BELI PERABOT",
+		Vector2(0, 34),
+		COLOR_GREEN
+	)
+	_purchase_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_purchase_button.add_theme_color_override("font_color", COLOR_PAPER)
+	_purchase_button.pressed.connect(purchase_selected)
+	column.add_child(_purchase_button)
+
+	_placement_button = _make_button(
+		"PASANG DI RESTORAN",
+		Vector2(0, 34),
+		COLOR_WOOD
+	)
+	_placement_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_placement_button.add_theme_color_override("font_color", COLOR_PAPER)
+	_placement_button.pressed.connect(request_placement_selected)
+	column.add_child(_placement_button)
+
+
+func _build_footer(parent: VBoxContainer) -> void:
+	var footer := PanelContainer.new()
+	footer.custom_minimum_size = Vector2(0, 25)
+	footer.add_theme_stylebox_override(
+		"panel",
+		_make_stylebox(COLOR_INK, COLOR_GOLD, 1, 2, 5)
+	)
+	parent.add_child(footer)
+
+	var label := _make_label(
+		"RASA NUSANTARA  •  TATA RESTORANMU, CERITAKAN RASANYA",
+		9,
+		COLOR_GOLD,
+		HORIZONTAL_ALIGNMENT_CENTER
+	)
+	footer.add_child(label)
+
+
+func _refresh_all() -> void:
+	if not is_configured():
+		return
+	_balance_label.text = CurrencyFormatter.format_rupiah(GameState.get_money())
+	_refresh_catalog()
+	_refresh_details()
+
+
+func _refresh_catalog() -> void:
+	if not is_instance_valid(_grid):
+		return
+
+	for child in _grid.get_children():
+		_grid.remove_child(child)
+		child.queue_free()
+
+	var rows: Array[Dictionary] = _get_filtered_rows()
+	_count_label.text = "%d PERABOT DITEMUKAN" % rows.size()
+
+	var selected_is_visible: bool = false
+	for row in rows:
+		if str(row.get("furniture_id", "")) == _selected_furniture_id:
+			selected_is_visible = true
+			break
+	if not selected_is_visible:
+		_selected_furniture_id = (
+			str(rows[0].get("furniture_id", "")) if not rows.is_empty() else ""
+		)
+
+	for row in rows:
+		_grid.add_child(_create_furniture_card(row))
+
+	_refresh_category_button_styles()
+
+
+func _refresh_details() -> void:
+	if not is_instance_valid(_detail_title):
+		return
+
+	var details: Dictionary = get_selected_details()
+	if details.is_empty():
+		_detail_category.text = "PILIHAN PERABOT"
+		_detail_title.text = "Tidak ada perabot ditemukan"
+		_detail_description.text = "Coba kategori atau kata pencarian lain."
+		_detail_price.text = "-"
+		_detail_footprint.text = "-"
+		_detail_seating.text = "-"
+		_detail_level.text = "-"
+		_detail_owned.text = "-"
+		_detail_placed.text = "-"
+		_detail_available.text = "-"
+		_preview_texture.visible = false
+		_preview_placeholder.visible = false
+		_quantity_label.text = "1"
+		_purchase_total_label.text = "Total: Rp 0"
+		_feedback_label.text = _feedback_text
+		_purchase_button.disabled = true
+		_placement_button.disabled = true
+		return
+
+	_detail_category.text = _get_category_label(str(details.get("category", "")))
+	_detail_title.text = str(details.get("display_name", "Perabot"))
+	_detail_description.text = str(details.get("description", ""))
+	_detail_price.text = CurrencyFormatter.format_rupiah(
+		int(details.get("purchase_cost", 0))
+	)
+	var footprint: Vector2i = details.get("footprint_cells", Vector2i.ONE)
+	_detail_footprint.text = "%d × %d petak" % [footprint.x, footprint.y]
+	var seating_capacity: int = int(details.get("seating_capacity", 0))
+	_detail_seating.text = (
+		"%d orang" % seating_capacity if seating_capacity > 0 else "Dekorasi"
+	)
+	_detail_level.text = "Level %d" % int(details.get("required_business_level", 1))
+	_detail_owned.text = str(details.get("owned_count", 0))
+	_detail_placed.text = str(details.get("placed_count", 0))
+	_detail_available.text = str(details.get("available_count", 0))
+
+	var item_icon: Texture2D = details.get("icon") as Texture2D
+	_preview_texture.texture = item_icon
+	_preview_texture.visible = item_icon != null
+	_preview_placeholder.visible = item_icon == null
+	_preview_placeholder.text = _get_category_mark(str(details.get("category", "")))
+
+	_quantity_label.text = str(_purchase_quantity)
+	var purchase_preview: Dictionary = get_selected_purchase_preview()
+	var total_cost: int = int(purchase_preview.get("total_cost", 0))
+	_purchase_total_label.text = "Total: " + CurrencyFormatter.format_rupiah(total_cost)
+
+	_feedback_label.text = _feedback_text
+	if not _feedback_text.is_empty():
+		_feedback_label.add_theme_color_override("font_color", COLOR_RED)
+	else:
+		_feedback_label.add_theme_color_override("font_color", COLOR_MUTED)
+
+	var can_purchase: bool = bool(purchase_preview.get("can_purchase", false))
+	_purchase_button.disabled = not can_purchase
+	_purchase_button.text = (
+		"BELI  •  " + CurrencyFormatter.format_rupiah(total_cost)
+		if can_purchase
+		else _format_reason(str(purchase_preview.get("reason", "")))
+	)
+
+	var can_place: bool = (
+		bool(details.get("is_unlocked", false))
+		and int(details.get("available_count", 0)) > 0
+	)
+	_placement_button.disabled = not can_place
+	if can_place:
+		_placement_button.text = "PASANG DI RESTORAN"
+	elif bool(details.get("is_unlocked", false)):
+		_placement_button.text = "BELUM ADA STOK"
+	else:
+		_placement_button.text = "TERKUNCI • LEVEL %d" % int(
+			details.get("required_business_level", 2)
+		)
+
+
+func _create_furniture_card(details: Dictionary) -> Button:
+	var furniture_id: String = str(details.get("furniture_id", ""))
+	var selected: bool = furniture_id == _selected_furniture_id
+	var unlocked: bool = bool(details.get("is_unlocked", false))
+	var owned_count: int = int(details.get("owned_count", 0))
+	var available_count: int = int(details.get("available_count", 0))
+
+	var button := Button.new()
+	button.custom_minimum_size = Vector2(0, 112)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.focus_mode = Control.FOCUS_NONE
+	button.add_theme_stylebox_override(
+		"normal",
+		_make_stylebox(
+			Color("#F7EAC9"),
+			COLOR_GREEN if selected else COLOR_WOOD_LIGHT,
+			2 if selected else 1,
+			2,
+			5
+		)
+	)
+	button.add_theme_stylebox_override(
+		"hover",
+		_make_stylebox(Color("#FFF5DA"), COLOR_GOLD, 2, 2, 5)
+	)
+	button.add_theme_stylebox_override(
+		"pressed",
+		_make_stylebox(Color("#E0C99A"), COLOR_WOOD, 2, 2, 5)
+	)
+
+	var content := VBoxContainer.new()
+	content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	content.offset_left = 3
+	content.offset_right = -3
+	content.offset_top = 3
+	content.offset_bottom = -3
+	content.add_theme_constant_override("separation", 2)
+	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button.add_child(content)
+
+	var top_row := HBoxContainer.new()
+	top_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_row.add_child(_make_label(
+		_get_category_mark(str(details.get("category", ""))),
+		9,
+		COLOR_WOOD
+	))
+	var status_text: String
+	var status_color: Color
+	if not unlocked:
+		status_text = "LEVEL %d" % int(details.get("required_business_level", 2))
+		status_color = COLOR_RED
+	elif available_count > 0:
+		status_text = "STOK %d" % available_count
+		status_color = COLOR_GREEN
+	elif owned_count > 0:
+		status_text = "TERPASANG"
+		status_color = COLOR_TEXT
+	else:
+		status_text = "BELUM DIMILIKI"
+		status_color = COLOR_MUTED
+	var status_label := _make_label(
+		status_text,
+		8,
+		status_color,
+		HORIZONTAL_ALIGNMENT_RIGHT
+	)
+	status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top_row.add_child(status_label)
+	content.add_child(top_row)
+
+	var title := _make_label(
+		str(details.get("display_name", "Perabot")),
+		11,
+		COLOR_TEXT
+	)
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title.custom_minimum_size = Vector2(0, 34)
+	content.add_child(title)
+
+	var bottom := HBoxContainer.new()
+	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var cost := _make_label(
+		CurrencyFormatter.format_rupiah(int(details.get("purchase_cost", 0))),
+		10,
+		COLOR_GREEN
+	)
+	cost.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bottom.add_child(cost)
+	var footprint: Vector2i = details.get("footprint_cells", Vector2i.ONE)
+	bottom.add_child(_make_label(
+		"%d×%d" % [footprint.x, footprint.y],
+		9,
+		COLOR_MUTED,
+		HORIZONTAL_ALIGNMENT_RIGHT
+	))
+	content.add_child(bottom)
+
+	button.pressed.connect(select_furniture.bind(furniture_id))
+	return button
+
+
+func _get_filtered_rows() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	if not is_configured():
+		return result
+
+	var rows: Array[Dictionary] = _controller.get_inventory_rows(
+		"" if _category_filter == "all" else _category_filter
+	)
+	var query: String = _search_query.to_lower()
+	for row in rows:
+		if query.is_empty():
+			result.append(row)
+			continue
+		var searchable: String = (
+			str(row.get("display_name", ""))
+			+ " " + str(row.get("furniture_id", ""))
+			+ " " + str(row.get("description", ""))
+		).to_lower()
+		if query in searchable:
+			result.append(row)
+	return result
+
+
+func _refresh_category_button_styles() -> void:
+	for category in _category_buttons:
+		var button: Button = _category_buttons[category] as Button
+		var selected: bool = category == _category_filter
+		button.add_theme_stylebox_override(
+			"normal",
+			_make_stylebox(
+				COLOR_GREEN if selected else COLOR_WOOD_LIGHT,
+				COLOR_GOLD if selected else COLOR_WOOD,
+				2 if selected else 1,
+				2,
+				3
+			)
+		)
+		button.add_theme_color_override(
+			"font_color",
+			COLOR_PAPER if selected else COLOR_INK
+		)
+
+
+func _decrease_purchase_quantity() -> void:
+	set_purchase_quantity(_purchase_quantity - 1)
+
+
+func _increase_purchase_quantity() -> void:
+	set_purchase_quantity(_purchase_quantity + 1)
+
+
+func _add_info_row(parent: VBoxContainer, caption: String) -> Label:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 5)
+	var key_label := _make_label(caption, 9, COLOR_MUTED)
+	key_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(key_label)
+	var value_label := _make_label(
+		"-",
+		9,
+		COLOR_TEXT,
+		HORIZONTAL_ALIGNMENT_RIGHT
+	)
+	row.add_child(value_label)
+	parent.add_child(row)
+	return value_label
+
+
+func _make_label(
+	value: String,
+	font_size: int,
+	font_color: Color,
+	alignment: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT
+) -> Label:
+	var label := Label.new()
+	label.text = value
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", font_color)
+	label.horizontal_alignment = alignment
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return label
+
+
+func _make_button(
+	value: String,
+	minimum_size: Vector2,
+	background: Color
+) -> Button:
+	var button := Button.new()
+	button.text = value
+	button.custom_minimum_size = minimum_size
+	button.focus_mode = Control.FOCUS_NONE
+	button.add_theme_font_size_override("font_size", 10)
+	button.add_theme_color_override("font_color", COLOR_PAPER)
+	button.add_theme_stylebox_override(
+		"normal",
+		_make_stylebox(background, COLOR_GOLD, 1, 2, 5)
+	)
+	button.add_theme_stylebox_override(
+		"hover",
+		_make_stylebox(COLOR_GREEN_LIGHT, COLOR_GOLD, 2, 2, 5)
+	)
+	button.add_theme_stylebox_override(
+		"pressed",
+		_make_stylebox(COLOR_INK, COLOR_GOLD, 2, 2, 5)
+	)
+	button.add_theme_stylebox_override(
+		"disabled",
+		_make_stylebox(Color("#A99D80"), COLOR_WOOD_LIGHT, 1, 2, 5)
+	)
+	return button
+
+
+func _make_stylebox(
+	background: Color,
+	border: Color,
+	border_width: int,
+	corner_radius: int,
+	content_margin: float
+) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = background
+	style.border_color = border
+	style.set_border_width_all(border_width)
+	style.set_corner_radius_all(corner_radius)
+	style.content_margin_left = content_margin
+	style.content_margin_right = content_margin
+	style.content_margin_top = content_margin
+	style.content_margin_bottom = content_margin
+	return style
+
+
+func _get_category_label(category: String) -> String:
+	match category:
+		"dining_table":
+			return "MEJA MAKAN"
+		"chair":
+			return "TEMPAT DUDUK"
+		"decoration":
+			return "DEKORASI"
+		"lighting":
+			return "PENCAHAYAAN"
+		_:
+			return "PERABOT"
+
+
+func _get_category_mark(category: String) -> String:
+	match category:
+		"dining_table":
+			return "MEJA"
+		"chair":
+			return "KURSI"
+		"decoration":
+			return "HIASAN"
+		"lighting":
+			return "LAMPU"
+		_:
+			return "RN"
+
+
+func _format_reason(reason: String) -> String:
+	match reason:
+		"business_level_requirement_not_met":
+			return "Terkunci sampai level bisnis berikutnya."
+		"insufficient_funds":
+			return "Uang belum mencukupi."
+		"maximum_owned_count_reached":
+			return "Batas kepemilikan sudah tercapai."
+		"invalid_purchase_quantity":
+			return "Jumlah pembelian tidak valid."
+		"unknown_furniture_id":
+			return "Data perabot tidak ditemukan."
+		"purchase_system_not_initialized":
+			return "Toko belum siap digunakan."
+		"no_furniture_selected":
+			return "Pilih perabot terlebih dahulu."
+		_:
+			return reason.replace("_", " ").to_upper() if not reason.is_empty() else "Aksi tidak dapat dilakukan."
+
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible:
+		return
+	if (
+		event is InputEventKey
+		and event.pressed
+		and not event.echo
+		and event.keycode == KEY_ESCAPE
+	):
+		close_panel()
+		get_viewport().set_input_as_handled()
+
+
+func _on_backdrop_input(event: InputEvent) -> void:
+	if (
+		event is InputEventMouseButton
+		and event.button_index == MOUSE_BUTTON_LEFT
+		and event.pressed
+	):
+		close_panel()
+
+
+func _on_money_changed(_new_balance: int) -> void:
+	_refresh_all()
+
+
+func _on_inventory_changed(
+	_furniture_id: String,
+	_total_owned_count: int,
+	_placed_count: int,
+	_available_count: int
+) -> void:
+	_refresh_all()
+
+
+func _on_purchase_completed(
+	furniture_id: String,
+	quantity: int,
+	total_cost: int,
+	remaining_balance: int,
+	_new_owned_count: int
+) -> void:
+	var details: Dictionary = _controller.get_furniture_details(furniture_id)
+	var display_name: String = str(details.get("display_name", furniture_id))
+	_feedback_text = "Berhasil membeli %d × %s." % [quantity, display_name]
+	purchase_succeeded.emit(
+		furniture_id,
+		quantity,
+		total_cost,
+		remaining_balance
+	)
+	_refresh_all()
+
+
+func _on_purchase_rejected(_furniture_id: String, reason: String) -> void:
+	_feedback_text = _format_reason(reason)
+	action_failed.emit(reason)
+	_refresh_all()
+
+
+func _fail_action(message: String) -> bool:
+	_feedback_text = message
+	if is_instance_valid(_feedback_label):
+		_feedback_label.text = message
+	action_failed.emit(message)
+	return false

@@ -60,7 +60,9 @@ const PRODUCTION_STATION_RESOURCES: Array[ProductionStationData] = [
 )
 @onready var _menu_button: Button = $UI/MenuButton
 @onready var _business_button: Button = $UI/BusinessButton
+@onready var _furniture_button: Button = $UI/FurnitureButton
 @onready var _business_upgrade_panel: BusinessUpgradePanel = $UI/BusinessUpgradePanel
+@onready var _furniture_store_panel: FurnitureStorePanel = $UI/FurnitureStorePanel
 
 # Visual effects
 @onready var _income_spawn: Marker2D = (
@@ -236,6 +238,22 @@ func _ready() -> void:
 			"Sistem furnitur gagal diinisialisasi. Gameplay dihentikan."
 		)
 		return
+
+	# Configure the furniture store only after the complete runtime controller
+	# and persistence dependencies are ready.
+	if not _furniture_store_panel.configure(_furniture_gameplay_controller):
+		get_tree().paused = true
+		call_deferred(
+			"_show_gameplay_initialization_issue",
+			"Toko furnitur gagal diinisialisasi."
+		)
+		return
+
+	_furniture_button.pressed.connect(_on_furniture_button_pressed)
+	_furniture_store_panel.placement_requested.connect(
+		_on_furniture_store_placement_requested
+	)
+	_configure_furniture_button_style()
 
 	# Configure the business upgrade UI only after progression and SaveSession
 	# have been initialized, so the preview always reflects restored progress.
@@ -804,7 +822,8 @@ func _connect_furniture_input_gate_signals() -> void:
 		_upgrade_panel,
 		_menu_management_panel,
 		_business_upgrade_panel,
-		_employee_recruitment_panel
+		_employee_recruitment_panel,
+		_furniture_store_panel
 	]
 	for panel in blocking_panels:
 		if is_instance_valid(panel) and not panel.visibility_changed.is_connected(
@@ -837,6 +856,8 @@ func _is_furniture_placement_blocked_by_ui() -> bool:
 		return true
 	if is_instance_valid(_business_upgrade_panel) and _business_upgrade_panel.visible:
 		return true
+	if is_instance_valid(_furniture_store_panel) and _furniture_store_panel.visible:
+		return true
 	if is_instance_valid(_employee_recruitment_panel) and _employee_recruitment_panel.visible:
 		return true
 	if is_instance_valid(_save_dialog) and _save_dialog.visible:
@@ -855,6 +876,75 @@ func _refresh_furniture_placement_input_state() -> void:
 		_furniture_gameplay_controller.set_placement_input_enabled(input_enabled)
 	else:
 		_furniture_placement_interaction.set_input_enabled(input_enabled)
+
+
+func _on_furniture_button_pressed() -> void:
+	if _is_furniture_gameplay_suspended():
+		return
+
+	if _furniture_store_panel.visible:
+		_furniture_store_panel.close_panel()
+		return
+
+	# Do not leave a stale placement preview active underneath the store.
+	cancel_furniture_placement()
+	_furniture_store_panel.open_panel()
+
+
+func _on_furniture_store_placement_requested(furniture_id: String) -> void:
+	# The store emits this signal before it hides. Defer startup so the
+	# visibility gate has time to re-enable placement input after the panel closes.
+	call_deferred(
+		"_begin_furniture_placement_after_store_close",
+		furniture_id
+	)
+
+
+func _begin_furniture_placement_after_store_close(furniture_id: String) -> void:
+	if _is_furniture_gameplay_suspended():
+		return
+	if is_instance_valid(_furniture_store_panel) and _furniture_store_panel.visible:
+		return
+
+	_refresh_furniture_placement_input_state()
+	if not begin_furniture_placement(furniture_id):
+		push_warning(
+			"Could not begin furniture placement for '%s': %s"
+			% [
+				furniture_id,
+				_furniture_gameplay_controller.get_last_action_error()
+			]
+		)
+
+
+func _configure_furniture_button_style() -> void:
+	_furniture_button.custom_minimum_size = Vector2(180, 36)
+	_furniture_button.focus_mode = Control.FOCUS_NONE
+	_furniture_button.text = "FURNITUR"
+	_furniture_button.add_theme_font_size_override("font_size", 12)
+
+	var normal_style := StyleBoxFlat.new()
+	normal_style.bg_color = Color("#65432D")
+	normal_style.border_color = Color("#D6B477")
+	normal_style.set_border_width_all(2)
+	normal_style.set_corner_radius_all(0)
+	normal_style.content_margin_left = 10.0
+	normal_style.content_margin_right = 10.0
+	normal_style.content_margin_top = 5.0
+	normal_style.content_margin_bottom = 5.0
+
+	var hover_style := normal_style.duplicate() as StyleBoxFlat
+	hover_style.bg_color = Color("#795638")
+	hover_style.border_color = Color("#E8CB8D")
+
+	var pressed_style := normal_style.duplicate() as StyleBoxFlat
+	pressed_style.bg_color = Color("#493023")
+
+	_furniture_button.add_theme_stylebox_override("normal", normal_style)
+	_furniture_button.add_theme_stylebox_override("hover", hover_style)
+	_furniture_button.add_theme_stylebox_override("pressed", pressed_style)
+	_furniture_button.add_theme_color_override("font_color", Color("#F1E2BF"))
+	_furniture_button.add_theme_color_override("font_hover_color", Color("#FFF1CD"))
 
 
 func _on_business_button_pressed() -> void:
