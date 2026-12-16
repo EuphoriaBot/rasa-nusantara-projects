@@ -24,6 +24,9 @@ const RESTAURANT_LAYOUT_OCCUPANCY_SYSTEM_SCRIPT: Script = preload(
 const RESTAURANT_LAYOUT_SYNCHRONIZATION_SYSTEM_SCRIPT: Script = preload(
 	"res://scripts/systems/restaurant_layout_synchronization_system.gd"
 )
+const FURNITURE_CATALOG: FurnitureCatalog = preload(
+	"res://data/furniture/furniture_catalog.tres"
+)
 const PRIMARY_PRODUCTION_STATION_ID: String = "drink_counter"
 const PRODUCTION_STATION_RESOURCES: Array[ProductionStationData] = [
 	preload("res://data/stations/drink_counter.tres"),
@@ -70,6 +73,12 @@ var _business_visual_stage_controller
 var _restaurant_layout_system
 var _restaurant_layout_occupancy_system
 var _restaurant_layout_synchronization_system
+var _furniture_placement_system: FurniturePlacementSystem
+var _furniture_inventory_system: FurnitureInventorySystem
+var _furniture_purchase_system: FurniturePurchaseSystem
+var _furniture_visual_instance_system: FurnitureVisualInstanceSystem
+var _furniture_placement_preview: FurniturePlacementPreview
+var _furniture_placement_interaction: FurniturePlacementInteraction
 var _business_visual_transition_running: bool = false
 var _save_dialog: AcceptDialog
 
@@ -211,6 +220,17 @@ func _ready() -> void:
 		call_deferred(
 			"_show_gameplay_initialization_issue",
 			"Tata ruang restoran gagal diinisialisasi."
+		)
+		return
+
+	# Furniture placement depends on the restored business layout. Bootstrap it
+	# only after SaveSession has restored the business level and the runtime
+	# layout/occupancy systems are ready.
+	if not _initialize_furniture_runtime_systems():
+		get_tree().paused = true
+		call_deferred(
+			"_show_gameplay_initialization_issue",
+			"Sistem furnitur gagal diinisialisasi. Gameplay dihentikan."
 		)
 		return
 
@@ -559,6 +579,157 @@ func _initialize_restaurant_layout_system() -> bool:
 		return false
 
 	return true
+
+
+func _initialize_furniture_runtime_systems() -> bool:
+	if (
+		is_instance_valid(_furniture_placement_system)
+		or is_instance_valid(_furniture_inventory_system)
+		or is_instance_valid(_furniture_purchase_system)
+		or is_instance_valid(_furniture_visual_instance_system)
+		or is_instance_valid(_furniture_placement_preview)
+		or is_instance_valid(_furniture_placement_interaction)
+	):
+		return false
+	if not is_instance_valid(_save_session) or not _save_session.is_active():
+		return false
+	if (
+		not is_instance_valid(_restaurant_layout_system)
+		or not is_instance_valid(_restaurant_layout_occupancy_system)
+		or not is_instance_valid(_business_environment_root)
+	):
+		return false
+	if not FURNITURE_CATALOG.is_valid():
+		push_error("Furniture catalog validation failed during runtime bootstrap.")
+		return false
+
+	_furniture_placement_system = FurniturePlacementSystem.new()
+	_furniture_placement_system.name = "FurniturePlacementSystem"
+	add_child(_furniture_placement_system)
+	if not _furniture_placement_system.setup(
+		FURNITURE_CATALOG,
+		_restaurant_layout_system,
+		_restaurant_layout_occupancy_system
+	):
+		push_error("Failed to initialize FurniturePlacementSystem.")
+		return false
+
+	_furniture_inventory_system = FurnitureInventorySystem.new()
+	_furniture_inventory_system.name = "FurnitureInventorySystem"
+	add_child(_furniture_inventory_system)
+	if not _furniture_inventory_system.setup(
+		FURNITURE_CATALOG,
+		_furniture_placement_system
+	):
+		push_error("Failed to initialize FurnitureInventorySystem.")
+		return false
+
+	var furniture_attach_error: Error = (
+		_save_session.attach_furniture_inventory_system(
+			_furniture_inventory_system
+		)
+	)
+	if furniture_attach_error != OK:
+		push_error(
+			"Failed to attach furniture inventory to SaveSession: "
+			+ error_string(furniture_attach_error)
+		)
+		return false
+
+	_furniture_purchase_system = FurniturePurchaseSystem.new()
+	_furniture_purchase_system.name = "FurniturePurchaseSystem"
+	add_child(_furniture_purchase_system)
+	if not _furniture_purchase_system.setup(
+		FURNITURE_CATALOG,
+		_furniture_inventory_system
+	):
+		push_error("Failed to initialize FurniturePurchaseSystem.")
+		return false
+
+	_furniture_visual_instance_system = FurnitureVisualInstanceSystem.new()
+	_furniture_visual_instance_system.name = "FurnitureVisualInstanceSystem"
+	_business_environment_root.add_child(
+		_furniture_visual_instance_system
+	)
+	if not _furniture_visual_instance_system.setup(
+		FURNITURE_CATALOG,
+		_furniture_placement_system,
+		_restaurant_layout_system,
+		_restaurant_layout_occupancy_system
+	):
+		push_error("Failed to initialize FurnitureVisualInstanceSystem.")
+		return false
+
+	_furniture_placement_preview = FurniturePlacementPreview.new()
+	_furniture_placement_preview.name = "FurniturePlacementPreview"
+	_business_environment_root.add_child(_furniture_placement_preview)
+	if not _furniture_placement_preview.setup(
+		_furniture_placement_system,
+		_restaurant_layout_system
+	):
+		push_error("Failed to initialize FurniturePlacementPreview.")
+		return false
+
+	_furniture_placement_interaction = FurniturePlacementInteraction.new()
+	_furniture_placement_interaction.name = "FurniturePlacementInteraction"
+	add_child(_furniture_placement_interaction)
+	if not _furniture_placement_interaction.setup(
+		_furniture_placement_system,
+		_furniture_placement_preview
+	):
+		push_error("Failed to initialize FurniturePlacementInteraction.")
+		return false
+
+	print("[FURNITURE] Runtime systems initialized and inventory restored.")
+	return true
+
+
+func get_furniture_inventory_system() -> FurnitureInventorySystem:
+	return _furniture_inventory_system
+
+
+func get_furniture_purchase_system() -> FurniturePurchaseSystem:
+	return _furniture_purchase_system
+
+
+func get_furniture_placement_system() -> FurniturePlacementSystem:
+	return _furniture_placement_system
+
+
+func get_furniture_placement_interaction() -> FurniturePlacementInteraction:
+	return _furniture_placement_interaction
+
+
+func try_purchase_furniture(furniture_id: String, quantity: int = 1) -> bool:
+	if (
+		_offline_modal_open
+		or _background_suspended
+		or _business_visual_transition_running
+		or not is_instance_valid(_furniture_purchase_system)
+	):
+		return false
+	return _furniture_purchase_system.try_purchase(furniture_id, quantity)
+
+
+func begin_furniture_placement(furniture_id: String) -> bool:
+	if (
+		_offline_modal_open
+		or _background_suspended
+		or _business_visual_transition_running
+		or not is_instance_valid(_furniture_placement_interaction)
+	):
+		return false
+	return _furniture_placement_interaction.begin_placement(furniture_id)
+
+
+func cancel_furniture_placement() -> void:
+	if is_instance_valid(_furniture_placement_interaction):
+		_furniture_placement_interaction.cancel_placement()
+
+
+func set_furniture_placement_input_enabled(enabled: bool) -> void:
+	if is_instance_valid(_furniture_placement_interaction):
+		_furniture_placement_interaction.set_input_enabled(enabled)
 
 
 func _on_business_button_pressed() -> void:

@@ -58,6 +58,81 @@ func has_pending_offline_reward() -> bool:
 	return not get_pending_offline_reward().is_empty()
 
 
+# Furniture inventory depends on the active restaurant layout, which is only
+# available after the saved business level has been restored. Main gameplay can
+# attach it after the runtime layout and placement systems are initialized.
+func attach_furniture_inventory_system(
+	furniture_inventory_system: FurnitureInventorySystem
+) -> Error:
+	if not _active:
+		return ERR_UNCONFIGURED
+	if _furniture_inventory_system != null:
+		return ERR_ALREADY_IN_USE
+	if (
+		furniture_inventory_system == null
+		or not furniture_inventory_system.is_initialized()
+	):
+		return ERR_UNCONFIGURED
+
+	var furniture_data: Variant = _base_snapshot.get("furniture", {})
+	if typeof(furniture_data) != TYPE_DICTIONARY:
+		return ERR_INVALID_DATA
+	var owned_counts: Variant = furniture_data.get("owned_counts", {})
+	if not furniture_inventory_system.can_restore_owned_counts(owned_counts):
+		push_error(
+			"[SAVE] Furniture inventory snapshot was rejected: "
+			+ furniture_inventory_system.get_last_rejection_reason()
+		)
+		return ERR_INVALID_DATA
+	if not furniture_inventory_system.restore_owned_counts(owned_counts):
+		push_error(
+			"[SAVE] Furniture inventory restoration failed: "
+			+ furniture_inventory_system.get_last_rejection_reason()
+		)
+		return ERR_INVALID_DATA
+
+	_furniture_inventory_system = furniture_inventory_system
+	var ownership_callback: Callable = Callable(
+		self,
+		"_on_furniture_ownership_changed"
+	)
+	if not _furniture_inventory_system.ownership_changed.is_connected(
+		ownership_callback
+	):
+		var connect_error: Error = (
+			_furniture_inventory_system.ownership_changed.connect(
+				ownership_callback
+			) as Error
+		)
+		if connect_error != OK:
+			_furniture_inventory_system = null
+			return connect_error
+
+	# Normalize the save to include every current catalog ID and ensure the
+	# newly attached runtime inventory is represented in the authoritative file.
+	var save_error: Error = save_now()
+	if save_error != OK:
+		if _furniture_inventory_system.ownership_changed.is_connected(
+			ownership_callback
+		):
+			_furniture_inventory_system.ownership_changed.disconnect(
+				ownership_callback
+			)
+		_furniture_inventory_system = null
+		return save_error
+
+	print("[SAVE] Furniture inventory attached to the active session.")
+	return OK
+
+
+func has_furniture_inventory_system() -> bool:
+	return (
+		_active
+		and is_instance_valid(_furniture_inventory_system)
+		and _furniture_inventory_system.is_initialized()
+	)
+
+
 # Session initialization
 func start_session(
 	upgrade_system: UpgradeSystem,
@@ -207,21 +282,15 @@ func _restore_progress(snapshot: Dictionary) -> bool:
 			push_error("[SAVE][RESTORE] Product menu restoration failed.")
 			return false
 
-	var furniture_data: Dictionary = snapshot.get("furniture", {})
-	var owned_counts: Dictionary = furniture_data.get("owned_counts", {})
-
 	if _furniture_inventory_system != null:
+		var furniture_data: Dictionary = snapshot.get("furniture", {})
+		var owned_counts: Dictionary = furniture_data.get("owned_counts", {})
 		if not _furniture_inventory_system.restore_owned_counts(owned_counts):
 			push_error(
 				"[SAVE][RESTORE] Furniture inventory restoration failed. Reason: "
 				+ _furniture_inventory_system.get_last_rejection_reason()
 			)
 			return false
-	elif not owned_counts.is_empty():
-		push_error(
-			"[SAVE][RESTORE] Furniture data exists but inventory system is unavailable."
-		)
-		return false
 
 	if not GameState.restore_economy_progress(snapshot):
 		push_error("[SAVE][RESTORE] Economy restoration failed.")
@@ -261,17 +330,14 @@ func _get_restore_validation_error(snapshot: Dictionary) -> String:
 		if not _product_menu_system.can_restore_menu_progress(snapshot):
 			return "Product menu progression rejected."
 
-	var furniture_data: Dictionary = snapshot.get("furniture", {})
-	var owned_counts: Dictionary = furniture_data.get("owned_counts", {})
-
 	if _furniture_inventory_system != null:
+		var furniture_data: Dictionary = snapshot.get("furniture", {})
+		var owned_counts: Dictionary = furniture_data.get("owned_counts", {})
 		if not _furniture_inventory_system.can_restore_owned_counts(owned_counts):
 			return (
 				"Furniture inventory rejected: "
 				+ _furniture_inventory_system.get_last_rejection_reason()
 			)
-	elif not owned_counts.is_empty():
-		return "Furniture data exists but inventory dependency is missing."
 
 	return ""
 

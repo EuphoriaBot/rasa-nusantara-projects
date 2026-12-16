@@ -96,8 +96,10 @@ func get_purchase_preview(
 			unit_cost = furniture.purchase_cost
 			required_level = furniture.required_business_level
 			max_owned_count = furniture.max_owned_count
-			if quantity > 0 and unit_cost <= FurnitureData.MAX_CURRENCY_AMOUNT / quantity:
-				total_cost = unit_cost * quantity
+			if quantity > 0 and quantity <= FurnitureData.MAX_OWNED_COUNT:
+				var preview_total_cost: int = unit_cost * quantity
+				if preview_total_cost <= FurnitureData.MAX_CURRENCY_AMOUNT:
+					total_cost = preview_total_cost
 
 	return {
 		"furniture_id": furniture_id,
@@ -253,10 +255,11 @@ func _get_purchase_validation_reason(
 		or furniture.purchase_cost > FurnitureData.MAX_CURRENCY_AMOUNT
 	):
 		return REASON_INVALID_PRICE
-	if (
-		furniture.purchase_cost > 0
-		and furniture.purchase_cost > FurnitureData.MAX_CURRENCY_AMOUNT / quantity
-	):
+	# Quantity is capped at MAX_OWNED_COUNT (1000) above. Since the unit
+	# price is capped at MAX_CURRENCY_AMOUNT, this product safely fits in
+	# a signed 64-bit integer before it is compared with the currency limit.
+	var total_cost: int = furniture.purchase_cost * quantity
+	if total_cost > FurnitureData.MAX_CURRENCY_AMOUNT:
 		return REASON_INVALID_PRICE
 
 	var current_owned_count: int = _inventory_system.get_owned_count(
@@ -276,7 +279,6 @@ func _get_purchase_validation_reason(
 	):
 		return REASON_MAX_OWNED_REACHED
 
-	var total_cost: int = furniture.purchase_cost * quantity
 	if total_cost > 0 and not GameState.can_afford(total_cost):
 		return REASON_INSUFFICIENT_FUNDS
 

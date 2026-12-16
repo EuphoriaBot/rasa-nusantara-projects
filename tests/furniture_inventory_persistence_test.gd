@@ -85,11 +85,7 @@ func _run_tests() -> void:
 	var start_error: Error = _session.start_session(
 		_upgrade_system,
 		_employee_system,
-		_test_path,
-		null,
-		null,
-		null,
-		_inventory_system
+		_test_path
 	)
 
 	if start_error != OK:
@@ -114,7 +110,19 @@ func _run_tests() -> void:
 	assert(_session.is_active())
 
 	_pass(
-		"SaveSession accepts an initialized furniture inventory dependency"
+		"SaveSession starts before the layout-dependent furniture inventory is available"
+	)
+
+	assert(
+		_session.attach_furniture_inventory_system(_inventory_system) == OK
+	)
+	assert(_session.has_furniture_inventory_system())
+	assert(
+		_session.attach_furniture_inventory_system(_inventory_system)
+		== ERR_ALREADY_IN_USE
+	)
+	_pass(
+		"Late inventory attachment restores catalog ownership and connects persistence once"
 	)
 
 	# --------------------------------------------------
@@ -192,11 +200,7 @@ func _run_tests() -> void:
 	var restart_error: Error = _session.start_session(
 		_upgrade_system,
 		_employee_system,
-		_test_path,
-		null,
-		null,
-		null,
-		_inventory_system
+		_test_path
 	)
 
 	# Detailed diagnostic if the second session cannot restore.
@@ -272,10 +276,15 @@ func _run_tests() -> void:
 		print("========================================")
 		print("")
 
-	# Keep the assertion after diagnostics.
+	# A session can load economy/business progression first. Furniture is
+	# restored only after the runtime layout and inventory dependencies exist.
 	assert(restart_error == OK)
-
 	assert(_session.is_active())
+	assert(_inventory_system.get_owned_count("wooden_chair") == 0)
+	assert(
+		_session.attach_furniture_inventory_system(_inventory_system) == OK
+	)
+	assert(_session.has_furniture_inventory_system())
 
 	assert(
 		_inventory_system.get_owned_count("wooden_chair") == 3
@@ -286,7 +295,7 @@ func _run_tests() -> void:
 	)
 
 	_pass(
-		"A fresh session restores owned furniture counts from the save"
+		"A fresh session restores owned furniture counts after late runtime attachment"
 	)
 
 	# --------------------------------------------------
