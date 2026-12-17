@@ -19,6 +19,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/menu_management_panel.tscn" id="13_menu"]
 [ext_resource type="PackedScene" path="res://scenes/ui/business_upgrade_panel.tscn" id="14_business"]
 [ext_resource type="PackedScene" path="res://scenes/ui/furniture_store_panel.tscn" id="15_furniture_store"]
+[ext_resource type="PackedScene" path="res://scenes/ui/furniture_placement_mode_panel.tscn" id="16_placement_mode"]
 
 [node name="Main" type="Node" unique_id=989391573]
 script = ExtResource("1_6q06x")
@@ -166,6 +167,8 @@ process_mode = 3
 [node name="BusinessUpgradePanel" parent="UI" unique_id=1498001498 instance=ExtResource("14_business")]
 
 [node name="FurnitureStorePanel" parent="UI" instance=ExtResource("15_furniture_store")]
+
+[node name="FurniturePlacementModePanel" parent="UI" instance=ExtResource("16_placement_mode")]
 
 [node name="CustomerSystem" parent="." unique_id=1991368676 instance=ExtResource("2_iuonh")]
 

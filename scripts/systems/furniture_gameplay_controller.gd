@@ -226,9 +226,28 @@ func begin_placement(furniture_id: String) -> bool:
 	return started
 
 
+func confirm_placement() -> String:
+	if not is_initialized():
+		_reject_placement_action("", REASON_NOT_INITIALIZED)
+		return ""
+	if not _interaction.is_input_enabled():
+		_reject_placement_action("", REASON_PLACEMENT_INPUT_BLOCKED)
+		return ""
+	var placement_id: String = _interaction.confirm_placement()
+	_last_action_error = (
+		""
+		if not placement_id.is_empty()
+		else _interaction.get_last_failure_reason()
+	)
+	return placement_id
+
+
 func confirm_placement_at_world_position(world_position: Vector2) -> String:
 	if not is_initialized():
 		_reject_placement_action("", REASON_NOT_INITIALIZED)
+		return ""
+	if not _interaction.is_input_enabled():
+		_reject_placement_action("", REASON_PLACEMENT_INPUT_BLOCKED)
 		return ""
 	var placement_id: String = _interaction.confirm_placement_at_world_position(
 		world_position
@@ -240,6 +259,8 @@ func confirm_placement_at_world_position(world_position: Vector2) -> String:
 func rotate_selected(clockwise: bool = true) -> bool:
 	if not is_initialized():
 		return _reject_action("", REASON_NOT_INITIALIZED)
+	if not _interaction.is_input_enabled():
+		return _reject_action("", REASON_PLACEMENT_INPUT_BLOCKED)
 	var rotated: bool = _interaction.rotate_selected(clockwise)
 	_last_action_error = "" if rotated else "furniture_rotation_rejected"
 	return rotated
@@ -255,6 +276,11 @@ func cancel_placement() -> void:
 func set_placement_input_enabled(enabled: bool) -> void:
 	if is_initialized():
 		_interaction.set_input_enabled(enabled)
+
+
+func set_preview_tracking_enabled(enabled: bool) -> void:
+	if is_initialized():
+		_interaction.set_preview_tracking_enabled(enabled)
 
 
 func get_placement_input_enabled() -> bool:

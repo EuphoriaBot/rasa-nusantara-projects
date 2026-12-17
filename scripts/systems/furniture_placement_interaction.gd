@@ -24,6 +24,8 @@ var _preview: FurniturePlacementPreview
 var _initialized: bool = false
 var _interaction_active: bool = false
 var _input_enabled: bool = true
+var _preview_tracking_requested: bool = true
+var _touch_input_active: bool = false
 var _last_failure_reason: String = ""
 var _last_selection_rejection_reason: String = ""
 
@@ -134,6 +136,8 @@ func cancel_placement(reason: String = REASON_CANCELLED_BY_PLAYER) -> void:
 	var was_active: bool = _interaction_active
 	_interaction_active = false
 	_preview.set_mouse_tracking_enabled(false)
+	_preview_tracking_requested = true
+	_touch_input_active = false
 	_preview.clear_preview()
 	if _placement_system.has_selection():
 		_placement_system.clear_selection()
@@ -143,6 +147,22 @@ func cancel_placement(reason: String = REASON_CANCELLED_BY_PLAYER) -> void:
 
 func set_input_enabled(enabled: bool) -> void:
 	_input_enabled = enabled
+	if is_initialized() and _interaction_active:
+		_preview.set_mouse_tracking_enabled(
+			_input_enabled
+			and _preview_tracking_requested
+			and not _touch_input_active
+		)
+
+
+func set_preview_tracking_enabled(enabled: bool) -> void:
+	_preview_tracking_requested = enabled
+	if is_initialized() and _interaction_active:
+		_preview.set_mouse_tracking_enabled(
+			_input_enabled
+			and _preview_tracking_requested
+			and not _touch_input_active
+		)
 
 
 func is_input_enabled() -> bool:
@@ -181,7 +201,32 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not is_initialized() or not _interaction_active or not _input_enabled:
 		return
 
+	if event is InputEventScreenDrag:
+		_touch_input_active = true
+		_preview.set_mouse_tracking_enabled(false)
+		_preview.update_preview_from_world_position(
+			_get_world_position_from_screen(event.position)
+		)
+		get_viewport().set_input_as_handled()
+		return
+
+	if event is InputEventScreenTouch:
+		var touch_event: InputEventScreenTouch = event as InputEventScreenTouch
+		if not touch_event.pressed:
+			return
+		_touch_input_active = true
+		_preview.set_mouse_tracking_enabled(false)
+		_preview.update_preview_from_world_position(
+			_get_world_position_from_screen(touch_event.position)
+		)
+		get_viewport().set_input_as_handled()
+		return
+
 	if event is InputEventMouseMotion:
+		_touch_input_active = false
+		_preview.set_mouse_tracking_enabled(
+			_input_enabled and _preview_tracking_requested
+		)
 		_preview.update_preview_from_world_position(
 			_preview.get_global_mouse_position()
 		)
@@ -220,6 +265,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 
 
+func _get_world_position_from_screen(screen_position: Vector2) -> Vector2:
+	return get_viewport().get_canvas_transform().affine_inverse() * screen_position
+
+
 func _confirm_current_preview() -> String:
 	var furniture_id: String = _placement_system.get_selected_furniture_id()
 	if furniture_id.is_empty():
@@ -241,9 +290,10 @@ func _confirm_current_preview() -> String:
 
 	if remaining_count <= 0:
 		cancel_placement(REASON_STOCK_EXHAUSTED)
-	else:
+	elif _input_enabled and _preview_tracking_requested and not _touch_input_active:
 		# The just-occupied footprint is re-evaluated so the next ghost cannot
-		# appear valid on top of the furniture that was just placed.
+		# appear valid on top of the furniture that was just placed. When the
+		# pointer is over the toolbar, keep the last grid position until it exits.
 		_preview.update_preview_from_world_position(
 			_preview.get_global_mouse_position()
 		)
@@ -255,7 +305,9 @@ func _activate_interaction(furniture_id: String) -> void:
 		return
 	var was_active: bool = _interaction_active
 	_interaction_active = true
-	_preview.set_mouse_tracking_enabled(true)
+	_preview_tracking_requested = true
+	_touch_input_active = false
+	_preview.set_mouse_tracking_enabled(_input_enabled)
 	if not was_active:
 		interaction_started.emit(furniture_id)
 

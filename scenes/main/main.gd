@@ -63,6 +63,9 @@ const PRODUCTION_STATION_RESOURCES: Array[ProductionStationData] = [
 @onready var _furniture_button: Button = $UI/FurnitureButton
 @onready var _business_upgrade_panel: BusinessUpgradePanel = $UI/BusinessUpgradePanel
 @onready var _furniture_store_panel: FurnitureStorePanel = $UI/FurnitureStorePanel
+@onready var _furniture_placement_mode_panel: FurniturePlacementModePanel = (
+	$UI/FurniturePlacementModePanel
+)
 
 # Visual effects
 @onready var _income_spawn: Marker2D = (
@@ -246,6 +249,14 @@ func _ready() -> void:
 		call_deferred(
 			"_show_gameplay_initialization_issue",
 			"Toko furnitur gagal diinisialisasi."
+		)
+		return
+
+	if not _furniture_placement_mode_panel.configure(_furniture_gameplay_controller):
+		get_tree().paused = true
+		call_deferred(
+			"_show_gameplay_initialization_issue",
+			"Panel mode penataan furnitur gagal diinisialisasi."
 		)
 		return
 
