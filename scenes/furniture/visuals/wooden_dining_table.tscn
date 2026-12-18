@@ -1,0 +1,15 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Texture2D" path="res://assets/furniture/visuals/wooden_dining_table.png" id="1_texture"]
+
+[node name="WoodenDiningTableVisual" type="Node2D"]
+
+[node name="Shadow" type="Polygon2D" parent="."]
+position = Vector2(1, 4)
+color = Color(0.12, 0.08, 0.05, 0.20)
+polygon = PackedVector2Array(-25, -23, -18, -27, 18, -27, 25, -23, 29, -15, 29, 15, 23, 24, -23, 24, -29, 15, -29, -15)
+
+[node name="Art" type="Sprite2D" parent="."]
+texture = ExtResource("1_texture")
+centered = true
+texture_filter = 1

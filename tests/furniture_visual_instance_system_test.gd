@@ -192,6 +192,9 @@ func _make_test_catalog() -> FurnitureCatalog:
 	for item in FURNITURE_CATALOG.get_all_furniture():
 		if item.furniture_id == "small_dining_table":
 			item.visual_scene = custom_scene
+		elif item.furniture_id == "potted_plant":
+			# Keep a deliberate no-scene case to verify placeholder fallback.
+			item.visual_scene = null
 		elif item.furniture_id == "floor_lamp":
 			item.visual_scene = invalid_scene
 		catalog.furniture_items.append(item)

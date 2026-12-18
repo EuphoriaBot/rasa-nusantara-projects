@@ -179,12 +179,13 @@ func _run_tests() -> void:
 		first_placement_id
 	)
 	assert(first_visual != null)
-	assert(first_visual.get_visual_mode() == "placeholder")
+	assert(first_visual.get_visual_mode() == "custom_scene")
+	assert(first_visual.get_node_or_null("FurnitureArt/Art") is Sprite2D)
 	assert(absf(first_visual.rotation_degrees - 90.0) < 0.01)
 	assert(first_visual.position.distance_to(
 		_expected_visual_center(first_cell, Vector2i(1, 2))
 	) < 0.01)
-	_pass("Visual instance uses the rotated footprint, expected center, and safe placeholder art")
+	_pass("Visual instance uses the final pixel-art scene with rotated footprint and expected center")
 
 	var reserved_move_cell: Vector2i = _find_reserved_cell()
 	var previous_record: Dictionary = _placement_system.get_placement(first_placement_id)
