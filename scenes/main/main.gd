@@ -66,6 +66,10 @@ const PRODUCTION_STATION_RESOURCES: Array[ProductionStationData] = [
 @onready var _furniture_placement_mode_panel: FurniturePlacementModePanel = (
 	$UI/FurniturePlacementModePanel
 )
+@onready var _furniture_management_button: Button = $UI/FurnitureManagementButton
+@onready var _furniture_management_panel: FurnitureManagementPanel = (
+	$UI/FurnitureManagementPanel
+)
 
 # Visual effects
 @onready var _income_spawn: Marker2D = (
@@ -86,6 +90,7 @@ var _furniture_visual_instance_system: FurnitureVisualInstanceSystem
 var _furniture_placement_preview: FurniturePlacementPreview
 var _furniture_placement_interaction: FurniturePlacementInteraction
 var _furniture_gameplay_controller: FurnitureGameplayController
+var _furniture_move_interaction: FurnitureMoveInteraction
 var _furniture_placement_input_requested: bool = true
 var _business_visual_transition_running: bool = false
 var _save_dialog: AcceptDialog
@@ -259,6 +264,25 @@ func _ready() -> void:
 			"Panel mode penataan furnitur gagal diinisialisasi."
 		)
 		return
+
+	if not _furniture_management_panel.configure(
+		_furniture_gameplay_controller,
+		_furniture_move_interaction
+	):
+		get_tree().paused = true
+		call_deferred(
+			"_show_gameplay_initialization_issue",
+			"Panel pengelolaan furnitur gagal diinisialisasi."
+		)
+		return
+
+	_furniture_management_panel.move_mode_changed.connect(
+		_on_furniture_move_mode_changed
+	)
+	_furniture_management_button.pressed.connect(
+		_on_furniture_management_button_pressed
+	)
+	_configure_furniture_management_button_style()
 
 	_furniture_button.pressed.connect(_on_furniture_button_pressed)
 	_furniture_store_panel.placement_requested.connect(
@@ -747,7 +771,22 @@ func _initialize_furniture_runtime_systems() -> bool:
 		_furniture_gameplay_controller = null
 		return false
 
+	_furniture_move_interaction = FurnitureMoveInteraction.new()
+	_furniture_move_interaction.name = "FurnitureMoveInteraction"
+	_business_environment_root.add_child(_furniture_move_interaction)
+	if not _furniture_move_interaction.setup(
+		_furniture_gameplay_controller,
+		_furniture_placement_system,
+		_restaurant_layout_system,
+		_restaurant_layout_occupancy_system
+	):
+		push_error("Failed to initialize FurnitureMoveInteraction.")
+		_furniture_move_interaction.queue_free()
+		_furniture_move_interaction = null
+		return false
+
 	print("[FURNITURE] Runtime systems initialized and inventory restored.")
+	print("[FURNITURE] Management move interaction initialized.")
 	print("[FURNITURE] Gameplay controller connected to purchase, placement, and save systems.")
 	return true
 
@@ -770,6 +809,10 @@ func get_furniture_placement_interaction() -> FurniturePlacementInteraction:
 
 func get_furniture_gameplay_controller() -> FurnitureGameplayController:
 	return _furniture_gameplay_controller
+
+
+func get_furniture_move_interaction() -> FurnitureMoveInteraction:
+	return _furniture_move_interaction
 
 
 func try_purchase_furniture(furniture_id: String, quantity: int = 1) -> bool:
@@ -834,7 +877,8 @@ func _connect_furniture_input_gate_signals() -> void:
 		_menu_management_panel,
 		_business_upgrade_panel,
 		_employee_recruitment_panel,
-		_furniture_store_panel
+		_furniture_store_panel,
+		_furniture_management_panel
 	]
 	for panel in blocking_panels:
 		if is_instance_valid(panel) and not panel.visibility_changed.is_connected(
@@ -846,6 +890,10 @@ func _connect_furniture_input_gate_signals() -> void:
 
 
 func _on_furniture_blocking_ui_visibility_changed() -> void:
+	_refresh_furniture_placement_input_state()
+
+
+func _on_furniture_move_mode_changed(_is_active: bool) -> void:
 	_refresh_furniture_placement_input_state()
 
 
@@ -871,6 +919,11 @@ func _is_furniture_placement_blocked_by_ui() -> bool:
 		return true
 	if is_instance_valid(_employee_recruitment_panel) and _employee_recruitment_panel.visible:
 		return true
+	if (
+		is_instance_valid(_furniture_management_panel)
+		and _furniture_management_panel.blocks_placement_input()
+	):
+		return true
 	if is_instance_valid(_save_dialog) and _save_dialog.visible:
 		return true
 	return not _furniture_placement_input_requested
@@ -887,11 +940,26 @@ func _refresh_furniture_placement_input_state() -> void:
 		_furniture_gameplay_controller.set_placement_input_enabled(input_enabled)
 	else:
 		_furniture_placement_interaction.set_input_enabled(input_enabled)
+	_refresh_furniture_management_input_state()
+
+
+func _refresh_furniture_management_input_state() -> void:
+	if not is_instance_valid(_furniture_move_interaction):
+		return
+	var input_enabled: bool = (
+		is_instance_valid(_furniture_management_panel)
+		and _furniture_management_panel.is_move_mode_active()
+		and not _is_furniture_placement_blocked_by_ui()
+	)
+	_furniture_move_interaction.set_input_enabled(input_enabled)
 
 
 func _on_furniture_button_pressed() -> void:
 	if _is_furniture_gameplay_suspended():
 		return
+
+	if _furniture_management_panel.visible:
+		_furniture_management_panel.close_panel()
 
 	if _furniture_store_panel.visible:
 		_furniture_store_panel.close_panel()
@@ -900,6 +968,55 @@ func _on_furniture_button_pressed() -> void:
 	# Do not leave a stale placement preview active underneath the store.
 	cancel_furniture_placement()
 	_furniture_store_panel.open_panel()
+
+
+func _on_furniture_management_button_pressed() -> void:
+	if _is_furniture_gameplay_suspended():
+		return
+
+	if _furniture_management_panel.visible:
+		_furniture_management_panel.close_panel()
+		return
+
+	if _furniture_store_panel.visible:
+		_furniture_store_panel.close_panel()
+
+	cancel_furniture_placement()
+	_furniture_management_panel.open_panel()
+	_refresh_furniture_placement_input_state()
+	_refresh_furniture_management_input_state()
+
+
+func _configure_furniture_management_button_style() -> void:
+	_furniture_management_button.custom_minimum_size = Vector2(132, 36)
+	_furniture_management_button.focus_mode = Control.FOCUS_NONE
+	_furniture_management_button.text = "ATUR"
+	_furniture_management_button.add_theme_font_size_override("font_size", 12)
+
+	var normal_style := StyleBoxFlat.new()
+	normal_style.bg_color = Color("#667B4D")
+	normal_style.border_color = Color("#D6B477")
+	normal_style.set_border_width_all(2)
+	normal_style.set_corner_radius_all(0)
+	normal_style.content_margin_left = 10.0
+	normal_style.content_margin_right = 10.0
+	normal_style.content_margin_top = 5.0
+	normal_style.content_margin_bottom = 5.0
+
+	var hover_style := normal_style.duplicate() as StyleBoxFlat
+	hover_style.bg_color = Color("#788D5F")
+	hover_style.border_color = Color("#E8CB8D")
+
+	var pressed_style := normal_style.duplicate() as StyleBoxFlat
+	pressed_style.bg_color = Color("#4D603B")
+
+	_furniture_management_button.add_theme_stylebox_override("normal", normal_style)
+	_furniture_management_button.add_theme_stylebox_override("hover", hover_style)
+	_furniture_management_button.add_theme_stylebox_override("pressed", pressed_style)
+	_furniture_management_button.add_theme_color_override("font_color", Color("#F1E2BF"))
+	_furniture_management_button.add_theme_color_override("font_hover_color", Color("#FFF1CD"))
+
+
 
 
 func _on_furniture_store_placement_requested(furniture_id: String) -> void:
@@ -961,6 +1078,9 @@ func _configure_furniture_button_style() -> void:
 func _on_business_button_pressed() -> void:
 	if _offline_modal_open or _background_suspended or _business_visual_transition_running:
 		return
+
+	if _furniture_management_panel.visible:
+		_furniture_management_panel.close_panel()
 
 	if _business_upgrade_panel.visible:
 		_business_upgrade_panel.close_panel()
@@ -1275,6 +1395,9 @@ func _on_upgrade_requested() -> void:
 func _on_menu_button_pressed() -> void:
 	if _offline_modal_open or _background_suspended:
 		return
+
+	if _furniture_management_panel.visible:
+		_furniture_management_panel.close_panel()
 
 	if is_instance_valid(_menu_management_panel):
 		_menu_management_panel.open_panel()

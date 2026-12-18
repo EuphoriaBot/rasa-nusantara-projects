@@ -398,6 +398,21 @@ func place_selected(instance_id: String = "") -> String:
 
 
 func move_placement(placement_id: String, new_top_left_cell: Vector2i) -> bool:
+	if not _initialized or not _placed_furniture.has(placement_id):
+		return false
+	var placement_data: Dictionary = _placed_furniture[placement_id]
+	return transform_placement(
+		placement_id,
+		new_top_left_cell,
+		int(placement_data.get("rotation_degrees", 0))
+	)
+
+
+func transform_placement(
+	placement_id: String,
+	new_top_left_cell: Vector2i,
+	new_rotation_degrees: int
+) -> bool:
 	if not _initialized:
 		return false
 	if not _placed_furniture.has(placement_id):
@@ -419,9 +434,28 @@ func move_placement(placement_id: String, new_top_left_cell: Vector2i) -> bool:
 		_layout_system.get_active_business_level()
 	):
 		return false
-	if not _occupancy_system.try_move(placement_id, new_top_left_cell):
+
+	var normalized_rotation: int = posmod(new_rotation_degrees, 360)
+	if normalized_rotation not in FurnitureData.VALID_ROTATIONS:
+		return false
+	var previous_rotation: int = int(placement_data.get("rotation_degrees", 0))
+	if not furniture.can_rotate and normalized_rotation != previous_rotation:
+		return false
+	var next_footprint: Vector2i = furniture.get_footprint_for_rotation(
+		normalized_rotation
+	)
+	if next_footprint == Vector2i.ZERO:
 		return false
 
+	if not _occupancy_system.try_move_with_footprint(
+		placement_id,
+		new_top_left_cell,
+		next_footprint
+	):
+		return false
+
+	placement_data["rotation_degrees"] = normalized_rotation
+	_placed_furniture[placement_id] = placement_data
 	furniture_moved.emit(
 		placement_id,
 		furniture_id,

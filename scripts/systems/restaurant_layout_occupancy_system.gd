@@ -164,6 +164,87 @@ func restore_invalid_placement(
 	return true
 
 
+func can_move_with_footprint(
+	object_id: String,
+	new_top_left_cell: Vector2i,
+	new_footprint_cells: Vector2i
+) -> bool:
+	if not _initialized or not _placements.has(object_id):
+		return false
+	return _get_placement_validation_reason(
+		object_id,
+		new_top_left_cell,
+		new_footprint_cells,
+		_cell_occupants,
+		object_id
+	).is_empty()
+
+
+func try_move_with_footprint(
+	object_id: String,
+	new_top_left_cell: Vector2i,
+	new_footprint_cells: Vector2i
+) -> bool:
+	if not _initialized:
+		return _reject_placement(object_id, REASON_NOT_INITIALIZED)
+	if not _placements.has(object_id):
+		return _reject_placement(object_id, REASON_UNKNOWN_OBJECT)
+	if (
+		new_footprint_cells.x <= 0
+		or new_footprint_cells.y <= 0
+		or new_footprint_cells.x * new_footprint_cells.y > MAX_FOOTPRINT_CELLS
+	):
+		return _reject_placement(object_id, REASON_INVALID_FOOTPRINT)
+
+	var record: Dictionary = _placements[object_id]
+	var previous_top_left_cell: Vector2i = record.get(
+		"top_left_cell",
+		Vector2i(-1, -1)
+	)
+	var previous_footprint_cells: Vector2i = record.get(
+		"footprint_cells",
+		Vector2i.ZERO
+	)
+	var was_valid: bool = bool(record.get("is_valid", false))
+	var validation_reason: String = _get_placement_validation_reason(
+		object_id,
+		new_top_left_cell,
+		new_footprint_cells,
+		_cell_occupants,
+		object_id
+	)
+	if not validation_reason.is_empty():
+		return _reject_placement(object_id, validation_reason)
+
+	if was_valid:
+		_clear_footprint_cells(
+			_cell_occupants,
+			object_id,
+			previous_top_left_cell,
+			previous_footprint_cells
+		)
+
+	record["top_left_cell"] = new_top_left_cell
+	record["footprint_cells"] = new_footprint_cells
+	record["is_valid"] = true
+	record["invalid_reason"] = ""
+	_placements[object_id] = record
+	_mark_footprint_cells(
+		_cell_occupants,
+		object_id,
+		new_top_left_cell,
+		new_footprint_cells
+	)
+	placement_moved.emit(
+		object_id,
+		previous_top_left_cell,
+		new_top_left_cell
+	)
+	if not was_valid:
+		placement_validity_changed.emit(object_id, true, "")
+	return true
+
+
 func can_move(object_id: String, new_top_left_cell: Vector2i) -> bool:
 	if not _initialized or not _placements.has(object_id):
 		return false

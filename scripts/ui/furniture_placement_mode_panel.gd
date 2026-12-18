@@ -135,7 +135,7 @@ func refresh_state() -> void:
 	var reason: String = str(preview.get("reason", ""))
 	var preview_signature: String = "%s|%d|%d|%d|%d|%d|%s|%s" % [
 		furniture_id,
-		rotation_degrees,
+		next_rotation_degrees,
 		top_left_cell.x,
 		top_left_cell.y,
 		footprint.x,
@@ -149,7 +149,7 @@ func refresh_state() -> void:
 
 	_furniture_label.text = display_name
 	_remaining_label.text = "STOK: %d" % available_count
-	_rotation_label.text = "ROTASI %d°" % rotation_degrees
+	_rotation_label.text = "ROTASI %d°" % next_rotation_degrees
 
 	if not input_enabled:
 		_status_label.text = "Kontrol penataan dijeda karena panel lain sedang terbuka."

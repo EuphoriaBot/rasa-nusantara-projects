@@ -37,6 +37,14 @@ signal furniture_moved(
 	new_top_left_cell: Vector2i
 )
 signal furniture_removed(placement_id: String, furniture_id: String)
+signal sale_completed(
+	placement_id: String,
+	furniture_id: String,
+	resale_value: int,
+	remaining_balance: int,
+	new_owned_count: int
+)
+signal sale_rejected(placement_id: String, reason: String)
 
 const REASON_NOT_INITIALIZED: String = "furniture_gameplay_controller_not_initialized"
 const REASON_INVALID_DEPENDENCIES: String = "invalid_furniture_gameplay_dependencies"
@@ -299,12 +307,181 @@ func get_placement_snapshot() -> Array[Dictionary]:
 	return _placement_system.get_placement_snapshot()
 
 
+func get_placed_furniture_rows() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	if not is_initialized():
+		return result
+	for placement_id in _placement_system.get_placement_ids():
+		var row: Dictionary = get_placement_details(placement_id)
+		if not row.is_empty():
+			result.append(row)
+	return result
+
+
+func get_placement_details(placement_id: String) -> Dictionary:
+	if not is_initialized():
+		return {}
+	var placement: Dictionary = _placement_system.get_placement(placement_id)
+	if placement.is_empty():
+		return {}
+	var furniture_id: String = str(placement.get("furniture_id", ""))
+	var furniture: FurnitureData = _catalog.get_furniture(furniture_id)
+	if furniture == null:
+		return {}
+
+	var top_left_cell: Vector2i = placement.get(
+		"top_left_cell",
+		Vector2i(-1, -1)
+	)
+	var footprint_cells: Vector2i = placement.get(
+		"footprint_cells",
+		Vector2i.ZERO
+	)
+	var owned_count: int = _inventory_system.get_owned_count(furniture_id)
+	var placed_count: int = _inventory_system.get_placed_count(furniture_id)
+
+	return {
+		"placement_id": placement_id,
+		"furniture_id": furniture_id,
+		"display_name": furniture.display_name,
+		"category": furniture.category,
+		"description": furniture.description,
+		"style_tags": furniture.style_tags.duplicate(),
+		"icon": furniture.icon,
+		"resale_value": furniture.resale_value,
+		"purchase_cost": furniture.purchase_cost,
+		"required_business_level": furniture.required_business_level,
+		"business_level": GameState.get_warung_level(),
+		"is_unlocked": furniture.is_available_at_business_level(
+			GameState.get_warung_level()
+		),
+		"can_rotate": furniture.can_rotate,
+		"base_footprint_cells": furniture.footprint_cells,
+		"top_left_cell": top_left_cell,
+		"footprint_cells": footprint_cells,
+		"rotation_degrees": int(placement.get("rotation_degrees", 0)),
+		"is_valid": bool(placement.get("is_valid", false)),
+		"invalid_reason": str(placement.get("invalid_reason", "")),
+		"owned_count": owned_count,
+		"placed_count": placed_count,
+		"available_count": _inventory_system.get_available_count(furniture_id)
+	}
+
+
+func get_sale_preview(placement_id: String) -> Dictionary:
+	if not is_initialized():
+		return {"can_sell": false, "reason": REASON_NOT_INITIALIZED}
+
+	var details: Dictionary = get_placement_details(placement_id)
+	if details.is_empty():
+		return {"can_sell": false, "reason": "unknown_placement_id"}
+
+	var furniture_id: String = str(details.get("furniture_id", ""))
+	var resale_value: int = int(details.get("resale_value", 0))
+	var owned_count: int = int(details.get("owned_count", 0))
+	var current_balance: int = GameState.get_money()
+	var current_earnings: int = GameState.get_total_earnings()
+
+	if owned_count <= 0:
+		return {"can_sell": false, "reason": "furniture_ownership_missing"}
+	if resale_value <= 0:
+		return {"can_sell": false, "reason": "furniture_has_no_resale_value"}
+	if (
+		current_balance > FurnitureData.MAX_CURRENCY_AMOUNT - resale_value
+		or current_earnings > FurnitureData.MAX_CURRENCY_AMOUNT - resale_value
+	):
+		return {"can_sell": false, "reason": "currency_limit_would_be_exceeded"}
+
+	return {
+		"can_sell": true,
+		"reason": "",
+		"placement_id": placement_id,
+		"furniture_id": furniture_id,
+		"display_name": str(details.get("display_name", furniture_id)),
+		"resale_value": resale_value,
+		"current_balance": current_balance,
+		"remaining_balance": current_balance + resale_value,
+		"owned_count": owned_count
+	}
+
+
+func sell_placement(placement_id: String) -> bool:
+	if not is_initialized():
+		return _reject_sale(placement_id, REASON_NOT_INITIALIZED)
+
+	var preview: Dictionary = get_sale_preview(placement_id)
+	if not bool(preview.get("can_sell", false)):
+		return _reject_sale(
+			placement_id,
+			str(preview.get("reason", "furniture_sale_rejected"))
+		)
+
+	var furniture_id: String = str(preview["furniture_id"])
+	var resale_value: int = int(preview["resale_value"])
+	var balance_before: int = GameState.get_money()
+
+	# Remove the physical placement first so the inventory adapter can safely
+	# decrement one now-unplaced owned copy.
+	if not _placement_system.remove_placement(placement_id):
+		return _reject_sale(placement_id, "furniture_removal_rejected")
+
+	if not _inventory_system.remove_unplaced_owned(furniture_id, 1):
+		push_error(
+			"Furniture sale could not decrement inventory after placement removal: "
+			+ furniture_id
+		)
+		return _reject_sale(
+			placement_id,
+			_inventory_system.get_last_rejection_reason()
+		)
+
+	GameState.add_money(resale_value)
+	var save_error: Error = _save_session.save_now()
+	if save_error != OK:
+		push_warning(
+			"Furniture sale completed but immediate save failed: "
+			+ error_string(save_error)
+		)
+
+	_last_action_error = ""
+	sale_completed.emit(
+		placement_id,
+		furniture_id,
+		resale_value,
+		GameState.get_money(),
+		_inventory_system.get_owned_count(furniture_id)
+	)
+	return GameState.get_money() == balance_before + resale_value
+
+
+func _reject_sale(placement_id: String, reason: String) -> bool:
+	_last_action_error = reason
+	sale_rejected.emit(placement_id, reason)
+	return false
+
+
 func move_placement(placement_id: String, target_cell: Vector2i) -> bool:
 	if not is_initialized():
 		return _reject_action(placement_id, REASON_NOT_INITIALIZED)
 	var moved: bool = _placement_system.move_placement(placement_id, target_cell)
 	_last_action_error = "" if moved else "furniture_move_rejected"
 	return moved
+
+
+func transform_placement(
+	placement_id: String,
+	target_cell: Vector2i,
+	rotation_degrees: int
+) -> bool:
+	if not is_initialized():
+		return _reject_action(placement_id, REASON_NOT_INITIALIZED)
+	var transformed: bool = _placement_system.transform_placement(
+		placement_id,
+		target_cell,
+		rotation_degrees
+	)
+	_last_action_error = "" if transformed else "furniture_transform_rejected"
+	return transformed
 
 
 func remove_placement(placement_id: String) -> bool:

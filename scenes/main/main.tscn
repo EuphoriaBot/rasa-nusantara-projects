@@ -20,6 +20,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/business_upgrade_panel.tscn" id="14_business"]
 [ext_resource type="PackedScene" path="res://scenes/ui/furniture_store_panel.tscn" id="15_furniture_store"]
 [ext_resource type="PackedScene" path="res://scenes/ui/furniture_placement_mode_panel.tscn" id="16_placement_mode"]
+[ext_resource type="PackedScene" path="res://scenes/ui/furniture_management_panel.tscn" id="17_management"]
 
 [node name="Main" type="Node" unique_id=989391573]
 script = ExtResource("1_6q06x")
@@ -166,9 +167,26 @@ process_mode = 3
 
 [node name="BusinessUpgradePanel" parent="UI" unique_id=1498001498 instance=ExtResource("14_business")]
 
-[node name="FurnitureStorePanel" parent="UI" instance=ExtResource("15_furniture_store")]
+[node name="FurnitureStorePanel" parent="UI" unique_id=148440433 instance=ExtResource("15_furniture_store")]
 
-[node name="FurniturePlacementModePanel" parent="UI" instance=ExtResource("16_placement_mode")]
+[node name="FurniturePlacementModePanel" parent="UI" unique_id=1763416992 instance=ExtResource("16_placement_mode")]
+
+[node name="FurnitureManagementButton" type="Button" parent="UI" unique_id=387372232]
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -632.0
+offset_top = -52.0
+offset_right = -500.0
+offset_bottom = -16.0
+grow_horizontal = 0
+grow_vertical = 0
+focus_mode = 0
+text = "ATUR"
+
+[node name="FurnitureManagementPanel" parent="UI" unique_id=1685918477 instance=ExtResource("17_management")]
 
 [node name="CustomerSystem" parent="." unique_id=1991368676 instance=ExtResource("2_iuonh")]
 
