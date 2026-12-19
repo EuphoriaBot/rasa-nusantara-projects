@@ -70,6 +70,12 @@ func get_customer_id() -> int:
 	return _customer_id
 
 
+func set_order_icon(icon: Texture2D) -> void:
+	if not is_node_ready():
+		return
+	_order_feedback.set_product_icon(icon)
+
+
 func get_state() -> State:
 	return _current_state
 
@@ -215,6 +221,7 @@ func cancel_order() -> bool:
 		return false
 
 	_current_state = State.QUEUEING
+	_order_feedback.set_product_icon(null)
 
 	_order_feedback.set_feedback(
 		CustomerOrderFeedback.Feedback.WAITING

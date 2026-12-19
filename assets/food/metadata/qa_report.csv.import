@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://0uf2n6uuu5ll"
+
+[deps]
+
+files=["res://assets/food/metadata/qa_report.ukuran.translation", "res://assets/food/metadata/qa_report.rasio.translation", "res://assets/food/metadata/qa_report.jumlah.translation", "res://assets/food/metadata/qa_report.piksel.translation", "res://assets/food/metadata/qa_report.status.translation"]
+
+source_file="res://assets/food/metadata/qa_report.csv"
+dest_files=["res://assets/food/metadata/qa_report.ukuran.translation", "res://assets/food/metadata/qa_report.rasio.translation", "res://assets/food/metadata/qa_report.jumlah.translation", "res://assets/food/metadata/qa_report.piksel.translation", "res://assets/food/metadata/qa_report.status.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

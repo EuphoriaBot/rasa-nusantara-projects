@@ -17,10 +17,14 @@ func _ready() -> void:
 
 	# Test 2: Product identity.
 	assert(product.product_id == "es_teh")
-	assert(product.display_name == "Es Teh")
+	assert(product.display_name == "Es Teh Manis")
 	assert(product.category == "drink")
+	assert(product.dish_type == "drink")
+	assert(product.region == "Nasional")
+	assert(product.icon != null)
+	assert(product.detail_icon != null)
 
-	print("[PASS] Product identity configuration")
+	print("[PASS] Product identity and visual metadata configuration")
 
 	# Test 3: Product economy.
 	assert(product.sale_price == 5000)
@@ -76,10 +80,22 @@ func _ready() -> void:
 	candidate = _make_candidate()
 
 	candidate.category = "unknown"
-
 	assert(not candidate.is_valid())
 
-	print("[PASS] Invalid category rejection")
+	candidate = _make_candidate()
+	candidate.dish_type = "unknown"
+	assert(not candidate.is_valid())
+
+	candidate = _make_candidate()
+	candidate.category = "food"
+	candidate.dish_type = "drink"
+	assert(not candidate.is_valid())
+
+	candidate = _make_candidate()
+	candidate.region = "   "
+	assert(not candidate.is_valid())
+
+	print("[PASS] Invalid category, dish type, and region rejection")
 
 	# Test 9: Invalid sale price.
 	candidate = _make_candidate()
@@ -163,6 +179,8 @@ func _ready() -> void:
 	candidate.product_id = "nasi_goreng"
 	candidate.display_name = "Nasi Goreng"
 	candidate.category = "food"
+	candidate.dish_type = "main_course"
+	candidate.region = "Nasional"
 	candidate.sale_price = 18000
 	candidate.base_cooking_duration = 7.0
 	candidate.production_station_id = "stove"
@@ -177,10 +195,11 @@ func _ready() -> void:
 
 	# Test 16: Optional visual resources.
 	candidate.icon = null
+	candidate.detail_icon = null
 
 	assert(candidate.is_valid())
 
-	print("[PASS] Optional product icon compatibility")
+	print("[PASS] Optional product visual compatibility")
 
 	# Test 17: Resource isolation.
 	assert(product.product_id == "es_teh")

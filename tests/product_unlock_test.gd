@@ -70,7 +70,7 @@ func _ready() -> void:
 
 	# Test 5: Initial locked product state.
 	assert(not system.is_unlocked("es_jeruk"))
-	assert(system.get_locked_count() == 6)
+	assert(system.get_locked_count() == 36)
 
 	print("[PASS] Initial locked product state")
 
@@ -235,7 +235,7 @@ func _ready() -> void:
 
 	# Test 20: Unlocked product list.
 	assert(system.get_unlocked_count() == 7)
-	assert(system.get_locked_count() == 0)
+	assert(system.get_locked_count() == 30)
 
 	assert(
 		system.get_unlocked_product_ids().has(
@@ -255,7 +255,8 @@ func _ready() -> void:
 	print("[PASS] Unlocked product resource retrieval")
 
 	# Test 22: Locked product resources.
-	assert(system.get_locked_products().is_empty())
+	var locked_products: Array[ProductData] = system.get_locked_products()
+	assert(locked_products.size() == 30)
 
 	print("[PASS] Locked product resource retrieval")
 
@@ -333,6 +334,8 @@ func _create_free_product() -> ProductData:
 	product.product_id = "air_putih"
 	product.display_name = "Air Putih"
 	product.category = "drink"
+	product.dish_type = "drink"
+	product.region = "Nasional"
 
 	product.description = (
 		"Air putih sebagai minuman sederhana."

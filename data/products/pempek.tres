@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="ProductData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/product_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/food/icons/64x64/pempek.png" id="2_icon"]
+[ext_resource type="Texture2D" path="res://assets/food/icons/128x128/pempek.png" id="3_detail"]
+
+[resource]
+script = ExtResource("1")
+product_id = "pempek"
+display_name = "Pempek"
+category = "food"
+description = "Olahan ikan dan sagu khas Palembang, disajikan dengan kuah cuko serta irisan mentimun."
+dish_type = "main_course"
+region = "Sumatra Selatan"
+sale_price = 18000
+base_cooking_duration = 6.0
+production_station_id = "fryer"
+starts_unlocked = false
+unlock_cost = 220000
+required_business_level = 3
+icon = ExtResource("2_icon")
+detail_icon = ExtResource("3_detail")

@@ -150,6 +150,7 @@ func generate_order(
 		"sale_price": product.sale_price,
 		"cooking_duration": product.base_cooking_duration,
 		"production_station_id": product.production_station_id,
+		"product_icon": product.icon,
 		"status": OrderStatus.WAITING
 	}
 

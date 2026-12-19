@@ -58,6 +58,14 @@ func _ready() -> void:
 	assert(_queue.get_queue_count() == 0)
 	assert(_queue.get_waiting_area_count() == 1)
 	assert(_customer_system.get_waiting_customers() == 1)
+	var first_waiting_customer: CustomerNPC = _queue.get_waiting_customer(1)
+	assert(first_waiting_customer != null)
+	var first_feedback: CustomerOrderFeedback = first_waiting_customer.get_node("OrderFeedback") as CustomerOrderFeedback
+	assert(first_feedback != null)
+	assert(first_feedback.get_product_icon() != null)
+	assert(first_feedback.get_product_icon().get_width() == 64)
+	assert((first_order.get("product_icon") as Texture2D).get_width() == first_feedback.get_product_icon().get_width())
+	print("[PASS] First accepted customer displays the ordered product icon")
 	print("[PASS] First accepted order is tracked and customer moves to waiting area")
 
 	# Add a second customer while the first customer's order is still pending.

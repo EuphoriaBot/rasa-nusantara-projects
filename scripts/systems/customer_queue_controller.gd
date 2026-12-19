@@ -64,6 +64,23 @@ func get_waiting_customer(customer_id: int) -> CustomerNPC:
 	return _waiting_customers_by_id.get(customer_id) as CustomerNPC
 
 
+func set_customer_order_icon(customer_id: int, icon: Texture2D) -> bool:
+	if customer_id <= 0:
+		return false
+
+	for customer in _customers:
+		if is_instance_valid(customer) and customer.get_customer_id() == customer_id:
+			customer.set_order_icon(icon)
+			return true
+
+	var waiting_customer: CustomerNPC = get_waiting_customer(customer_id)
+	if is_instance_valid(waiting_customer):
+		waiting_customer.set_order_icon(icon)
+		return true
+
+	return false
+
+
 func get_capacity() -> int:
 	return MAX_CAPACITY
 

@@ -38,6 +38,7 @@ var _balance_label: Label
 var _detail_title: Label
 var _detail_category: Label
 var _detail_mark: Label
+var _detail_icon: TextureRect
 var _detail_description: Label
 var _detail_price_value: Label
 var _detail_duration_value: Label
@@ -53,6 +54,7 @@ var _active_button: Button
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	z_index = 100
 
 	_build_interface()
 
@@ -152,7 +154,7 @@ func close_panel() -> void:
 
 
 func set_category_filter(category: String) -> bool:
-	if category not in ["all", "drink", "food"]:
+	if category not in ["all", "drink", "food", "snack"]:
 		return false
 
 	_category_filter = category
@@ -225,14 +227,14 @@ func _build_interface() -> void:
 
 	book.name = "MenuBook"
 
-	book.set_anchors_preset(
-		Control.PRESET_CENTER
+	book.set_anchors_and_offsets_preset(
+		Control.PRESET_FULL_RECT
 	)
 
-	book.offset_left = -306.0
-	book.offset_top = -168.0
-	book.offset_right = 306.0
-	book.offset_bottom = 168.0
+	book.offset_left = 32.0
+	book.offset_top = 24.0
+	book.offset_right = -32.0
+	book.offset_bottom = -24.0
 
 	book.add_theme_stylebox_override(
 		"panel",
@@ -373,15 +375,10 @@ func _build_body(parent: VBoxContainer) -> void:
 	# Left recipe collection.
 	var left_panel := PanelContainer.new()
 
-	left_panel.custom_minimum_size = Vector2(350, 0)
-
-	left_panel.size_flags_horizontal = (
-		Control.SIZE_EXPAND_FILL
-	)
-
-	left_panel.size_flags_vertical = (
-		Control.SIZE_EXPAND_FILL
-	)
+	left_panel.custom_minimum_size = Vector2(560, 0)
+	left_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	left_panel.size_flags_stretch_ratio = 1.8
 
 	left_panel.add_theme_stylebox_override(
 		"panel",
@@ -400,11 +397,17 @@ func _build_body(parent: VBoxContainer) -> void:
 	# Right product detail.
 	var right_panel := PanelContainer.new()
 
-	right_panel.custom_minimum_size = Vector2(212, 0)
+	right_panel.custom_minimum_size = Vector2(320, 0)
+
+	right_panel.size_flags_horizontal = (
+		Control.SIZE_EXPAND_FILL
+	)
 
 	right_panel.size_flags_vertical = (
 		Control.SIZE_EXPAND_FILL
 	)
+
+	right_panel.size_flags_stretch_ratio = 1.0
 
 	right_panel.add_theme_stylebox_override(
 		"panel",
@@ -479,6 +482,12 @@ func _build_collection_page(parent: PanelContainer) -> void:
 		categories,
 		"food",
 		"MAKANAN"
+	)
+
+	_add_category_button(
+		categories,
+		"snack",
+		"JAJANAN"
 	)
 
 	# Search field.
@@ -560,7 +569,7 @@ func _build_collection_page(parent: PanelContainer) -> void:
 	_grid = GridContainer.new()
 
 	_grid.name = "ProductGrid"
-	_grid.columns = 3
+	_grid.columns = 4
 
 	_grid.size_flags_horizontal = (
 		Control.SIZE_EXPAND_FILL
@@ -655,7 +664,7 @@ func _build_detail_page(parent: PanelContainer) -> void:
 	# Pixel-style recipe emblem.
 	var art_panel := PanelContainer.new()
 
-	art_panel.custom_minimum_size = Vector2(0, 43)
+	art_panel.custom_minimum_size = Vector2(0, 70)
 
 	art_panel.add_theme_stylebox_override(
 		"panel",
@@ -686,6 +695,15 @@ func _build_detail_page(parent: PanelContainer) -> void:
 	)
 
 	art_center.add_child(_detail_mark)
+
+	_detail_icon = TextureRect.new()
+	_detail_icon.name = "DetailProductIcon"
+	_detail_icon.custom_minimum_size = Vector2(64, 64)
+	_detail_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_detail_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_detail_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_detail_icon.visible = false
+	art_center.add_child(_detail_icon)
 
 	_detail_description = _make_label(
 		"Pilih resep untuk melihat detailnya.",
@@ -916,7 +934,7 @@ func _create_product_card(
 
 	var button := Button.new()
 
-	button.custom_minimum_size = Vector2(0, 77)
+	button.custom_minimum_size = Vector2(0, 82)
 
 	button.size_flags_horizontal = (
 		Control.SIZE_EXPAND_FILL
@@ -977,6 +995,7 @@ func _create_product_card(
 
 	# Emblem and ownership status.
 	var top := HBoxContainer.new()
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	top.add_theme_constant_override(
 		"separation",
@@ -986,8 +1005,9 @@ func _create_product_card(
 	column.add_child(top)
 
 	var emblem := PanelContainer.new()
+	emblem.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	emblem.custom_minimum_size = Vector2(28, 22)
+	emblem.custom_minimum_size = Vector2(34, 34)
 
 	emblem.add_theme_stylebox_override(
 		"panel",
@@ -999,14 +1019,31 @@ func _create_product_card(
 		)
 	)
 
+	var emblem_center := CenterContainer.new()
+	emblem_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	emblem.add_child(emblem_center)
+
+	var emblem_icon := TextureRect.new()
+	emblem_icon.name = "ProductIcon"
+	emblem_icon.custom_minimum_size = Vector2(30, 30)
+	emblem_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	emblem_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	emblem_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	emblem_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	emblem_icon.texture = product.icon
+	emblem_icon.visible = product.icon != null
+	emblem_center.add_child(emblem_icon)
+
 	var emblem_label := _make_label(
 		_get_product_mark(product),
 		10,
 		COLOR_INK,
 		HORIZONTAL_ALIGNMENT_CENTER
 	)
-
-	emblem.add_child(emblem_label)
+	emblem_label.name = "ProductFallbackMark"
+	emblem_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	emblem_label.visible = product.icon == null
+	emblem_center.add_child(emblem_label)
 	top.add_child(emblem)
 
 	var status_text: String = "TERKUNCI"
@@ -1025,6 +1062,7 @@ func _create_product_card(
 		status_color,
 		HORIZONTAL_ALIGNMENT_RIGHT
 	)
+	status.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	status.size_flags_horizontal = (
 		Control.SIZE_EXPAND_FILL
@@ -1044,6 +1082,7 @@ func _create_product_card(
 	name_label.autowrap_mode = (
 		TextServer.AUTOWRAP_WORD_SMART
 	)
+	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	column.add_child(name_label)
 
@@ -1053,6 +1092,7 @@ func _create_product_card(
 		9,
 		COLOR_GREEN
 	)
+	price_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	column.add_child(price_label)
 
@@ -1100,8 +1140,11 @@ func _get_filtered_products() -> Array[ProductData]:
 	)
 
 	for product in matching_products:
+		if _category_filter == "snack" and product.dish_type != "snack":
+			continue
+
 		if (
-			_category_filter != "all"
+			_category_filter in ["drink", "food"]
 			and product.category != _category_filter
 		):
 			continue
@@ -1217,6 +1260,9 @@ func _refresh_detail() -> void:
 		_detail_category.text = "KOLEKSI RESEP"
 		_detail_title.text = "Menu tidak ditemukan"
 		_detail_mark.text = "RN"
+		_detail_icon.texture = null
+		_detail_icon.visible = false
+		_detail_mark.visible = true
 
 		_detail_description.text = (
 			"Coba gunakan kategori atau pencarian lain."
@@ -1246,13 +1292,16 @@ func _refresh_detail() -> void:
 		return
 
 	_detail_category.text = (
-		"MINUMAN"
-		if product.category == "drink"
-		else "HIDANGAN"
+		_get_dish_type_label(product.dish_type)
+		+ " • "
+		+ product.region.to_upper()
 	)
 
 	_detail_title.text = product.display_name
 	_detail_mark.text = _get_product_mark(product)
+	_detail_icon.texture = product.detail_icon if product.detail_icon != null else product.icon
+	_detail_icon.visible = _detail_icon.texture != null
+	_detail_mark.visible = not _detail_icon.visible
 
 	_detail_description.text = product.description
 
@@ -1526,6 +1575,20 @@ func _get_rejection_message(
 # --------------------------------------------------
 # Presentation helpers
 # --------------------------------------------------
+
+func _get_dish_type_label(dish_type: String) -> String:
+	match dish_type:
+		"main_course":
+			return "MAKANAN UTAMA"
+		"soup":
+			return "SUP / BERKUAH"
+		"snack":
+			return "JAJANAN"
+		"drink":
+			return "MINUMAN"
+		_:
+			return "HIDANGAN"
+
 
 func _get_station_name(station_id: String) -> String:
 	match station_id:

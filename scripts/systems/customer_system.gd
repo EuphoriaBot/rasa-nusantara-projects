@@ -447,6 +447,17 @@ func try_add_customer() -> bool:
 # Customer service and order assignment
 # --------------------------------------------------
 
+func _apply_generated_order_icon(customer_id: int, order: Dictionary) -> void:
+	if not is_visual_mode() or not is_instance_valid(_visual_queue):
+		return
+
+	var icon: Texture2D = order.get("product_icon") as Texture2D
+	if icon == null:
+		return
+
+	_visual_queue.set_customer_order_icon(customer_id, icon)
+
+
 func try_begin_service() -> bool:
 	if has_active_order():
 		return false
@@ -496,6 +507,8 @@ func try_begin_service() -> bool:
 		if is_visual_mode():
 			_visual_queue.cancel_service()
 		return false
+
+	_apply_generated_order_icon(customer_id, generated_order)
 
 	# The legacy CookingSystem starts production immediately, so advance the
 	# tracked snapshot through QUEUED to PREPARING. The station manager will
@@ -566,6 +579,8 @@ func try_accept_next_customer_order(
 	if not register_customer_order(generated_order):
 		_visual_queue.cancel_service()
 		return {}
+
+	_apply_generated_order_icon(customer_id, generated_order)
 
 	var accepted: bool = await _visual_queue.move_front_customer_to_waiting_area()
 	if not accepted:
