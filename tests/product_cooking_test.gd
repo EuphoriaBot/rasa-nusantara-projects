@@ -123,7 +123,7 @@ func _ready() -> void:
 		_customer_system.get_active_order()
 	)
 
-	assert(not first_order.is_empty())	
+	assert(not first_order.is_empty())
 	assert(first_order["product_id"] == "es_jeruk")
 	assert(first_order["customer_id"] == 1)
 	assert(first_order["status"] == OrderStatus.PREPARING)

@@ -226,7 +226,7 @@ func _run_tests() -> void:
 	assert(not customer_system.has_active_order())
 	assert(not customer_system.has_order_for_customer(1))
 	assert(customer_system.get_tracked_order_count() == 3)
-	assert(customer_system.has_order_for_customer(101))	
+	assert(customer_system.has_order_for_customer(101))
 	assert(customer_system.has_order_for_customer(102))
 	assert(customer_system.has_order_for_customer(103))
 	assert(_removed_signal_count == 1)

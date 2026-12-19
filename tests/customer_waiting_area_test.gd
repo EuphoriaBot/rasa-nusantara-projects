@@ -52,7 +52,7 @@ func _ready() -> void:
 	# The third customer also places an order and joins the waiting area.
 	# This is required before checking that the waiting slots compact after
 	# the second customer leaves. A customer still in the order line must
-	# not be treated as a waiting-area customer.	
+	# not be treated as a waiting-area customer.
 	var third_customer: CustomerNPC = _queue.get_front_customer()
 	assert(is_instance_valid(third_customer))
 	assert(third_customer.get_customer_id() == 3)

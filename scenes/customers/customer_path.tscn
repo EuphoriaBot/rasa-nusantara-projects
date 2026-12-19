@@ -59,4 +59,3 @@ position = Vector2(160, 125)
 
 [node name="WaitingSlot5" type="Marker2D" parent="WaitingSlots" unique_id=1827001006]
 position = Vector2(230, 90)
-
