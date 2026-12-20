@@ -22,3 +22,17 @@ Godot should import the new PNGs after opening the project. Keep texture filteri
 
 ## Source and provenance
 These food icon PNGs were supplied by the project owner in `pixel_food_katalog_v1.zip`. Keep the original master archive and source metadata. This patch does not contain marketplace food assets.
+
+
+## Metadata source of truth (cleanup v1)
+
+- `data/products/<product_id>.tres` adalah resource runtime Godot dan sumber kebenaran untuk seluruh nilai `ProductData`.
+- `product_manifest.json` merupakan manifest terstruktur yang mencerminkan field runtime yang diekspor: ID, nama, kategori, tipe hidangan, region, harga, durasi, stasiun, biaya unlock, level bisnis, dan status awal unlock. Field-field yang dicakup manifest telah dicocokkan dengan seluruh 36 resource `.tres`.
+- `catalog.csv` adalah lembar editorial dan produksi aset. Kolom `deskripsi_visual` merupakan prompt/brief gambar, bukan deskripsi yang ditampilkan pemain.
+- Kolom `level_usulan` pada CSV adalah rekomendasi editorial untuk kurasi batch, **bukan** persyaratan unlock runtime. Nilai runtime yang berlaku adalah `required_business_level` di `.tres` dan salinannya di `product_manifest.json`. Perbedaan kedua jenis level ini disengaja dan tidak boleh dipakai untuk menimpa progression runtime.
+- `description` pada `.tres` adalah deskripsi singkat untuk pemain. Field ini terpisah dari `deskripsi_visual` dan tidak diekspor pada manifest v1.
+- ID produk lama harus dipertahankan; khususnya `es_teh_manis` tetap menggunakan ID runtime `es_teh`.
+
+## Kesiapan metadata v1
+
+Pada cleanup 20 Desember 2026, seluruh 36 baris CSV telah memiliki `deskripsi_visual`. Seluruh 36 ID pada CSV, manifest, dan resource produk memiliki pasangan satu-ke-satu tanpa ID duplikat atau resource produk hilang.

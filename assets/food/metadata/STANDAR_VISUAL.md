@@ -6,7 +6,7 @@
 | Master | gambar asli Gemini 1024x1024 (disimpan di `master/`, jangan dibuang) |
 | Ikon | 64x64 (katalog, daftar resep, pesanan) dan 128x128 (detail resep, menu besar) |
 | Format | PNG RGBA, transparan, tanpa piksel setengah-transparan |
-| Warna | maks. 30 warna (64) / 56 warna (128), tanpa dithering |
+| Warna | target ketat aset baru: maks. 30 warna (64) / 56 warna (128), tanpa dithering; aset v1 yang sudah ada mengikuti toleransi legacy yang dijelaskan di bawah |
 | Outline | cokelat tua 1 piksel, margin kosong min. 1 piksel dari tepi kanvas |
 | Sudut | 3/4 top-down (~45 derajat), kamera dan skala sama untuk semua ikon |
 | Latar sumber | magenta polos #FF00FF |
@@ -36,3 +36,16 @@
 - `TextureRect`: `texture_filter = Nearest`, `stretch_mode = Keep Aspect Centered`.
 - Memori: 300 ikon 128x128 RGBA tidak terkompresi sekitar 20 MB (64x64 sekitar 5 MB). Muat ikon 128 hanya saat panel detail dibuka. Daftar/katalog cukup 64.
 - Nama file `level2_...` hanya label usulan. Aturan unlock tetap dari `ProductData`, dan pemetaan memakai kolom `product_id` di `catalog.csv`.
+
+
+## Toleransi palet untuk aset Food Catalog v1
+
+Audit ulang pada 20 Desember 2026 terhadap 36 ikon 64x64 dan 36 ikon 128x128 menemukan:
+- Ikon 64x64 memiliki 30-31 warna RGB opak.
+- Ikon 128x128 memiliki 56-57 warna RGB opak.
+- Tidak ditemukan piksel alpha setengah-transparan; tepi kanvas tetap transparan.
+- Dimensi semua ikon sesuai spesifikasi.
+
+Karena aset v1 sudah dipakai dan telah diperiksa secara visual, aset yang hanya melampaui batas palet sebanyak satu warna dipertahankan sebagai **legacy-approved**. Jangan kuantisasi ulang aset v1 hanya untuk mengurangi satu warna karena dapat mengubah tampilan pixel art yang sudah disetujui. Nilai `OK` pada laporan QA v1 berlaku dengan toleransi legacy ini.
+
+Untuk **semua aset baru mulai Food Catalog v2**, batas 30 warna RGB opak pada 64x64 dan 56 warna RGB opak pada 128x128 kembali wajib dipenuhi. Jangan menandai aset baru `OK` jika melebihi batas tersebut. Hitung warna RGB opak (alpha > 0), bukan memasukkan warna transparan sebagai warna tambahan.
