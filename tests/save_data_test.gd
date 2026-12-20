@@ -170,12 +170,13 @@ func _ready() -> void:
 
 	# Test 18: Extensible save structure
 	var extended: Dictionary = data.duplicate(true)
-
-	extended["furniture"] = {
-		"owned_ids": ["wooden_table"]
+	extended["furniture"]["custom_extension"] = {
+		"legacy_label": "wooden_table"
 	}
 
 	assert(SaveData.is_valid(extended))
+	assert(extended["furniture"]["owned_counts"].is_empty())
+	assert(extended["furniture"]["placements"].is_empty())
 
 	print("[PASS] Extensible save structure")
 

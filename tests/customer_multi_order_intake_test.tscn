@@ -1,0 +1,16 @@
+[gd_scene format=3 uid="uid://4j2lqutoxnao"]
+
+[ext_resource type="Script" uid="uid://34bwutwni472" path="res://tests/customer_multi_order_intake_test.gd" id="1_test"]
+[ext_resource type="PackedScene" uid="uid://djigwc53eg2xf" path="res://scenes/customers/customer_path.tscn" id="2_path"]
+[ext_resource type="Script" uid="uid://ddoubivr8uoa1" path="res://scripts/systems/customer_queue_controller.gd" id="3_queue"]
+[ext_resource type="PackedScene" uid="uid://uwepe72t6v43" path="res://scenes/customers/customer_system.tscn" id="4_customer_system"]
+
+[node name="CustomerMultiOrderIntakeTest" type="Node2D" unique_id=28198962]
+script = ExtResource("1_test")
+
+[node name="CustomerPath" parent="." unique_id=660812534 instance=ExtResource("2_path")]
+
+[node name="CustomerQueueController" type="Node2D" parent="." unique_id=2060672276]
+script = ExtResource("3_queue")
+
+[node name="CustomerSystem" parent="." unique_id=572536643 instance=ExtResource("4_customer_system")]

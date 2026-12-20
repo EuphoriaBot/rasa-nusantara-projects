@@ -119,6 +119,13 @@ func _ready() -> void:
 
 	print("[PASS] First customer order generation")
 
+	var first_order_icon: Texture2D = first_order.get("product_icon") as Texture2D
+	assert(first_order_icon != null)
+	assert(first_order_icon.get_width() == 64)
+
+	print("[PASS] Customer order snapshot includes the selected food icon")
+
+
 	# Test 6: Product ID validity.
 	assert(
 		available_ids.has(

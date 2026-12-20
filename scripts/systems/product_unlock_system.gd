@@ -205,6 +205,65 @@ func get_unlocked_product_ids() -> Array[String]:
 	return result
 
 
+# --------------------------------------------------
+# Progression persistence
+# --------------------------------------------------
+
+# Validate saved ownership without changing runtime state.
+func can_restore_product_progress(data: Variant) -> bool:
+	if not _initialized or not SaveData.is_valid(data):
+		return false
+
+	var snapshot: Dictionary = data
+	var product_state: Dictionary = snapshot["products"]
+	var saved_ids: Array = product_state["unlocked_ids"]
+
+	for product_id in saved_ids:
+		if not _catalog.has_product(str(product_id)):
+			return false
+
+	return true
+
+
+# Restore ownership without charging the player or emitting purchase signals.
+# Starting products are always included, including for migrated version-1 saves.
+func restore_product_progress(data: Variant) -> bool:
+	if not can_restore_product_progress(data):
+		return false
+
+	var snapshot: Dictionary = data
+	var product_state: Dictionary = snapshot["products"]
+	var saved_ids: Array = product_state["unlocked_ids"]
+	var restored_lookup: Dictionary = {}
+
+	for product in _catalog.get_starting_products():
+		restored_lookup[product.product_id] = true
+
+	for product_id in saved_ids:
+		restored_lookup[str(product_id)] = true
+
+	_unlocked_product_ids = restored_lookup
+	return true
+
+
+# Capture product ownership into an independent save snapshot.
+func capture_product_progress(
+	base_snapshot: Dictionary
+) -> Dictionary:
+	if not _initialized or not SaveData.is_valid(base_snapshot):
+		return {}
+
+	var snapshot: Dictionary = base_snapshot.duplicate(true)
+	var product_state: Dictionary = snapshot["products"]
+	product_state["unlocked_ids"] = get_unlocked_product_ids()
+	snapshot["products"] = product_state
+
+	if not SaveData.is_valid(snapshot):
+		return {}
+
+	return snapshot
+
+
 func get_unlocked_products() -> Array[ProductData]:
 	var result: Array[ProductData] = []
 

@@ -1,6 +1,7 @@
 extends Node
 
 signal money_changed(new_balance: int)
+signal business_level_changed(new_level: int)
 
 const STARTING_MONEY: int = 0
 const STARTING_LEVEL: int = 1
@@ -17,6 +18,22 @@ func get_total_earnings() -> int:return _total_earnings
 
 
 func get_warung_level() -> int:return _warung_level
+
+# Advance the business by exactly one catalog level.
+# Purchases must be committed through BusinessProgressionSystem.
+func try_advance_business_level(
+	expected_current_level: int,
+	new_level: int
+) -> bool:
+	if expected_current_level != _warung_level:
+		return false
+	if new_level != _warung_level + 1:
+		return false
+
+	_warung_level = new_level
+	business_level_changed.emit(_warung_level)
+	return true
+
 
 func add_money(amount: int) -> void:
 	if amount <= 0:
@@ -92,6 +109,7 @@ func restore_economy_progress(
 	)
 
 	var previous_money: int = _money
+	var previous_level: int = _warung_level
 
 	# Restore runtime state directly.
 	_money = restored_money
@@ -101,5 +119,7 @@ func restore_economy_progress(
 	# Notify UI after all values are restored.
 	if previous_money != _money:
 		money_changed.emit(_money)
+	if previous_level != _warung_level:
+		business_level_changed.emit(_warung_level)
 
 	return true

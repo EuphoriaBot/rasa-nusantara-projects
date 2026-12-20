@@ -13,7 +13,9 @@ enum State {
 	ORDERING,
 	SERVED,
 	LEAVING,
-	DESPAWN
+	DESPAWN,
+	WALKING_TO_WAITING_AREA,
+	WAITING_FOR_FOOD
 }
 
 # Visual configuration
@@ -68,6 +70,12 @@ func get_customer_id() -> int:
 	return _customer_id
 
 
+func set_order_icon(icon: Texture2D) -> void:
+	if not is_node_ready():
+		return
+	_order_feedback.set_product_icon(icon)
+
+
 func get_state() -> State:
 	return _current_state
 
@@ -75,6 +83,7 @@ func get_state() -> State:
 func is_walking() -> bool:
 	return (
 		_current_state == State.WALKING_TO_QUEUE
+		or _current_state == State.WALKING_TO_WAITING_AREA
 		or _current_state == State.LEAVING
 	)
 
@@ -173,6 +182,12 @@ func _finish_route() -> void:
 		_order_feedback.set_feedback(
 			CustomerOrderFeedback.Feedback.NONE
 		)
+	elif _current_state == State.WALKING_TO_WAITING_AREA:
+		_current_state = State.WAITING_FOR_FOOD
+
+		_order_feedback.set_feedback(
+			CustomerOrderFeedback.Feedback.WAITING
+		)
 	else:
 		_current_state = State.QUEUEING
 
@@ -206,6 +221,7 @@ func cancel_order() -> bool:
 		return false
 
 	_current_state = State.QUEUEING
+	_order_feedback.set_product_icon(null)
 
 	_order_feedback.set_feedback(
 		CustomerOrderFeedback.Feedback.WAITING
@@ -214,8 +230,32 @@ func cancel_order() -> bool:
 	return true
 
 
+# Move a customer who has placed an order away from the order line.
+# This method is also used to compact waiting-area positions after another
+# customer leaves. It deliberately does not complete or sell the order.
+func move_to_waiting_area(points: PackedVector2Array) -> bool:
+	if not is_node_ready() or points.is_empty():
+		return false
+
+	if _current_state not in [
+		State.ORDERING,
+		State.WAITING_FOR_FOOD,
+		State.WALKING_TO_WAITING_AREA
+	]:
+		return false
+
+	_waypoints = points.duplicate()
+	_waypoint_index = 0
+	_current_state = State.WALKING_TO_WAITING_AREA
+	_order_feedback.set_feedback(
+		CustomerOrderFeedback.Feedback.WAITING
+	)
+	set_process(true)
+	return true
+
+
 func mark_served() -> bool:
-	if _current_state != State.ORDERING:
+	if _current_state not in [State.ORDERING, State.WAITING_FOR_FOOD]:
 		return false
 
 	_current_state = State.SERVED

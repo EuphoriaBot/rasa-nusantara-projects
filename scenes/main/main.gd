@@ -1,12 +1,48 @@
-
 extends Node
 
+const PRODUCT_CATALOG: ProductCatalog = preload(
+	"res://data/products/product_catalog.tres"
+)
+const BUSINESS_LEVEL_CATALOG: BusinessLevelCatalog = preload(
+	"res://data/business_levels/business_level_catalog.tres"
+)
+const BUSINESS_VISUAL_STAGE_CATALOG: BusinessVisualStageCatalog = preload(
+	"res://data/business_visual_stages/business_visual_stage_catalog.tres"
+)
+const BUSINESS_VISUAL_STAGE_CONTROLLER_SCRIPT: Script = preload(
+	"res://scripts/systems/business_visual_stage_controller.gd"
+)
+const RESTAURANT_LAYOUT_CATALOG: RestaurantLayoutCatalog = preload(
+	"res://data/restaurant_layouts/restaurant_layout_catalog.tres"
+)
+const RESTAURANT_LAYOUT_SYSTEM_SCRIPT: Script = preload(
+	"res://scripts/systems/restaurant_layout_system.gd"
+)
+const RESTAURANT_LAYOUT_OCCUPANCY_SYSTEM_SCRIPT: Script = preload(
+	"res://scripts/systems/restaurant_layout_occupancy_system.gd"
+)
+const RESTAURANT_LAYOUT_SYNCHRONIZATION_SYSTEM_SCRIPT: Script = preload(
+	"res://scripts/systems/restaurant_layout_synchronization_system.gd"
+)
+const FURNITURE_CATALOG: FurnitureCatalog = preload(
+	"res://data/furniture/furniture_catalog.tres"
+)
+const PRIMARY_PRODUCTION_STATION_ID: String = "drink_counter"
+const PRODUCTION_STATION_RESOURCES: Array[ProductionStationData] = [
+	preload("res://data/stations/drink_counter.tres"),
+	preload("res://data/stations/fryer.tres"),
+	preload("res://data/stations/stove.tres"),
+	preload("res://data/stations/boiling_pot.tres")
+]
+
 # Gameplay dependencies
+@onready var _business_environment_root: Node2D = $World/Environment
 @onready var _food_cart: FoodCart = $World/CartSpawn/FoodCart
 @onready var _cooking_system: CookingSystem = $CookingSystem
 @onready var _upgrade_system: UpgradeSystem = $UpgradeSystem
 @onready var _employee_system: EmployeeSystem = $EmployeeSystem
 @onready var _employee_recruitment: EmployeeRecruitment = $UI/EmployeeRecruitment
+@onready var _employee_recruitment_panel: Control = $UI/EmployeeRecruitment/Panel
 @onready var _employee_visual: EmployeeVisual = $World/CartSpawn/EmployeeSpawn/EmployeeVisual
 
 # Customer dependencies
@@ -19,6 +55,21 @@ extends Node
 @onready var _welcome_back_panel: WelcomeBackPanel = (
 	$UI/WelcomeBackPanel
 )
+@onready var _menu_management_panel: MenuManagementPanel = (
+	$UI/MenuManagementPanel
+)
+@onready var _menu_button: Button = $UI/MenuButton
+@onready var _business_button: Button = $UI/BusinessButton
+@onready var _furniture_button: Button = $UI/FurnitureButton
+@onready var _business_upgrade_panel: BusinessUpgradePanel = $UI/BusinessUpgradePanel
+@onready var _furniture_store_panel: FurnitureStorePanel = $UI/FurnitureStorePanel
+@onready var _furniture_placement_mode_panel: FurniturePlacementModePanel = (
+	$UI/FurniturePlacementModePanel
+)
+@onready var _furniture_management_button: Button = $UI/FurnitureManagementButton
+@onready var _furniture_management_panel: FurnitureManagementPanel = (
+	$UI/FurnitureManagementPanel
+)
 
 # Visual effects
 @onready var _income_spawn: Marker2D = (
@@ -27,7 +78,30 @@ extends Node
 
 # Persistence
 var _save_session: SaveSession
+var _business_progression_system: BusinessProgressionSystem
+var _business_visual_stage_controller
+var _restaurant_layout_system
+var _restaurant_layout_occupancy_system
+var _restaurant_layout_synchronization_system
+var _furniture_placement_system: FurniturePlacementSystem
+var _furniture_inventory_system: FurnitureInventorySystem
+var _furniture_purchase_system: FurniturePurchaseSystem
+var _furniture_visual_instance_system: FurnitureVisualInstanceSystem
+var _furniture_placement_preview: FurniturePlacementPreview
+var _furniture_placement_interaction: FurniturePlacementInteraction
+var _furniture_gameplay_controller: FurnitureGameplayController
+var _furniture_move_interaction: FurnitureMoveInteraction
+var _furniture_placement_input_requested: bool = true
+var _business_visual_transition_running: bool = false
 var _save_dialog: AcceptDialog
+
+# Product progression
+var _product_unlock_system: ProductUnlockSystem
+var _product_menu_system: ProductMenuSystem
+var _customer_order_system: CustomerOrderSystem
+var _production_station_manager: ProductionStationManager
+var _production_order_coordinator
+@onready var _automation_system: AutomationSystem = $AutomationSystem
 
 # Offline modal state
 var _offline_modal_open: bool = false
@@ -42,6 +116,65 @@ var _background_previous_pause: bool = false
 const DEBUG_DESKTOP_LIFECYCLE: bool = false
 
 func _ready() -> void:
+
+	# Create production facilities before the product menu so orderable
+	# products are filtered by the stations that are currently unlocked.
+	if not _initialize_production_station_manager():
+		get_tree().paused = true
+		call_deferred(
+			"_show_gameplay_initialization_issue",
+			"Fasilitas produksi gagal diinisialisasi. Gameplay dihentikan."
+		)
+		return
+
+	# Initialize product unlock system.
+	_product_unlock_system = ProductUnlockSystem.new()
+	_product_unlock_system.name = "ProductUnlockSystem"
+
+	add_child(_product_unlock_system)
+
+	if not _product_unlock_system.setup(PRODUCT_CATALOG):
+		push_error("Failed to initialize ProductUnlockSystem.")
+
+		get_tree().paused = true
+
+		call_deferred(
+			"_show_save_issue",
+			ERR_UNCONFIGURED,
+			true
+		)
+
+		return
+
+
+	# Initialize product menu system.
+	_product_menu_system = ProductMenuSystem.new()
+	_product_menu_system.name = "ProductMenuSystem"
+
+	add_child(_product_menu_system)
+
+	if not _product_menu_system.setup(
+		PRODUCT_CATALOG,
+		_product_unlock_system,
+		_production_station_manager.get_unlocked_station_ids(),
+		3
+	):
+		push_error("Failed to initialize ProductMenuSystem.")
+
+		get_tree().paused = true
+
+		call_deferred(
+			"_show_save_issue",
+			ERR_UNCONFIGURED,
+			true
+		)
+
+		return
+
+	_production_station_manager.station_availability_changed.connect(
+		_on_production_station_availability_changed
+	)
+
 	# Initialize persistence before gameplay.
 	_save_session = SaveSession.new()
 	_save_session.name = "SaveSession"
@@ -53,7 +186,9 @@ func _ready() -> void:
 			_upgrade_system,
 			_employee_system,
 			SaveManager.SAVE_PATH,
-			_cooking_system
+			_cooking_system,
+			_product_unlock_system,
+			_product_menu_system
 		)
 	)
 
@@ -71,6 +206,154 @@ func _ready() -> void:
 	_save_session.save_failed.connect(
 		_on_save_failed
 	)
+
+	if not _initialize_business_progression_system():
+		get_tree().paused = true
+		call_deferred(
+			"_show_gameplay_initialization_issue",
+			"Sistem perkembangan bisnis gagal diinisialisasi."
+		)
+		return
+
+	# Restore the correct business building only after SaveSession has restored
+	# the persisted business level and BusinessProgressionSystem is ready.
+	if not _initialize_business_visual_stage_controller():
+		get_tree().paused = true
+		call_deferred(
+			"_show_gameplay_initialization_issue",
+			"Tampilan tahap bisnis gagal diinisialisasi."
+		)
+		return
+
+	# Initialize the runtime layout from the same restored business level.
+	# The layout system follows BusinessVisualStageController.stage_changed,
+	# so its active profile always matches the visible building.
+	if not _initialize_restaurant_layout_system():
+		get_tree().paused = true
+		call_deferred(
+			"_show_gameplay_initialization_issue",
+			"Tata ruang restoran gagal diinisialisasi."
+		)
+		return
+
+	# Furniture placement depends on the restored business layout. Bootstrap it
+	# only after SaveSession has restored the business level and the runtime
+	# layout/occupancy systems are ready.
+	if not _initialize_furniture_runtime_systems():
+		get_tree().paused = true
+		call_deferred(
+			"_show_gameplay_initialization_issue",
+			"Sistem furnitur gagal diinisialisasi. Gameplay dihentikan."
+		)
+		return
+
+	# Configure the furniture store only after the complete runtime controller
+	# and persistence dependencies are ready.
+	if not _furniture_store_panel.configure(_furniture_gameplay_controller):
+		get_tree().paused = true
+		call_deferred(
+			"_show_gameplay_initialization_issue",
+			"Toko furnitur gagal diinisialisasi."
+		)
+		return
+
+	if not _furniture_placement_mode_panel.configure(_furniture_gameplay_controller):
+		get_tree().paused = true
+		call_deferred(
+			"_show_gameplay_initialization_issue",
+			"Panel mode penataan furnitur gagal diinisialisasi."
+		)
+		return
+
+	if not _furniture_management_panel.configure(
+		_furniture_gameplay_controller,
+		_furniture_move_interaction
+	):
+		get_tree().paused = true
+		call_deferred(
+			"_show_gameplay_initialization_issue",
+			"Panel pengelolaan furnitur gagal diinisialisasi."
+		)
+		return
+
+	_furniture_management_panel.move_mode_changed.connect(
+		_on_furniture_move_mode_changed
+	)
+	_furniture_management_button.pressed.connect(
+		_on_furniture_management_button_pressed
+	)
+	_configure_furniture_management_button_style()
+
+	_furniture_button.pressed.connect(_on_furniture_button_pressed)
+	_furniture_store_panel.placement_requested.connect(
+		_on_furniture_store_placement_requested
+	)
+	_configure_furniture_button_style()
+
+	# Configure the business upgrade UI only after progression and SaveSession
+	# have been initialized, so the preview always reflects restored progress.
+	if not _business_upgrade_panel.setup(_business_progression_system):
+		get_tree().paused = true
+		call_deferred(
+			"_show_gameplay_initialization_issue",
+			"Panel peningkatan bisnis gagal diinisialisasi."
+		)
+		return
+
+	_business_button.pressed.connect(_on_business_button_pressed)
+	_configure_business_button_style()
+
+	# Build the runtime employee-to-station assignment only after saved hire
+	# state has been restored. The EmployeeData default is the initial duty.
+	if not _employee_system.setup_station_assignments(
+		_production_station_manager
+	):
+		get_tree().paused = true
+		call_deferred(
+			"_show_gameplay_initialization_issue",
+			"Penugasan karyawan ke fasilitas produksi gagal diinisialisasi."
+		)
+		return
+
+	# Apply the persisted production upgrade to all configured stations.
+	_apply_production_upgrade_to_stations()
+	_upgrade_system.upgrade_purchased.connect(
+		_on_production_upgrade_purchased
+	)
+
+	# Connect live customer orders after saved menu progression is restored.
+	if not _initialize_customer_order_flow():
+		get_tree().paused = true
+		call_deferred(
+			"_show_gameplay_initialization_issue",
+			"Sistem pesanan pelanggan gagal diinisialisasi. "
+			+ "Gameplay dihentikan agar transaksi tidak kembali "
+			+ "menggunakan sistem produk lama."
+		)
+		return
+
+	# Configure the menu UI only after SaveSession has restored
+	# unlocked recipes and active menu selections.
+	var menu_panel_configured: bool = (
+		_menu_management_panel.configure(
+			PRODUCT_CATALOG,
+			_product_unlock_system,
+			_product_menu_system
+		)
+	)
+
+	if menu_panel_configured:
+		_menu_button.pressed.connect(
+			_on_menu_button_pressed
+		)
+
+		_configure_menu_button_style()
+	else:
+		_menu_button.disabled = true
+
+		push_error(
+			"Failed to configure MenuManagementPanel."
+		)
 
 	# Handle application shutdown manually.
 	get_tree().set_auto_accept_quit(false)
@@ -93,13 +376,18 @@ func _ready() -> void:
 		_on_upgrade_requested
 	)
 
-	# Cooking signals
-	_cooking_system.progress_changed.connect(
-		_food_cart.set_cooking_progress
+	# Production station signals drive the current FoodCart presentation.
+	_production_station_manager.station_progress_changed.connect(
+		_on_production_station_progress_changed
 	)
-
-	_cooking_system.cooking_state_changed.connect(
-		_food_cart.set_cooking_active
+	_production_station_manager.station_cooking_state_changed.connect(
+		_on_production_station_cooking_state_changed
+	)
+	_food_cart.set_cooking_progress(0.0)
+	_food_cart.set_cooking_active(
+		_production_station_manager.get_station(
+			PRIMARY_PRODUCTION_STATION_ID
+		).is_cooking()
 	)
 
 	# Upgrade signals
@@ -116,9 +404,8 @@ func _ready() -> void:
 	_employee_system.employee_hired.connect(
 		_on_employee_hired
 	)
-
-	_cooking_system.cooking_state_changed.connect(
-		_employee_visual.set_working
+	_employee_system.employee_assignment_changed.connect(
+		_on_employee_assignment_changed
 	)
 
 	# Initialize employee visual
@@ -130,9 +417,7 @@ func _ready() -> void:
 		_employee_system.is_hired()
 	)
 
-	_employee_visual.set_working(
-		_cooking_system.is_cooking()
-	)
+	_update_employee_working_visual()
 
 	# Income feedback
 	_customer_system.sale_completed.connect(
@@ -151,20 +436,953 @@ func _ready() -> void:
 		push_error(
 			"Failed to initialize visual customer queue."
 		)
+		get_tree().paused = true
+		call_deferred(
+			"_show_gameplay_initialization_issue",
+			"Antrean pelanggan gagal diinisialisasi. Gameplay dihentikan."
+		)
+		return
 
-	
+	if not _initialize_production_order_coordinator():
+		get_tree().paused = true
+		call_deferred(
+			"_show_gameplay_initialization_issue",
+			"Penghubung pesanan ke fasilitas produksi gagal diinisialisasi."
+		)
+		return
+
 	# Offline reward UI integration.
 	_welcome_back_panel.claim_requested.connect(
 		_on_offline_claim_requested
 	)
 
+	_connect_furniture_input_gate_signals()
+	_refresh_furniture_placement_input_state()
 	_show_pending_offline_reward()
 
-func _on_food_cart_interaction_requested() -> void:
-	if _cooking_system.is_cooking():
-		_cooking_system.accelerate_cooking()
+func _initialize_business_progression_system() -> bool:
+	if is_instance_valid(_business_progression_system):
+		return false
+	if not is_instance_valid(_save_session) or not _save_session.is_active():
+		return false
+
+	_business_progression_system = BusinessProgressionSystem.new()
+	_business_progression_system.name = "BusinessProgressionSystem"
+	add_child(_business_progression_system)
+
+	if not _business_progression_system.setup(
+		BUSINESS_LEVEL_CATALOG,
+		_save_session
+	):
+		push_error("Failed to initialize BusinessProgressionSystem.")
+		_business_progression_system.queue_free()
+		_business_progression_system = null
+		return false
+
+	_business_progression_system.business_level_upgraded.connect(
+		_on_business_level_upgraded
+	)
+	print(
+		"[BUSINESS] Business progression initialized at level ",
+		GameState.get_warung_level(),
+		"."
+	)
+	return true
+
+
+func _on_business_level_upgraded(
+	_previous_level: int,
+	new_level: int,
+	_remaining_balance: int
+) -> void:
+	if _business_visual_transition_running:
+		push_warning("A business visual transition is already running.")
+		return
+	if _business_visual_stage_controller == null:
+		push_error("Business visual stage controller is unavailable after upgrade.")
+		return
+
+	_business_visual_transition_running = true
+	_refresh_furniture_placement_input_state()
+	if is_instance_valid(_business_upgrade_panel) and _business_upgrade_panel.visible:
+		_business_upgrade_panel.close_panel()
+
+	# Freeze customer movement and production during the short building
+	# transformation. The transition Tween uses PROCESS pause mode so it can
+	# finish while the gameplay tree is paused.
+	var previous_pause_state: bool = get_tree().paused
+	get_tree().paused = true
+	var transition_accepted: bool = (
+		_business_visual_stage_controller.transition_to_business_level(new_level)
+	)
+	var transition_succeeded: bool = false
+	if transition_accepted:
+		transition_succeeded = await (
+			_business_visual_stage_controller.wait_for_transition()
+		)
+	get_tree().paused = previous_pause_state
+	_business_visual_transition_running = false
+	_refresh_furniture_placement_input_state()
+
+	if not transition_succeeded:
+		push_warning(
+			"Animated business transition failed. Applying the validated visual stage immediately."
+		)
+		if not _business_visual_stage_controller.apply_business_level(new_level):
+			push_error(
+				"Business level %d was saved, but its visual stage could not be applied." % new_level
+			)
+			return
+
+	_update_employee_working_visual()
+	print("[BUSINESS] New business visual stage active: ", new_level)
+
+
+func _initialize_business_visual_stage_controller() -> bool:
+	if _business_visual_stage_controller != null:
+		return false
+	if not is_instance_valid(_business_environment_root):
+		return false
+	if not is_instance_valid(_business_progression_system):
+		return false
+
+	_business_visual_stage_controller = (
+		BUSINESS_VISUAL_STAGE_CONTROLLER_SCRIPT.new()
+	)
+	_business_visual_stage_controller.name = "BusinessVisualStageController"
+	add_child(_business_visual_stage_controller)
+
+	if not _business_visual_stage_controller.setup(
+		_business_environment_root,
+		BUSINESS_VISUAL_STAGE_CATALOG,
+		BUSINESS_LEVEL_CATALOG,
+		GameState.get_warung_level()
+	):
+		push_error("Failed to initialize BusinessVisualStageController.")
+		_business_visual_stage_controller.queue_free()
+		_business_visual_stage_controller = null
+		return false
+
+	print(
+		"[BUSINESS] Visual stage restored: ",
+		_business_visual_stage_controller.get_active_display_name(),
+		" (Level ",
+		_business_visual_stage_controller.get_active_business_level(),
+		")."
+	)
+	return true
+
+
+func _initialize_restaurant_layout_system() -> bool:
+	if is_instance_valid(_restaurant_layout_system):
+		return false
+	if not is_instance_valid(_business_visual_stage_controller):
+		return false
+
+	_restaurant_layout_system = RESTAURANT_LAYOUT_SYSTEM_SCRIPT.new()
+	_restaurant_layout_system.name = "RestaurantLayoutSystem"
+	add_child(_restaurant_layout_system)
+
+	var initialized: bool = bool(
+		_restaurant_layout_system.setup(
+			RESTAURANT_LAYOUT_CATALOG,
+			BUSINESS_LEVEL_CATALOG,
+			BUSINESS_VISUAL_STAGE_CATALOG,
+			_business_visual_stage_controller,
+			GameState.get_warung_level()
+		)
+	)
+
+	if not initialized:
+		push_error("Failed to initialize RestaurantLayoutSystem.")
+		_restaurant_layout_system.queue_free()
+		_restaurant_layout_system = null
+		return false
+
+	_restaurant_layout_occupancy_system = (
+		RESTAURANT_LAYOUT_OCCUPANCY_SYSTEM_SCRIPT.new()
+	)
+	_restaurant_layout_occupancy_system.name = "RestaurantLayoutOccupancySystem"
+	add_child(_restaurant_layout_occupancy_system)
+
+	if not _restaurant_layout_occupancy_system.setup(_restaurant_layout_system):
+		push_error("Failed to initialize RestaurantLayoutOccupancySystem.")
+		_restaurant_layout_occupancy_system.queue_free()
+		_restaurant_layout_occupancy_system = null
+		_restaurant_layout_system.queue_free()
+		_restaurant_layout_system = null
+		return false
+
+	print("[LAYOUT] Restaurant occupancy initialized (runtime collision registry ready).")
+
+	_restaurant_layout_synchronization_system = (
+		RESTAURANT_LAYOUT_SYNCHRONIZATION_SYSTEM_SCRIPT.new()
+	)
+	_restaurant_layout_synchronization_system.name = (
+		"RestaurantLayoutSynchronizationSystem"
+	)
+	add_child(_restaurant_layout_synchronization_system)
+
+	if not _restaurant_layout_synchronization_system.setup(
+		_restaurant_layout_system,
+		_business_visual_stage_controller,
+		_customer_path,
+		_food_cart
+	):
+		push_error("Failed to initialize RestaurantLayoutSynchronizationSystem.")
+		_restaurant_layout_synchronization_system.queue_free()
+		_restaurant_layout_synchronization_system = null
+		_restaurant_layout_occupancy_system.queue_free()
+		_restaurant_layout_occupancy_system = null
+		_restaurant_layout_system.queue_free()
+		_restaurant_layout_system = null
+		return false
+
+	return true
+
+
+func _initialize_furniture_runtime_systems() -> bool:
+	if (
+		is_instance_valid(_furniture_placement_system)
+		or is_instance_valid(_furniture_inventory_system)
+		or is_instance_valid(_furniture_purchase_system)
+		or is_instance_valid(_furniture_visual_instance_system)
+		or is_instance_valid(_furniture_placement_preview)
+		or is_instance_valid(_furniture_placement_interaction)
+	):
+		return false
+	if not is_instance_valid(_save_session) or not _save_session.is_active():
+		return false
+	if (
+		not is_instance_valid(_restaurant_layout_system)
+		or not is_instance_valid(_restaurant_layout_occupancy_system)
+		or not is_instance_valid(_business_environment_root)
+	):
+		return false
+	if not FURNITURE_CATALOG.is_valid():
+		push_error("Furniture catalog validation failed during runtime bootstrap.")
+		return false
+
+	_furniture_placement_system = FurniturePlacementSystem.new()
+	_furniture_placement_system.name = "FurniturePlacementSystem"
+	add_child(_furniture_placement_system)
+	if not _furniture_placement_system.setup(
+		FURNITURE_CATALOG,
+		_restaurant_layout_system,
+		_restaurant_layout_occupancy_system
+	):
+		push_error("Failed to initialize FurniturePlacementSystem.")
+		return false
+
+	_furniture_inventory_system = FurnitureInventorySystem.new()
+	_furniture_inventory_system.name = "FurnitureInventorySystem"
+	add_child(_furniture_inventory_system)
+	if not _furniture_inventory_system.setup(
+		FURNITURE_CATALOG,
+		_furniture_placement_system
+	):
+		push_error("Failed to initialize FurnitureInventorySystem.")
+		return false
+
+	var furniture_attach_error: Error = (
+		_save_session.attach_furniture_inventory_system(
+			_furniture_inventory_system
+		)
+	)
+	if furniture_attach_error != OK:
+		push_error(
+			"Failed to attach furniture inventory to SaveSession: "
+			+ error_string(furniture_attach_error)
+		)
+		return false
+
+	_furniture_purchase_system = FurniturePurchaseSystem.new()
+	_furniture_purchase_system.name = "FurniturePurchaseSystem"
+	add_child(_furniture_purchase_system)
+	if not _furniture_purchase_system.setup(
+		FURNITURE_CATALOG,
+		_furniture_inventory_system
+	):
+		push_error("Failed to initialize FurniturePurchaseSystem.")
+		return false
+
+	_furniture_visual_instance_system = FurnitureVisualInstanceSystem.new()
+	_furniture_visual_instance_system.name = "FurnitureVisualInstanceSystem"
+	_business_environment_root.add_child(
+		_furniture_visual_instance_system
+	)
+	if not _furniture_visual_instance_system.setup(
+		FURNITURE_CATALOG,
+		_furniture_placement_system,
+		_restaurant_layout_system,
+		_restaurant_layout_occupancy_system
+	):
+		push_error("Failed to initialize FurnitureVisualInstanceSystem.")
+		return false
+
+	# Restore saved furniture placements only after the visual manager has
+	# subscribed to placement signals. This rebuilds furniture art through the
+	# same runtime path used by normal player placement.
+	var placement_attach_error: Error = (
+		_save_session.attach_furniture_placement_system(
+			_furniture_placement_system
+		)
+	)
+	if placement_attach_error != OK:
+		push_error(
+			"Failed to attach furniture placements to SaveSession: "
+			+ error_string(placement_attach_error)
+		)
+		return false
+
+	_furniture_placement_preview = FurniturePlacementPreview.new()
+	_furniture_placement_preview.name = "FurniturePlacementPreview"
+	_business_environment_root.add_child(_furniture_placement_preview)
+	if not _furniture_placement_preview.setup(
+		_furniture_placement_system,
+		_restaurant_layout_system
+	):
+		push_error("Failed to initialize FurniturePlacementPreview.")
+		return false
+
+	_furniture_placement_interaction = FurniturePlacementInteraction.new()
+	_furniture_placement_interaction.name = "FurniturePlacementInteraction"
+	add_child(_furniture_placement_interaction)
+	if not _furniture_placement_interaction.setup(
+		_furniture_placement_system,
+		_furniture_placement_preview
+	):
+		push_error("Failed to initialize FurniturePlacementInteraction.")
+		return false
+
+	_furniture_gameplay_controller = FurnitureGameplayController.new()
+	_furniture_gameplay_controller.name = "FurnitureGameplayController"
+	add_child(_furniture_gameplay_controller)
+	if not _furniture_gameplay_controller.setup(
+		FURNITURE_CATALOG,
+		_furniture_inventory_system,
+		_furniture_purchase_system,
+		_furniture_placement_system,
+		_furniture_placement_interaction,
+		_save_session
+	):
+		push_error("Failed to initialize FurnitureGameplayController.")
+		_furniture_gameplay_controller.queue_free()
+		_furniture_gameplay_controller = null
+		return false
+
+	_furniture_move_interaction = FurnitureMoveInteraction.new()
+	_furniture_move_interaction.name = "FurnitureMoveInteraction"
+	_business_environment_root.add_child(_furniture_move_interaction)
+	if not _furniture_move_interaction.setup(
+		_furniture_gameplay_controller,
+		_furniture_placement_system,
+		_restaurant_layout_system,
+		_restaurant_layout_occupancy_system
+	):
+		push_error("Failed to initialize FurnitureMoveInteraction.")
+		_furniture_move_interaction.queue_free()
+		_furniture_move_interaction = null
+		return false
+
+	print("[FURNITURE] Runtime systems initialized and inventory restored.")
+	print("[FURNITURE] Management move interaction initialized.")
+	print("[FURNITURE] Gameplay controller connected to purchase, placement, and save systems.")
+	return true
+
+
+func get_furniture_inventory_system() -> FurnitureInventorySystem:
+	return _furniture_inventory_system
+
+
+func get_furniture_purchase_system() -> FurniturePurchaseSystem:
+	return _furniture_purchase_system
+
+
+func get_furniture_placement_system() -> FurniturePlacementSystem:
+	return _furniture_placement_system
+
+
+func get_furniture_placement_interaction() -> FurniturePlacementInteraction:
+	return _furniture_placement_interaction
+
+
+func get_furniture_gameplay_controller() -> FurnitureGameplayController:
+	return _furniture_gameplay_controller
+
+
+func get_furniture_move_interaction() -> FurnitureMoveInteraction:
+	return _furniture_move_interaction
+
+
+func try_purchase_furniture(furniture_id: String, quantity: int = 1) -> bool:
+	if (
+		_offline_modal_open
+		or _background_suspended
+		or _business_visual_transition_running
+		or not is_instance_valid(_furniture_purchase_system)
+	):
+		return false
+	if not is_instance_valid(_furniture_gameplay_controller):
+		return false
+	return _furniture_gameplay_controller.purchase_furniture(furniture_id, quantity)
+
+
+func begin_furniture_placement(furniture_id: String) -> bool:
+	if (
+		_offline_modal_open
+		or _background_suspended
+		or _business_visual_transition_running
+		or not is_instance_valid(_furniture_placement_interaction)
+	):
+		return false
+	if _is_furniture_placement_blocked_by_ui():
+		return false
+	if not is_instance_valid(_furniture_gameplay_controller):
+		return false
+	return _furniture_gameplay_controller.begin_placement(furniture_id)
+
+
+func cancel_furniture_placement() -> void:
+	if is_instance_valid(_furniture_gameplay_controller):
+		_furniture_gameplay_controller.cancel_placement()
+	elif is_instance_valid(_furniture_placement_interaction):
+		_furniture_placement_interaction.cancel_placement()
+
+
+func set_furniture_placement_input_enabled(enabled: bool) -> void:
+	_furniture_placement_input_requested = enabled
+	_refresh_furniture_placement_input_state()
+
+
+func move_furniture_placement(placement_id: String, target_cell: Vector2i) -> bool:
+	if _is_furniture_gameplay_suspended():
+		return false
+	if not is_instance_valid(_furniture_gameplay_controller):
+		return false
+	return _furniture_gameplay_controller.move_placement(placement_id, target_cell)
+
+
+func remove_furniture_placement(placement_id: String) -> bool:
+	if _is_furniture_gameplay_suspended():
+		return false
+	if not is_instance_valid(_furniture_gameplay_controller):
+		return false
+	return _furniture_gameplay_controller.remove_placement(placement_id)
+
+
+func _connect_furniture_input_gate_signals() -> void:
+	var blocking_panels: Array[Control] = [
+		_upgrade_panel,
+		_menu_management_panel,
+		_business_upgrade_panel,
+		_employee_recruitment_panel,
+		_furniture_store_panel,
+		_furniture_management_panel
+	]
+	for panel in blocking_panels:
+		if is_instance_valid(panel) and not panel.visibility_changed.is_connected(
+			_on_furniture_blocking_ui_visibility_changed
+		):
+			panel.visibility_changed.connect(
+				_on_furniture_blocking_ui_visibility_changed
+			)
+
+
+func _on_furniture_blocking_ui_visibility_changed() -> void:
+	_refresh_furniture_placement_input_state()
+
+
+func _on_furniture_move_mode_changed(_is_active: bool) -> void:
+	_refresh_furniture_placement_input_state()
+
+
+func _is_furniture_gameplay_suspended() -> bool:
+	return (
+		_offline_modal_open
+		or _background_suspended
+		or _business_visual_transition_running
+		or get_tree().paused
+	)
+
+
+func _is_furniture_placement_blocked_by_ui() -> bool:
+	if _is_furniture_gameplay_suspended():
+		return true
+	if is_instance_valid(_upgrade_panel) and _upgrade_panel.visible:
+		return true
+	if is_instance_valid(_menu_management_panel) and _menu_management_panel.visible:
+		return true
+	if is_instance_valid(_business_upgrade_panel) and _business_upgrade_panel.visible:
+		return true
+	if is_instance_valid(_furniture_store_panel) and _furniture_store_panel.visible:
+		return true
+	if is_instance_valid(_employee_recruitment_panel) and _employee_recruitment_panel.visible:
+		return true
+	if (
+		is_instance_valid(_furniture_management_panel)
+		and _furniture_management_panel.blocks_placement_input()
+	):
+		return true
+	if is_instance_valid(_save_dialog) and _save_dialog.visible:
+		return true
+	return not _furniture_placement_input_requested
+
+
+func _refresh_furniture_placement_input_state() -> void:
+	if not is_instance_valid(_furniture_placement_interaction):
+		return
+	var input_enabled: bool = (
+		_furniture_placement_input_requested
+		and not _is_furniture_placement_blocked_by_ui()
+	)
+	if is_instance_valid(_furniture_gameplay_controller):
+		_furniture_gameplay_controller.set_placement_input_enabled(input_enabled)
 	else:
-		_cooking_system.try_start_cooking()
+		_furniture_placement_interaction.set_input_enabled(input_enabled)
+	_refresh_furniture_management_input_state()
+
+
+func _refresh_furniture_management_input_state() -> void:
+	if not is_instance_valid(_furniture_move_interaction):
+		return
+	var input_enabled: bool = (
+		is_instance_valid(_furniture_management_panel)
+		and _furniture_management_panel.is_move_mode_active()
+		and not _is_furniture_placement_blocked_by_ui()
+	)
+	_furniture_move_interaction.set_input_enabled(input_enabled)
+
+
+func _on_furniture_button_pressed() -> void:
+	if _is_furniture_gameplay_suspended():
+		return
+
+	if _furniture_management_panel.visible:
+		_furniture_management_panel.close_panel()
+
+	if _furniture_store_panel.visible:
+		_furniture_store_panel.close_panel()
+		return
+
+	# Do not leave a stale placement preview active underneath the store.
+	cancel_furniture_placement()
+	_furniture_store_panel.open_panel()
+
+
+func _on_furniture_management_button_pressed() -> void:
+	if _is_furniture_gameplay_suspended():
+		return
+
+	if _furniture_management_panel.visible:
+		_furniture_management_panel.close_panel()
+		return
+
+	if _furniture_store_panel.visible:
+		_furniture_store_panel.close_panel()
+
+	cancel_furniture_placement()
+	_furniture_management_panel.open_panel()
+	_refresh_furniture_placement_input_state()
+	_refresh_furniture_management_input_state()
+
+
+func _configure_furniture_management_button_style() -> void:
+	_furniture_management_button.custom_minimum_size = Vector2(132, 36)
+	_furniture_management_button.focus_mode = Control.FOCUS_NONE
+	_furniture_management_button.text = "ATUR"
+	_furniture_management_button.add_theme_font_size_override("font_size", 12)
+
+	var normal_style := StyleBoxFlat.new()
+	normal_style.bg_color = Color("#667B4D")
+	normal_style.border_color = Color("#D6B477")
+	normal_style.set_border_width_all(2)
+	normal_style.set_corner_radius_all(0)
+	normal_style.content_margin_left = 10.0
+	normal_style.content_margin_right = 10.0
+	normal_style.content_margin_top = 5.0
+	normal_style.content_margin_bottom = 5.0
+
+	var hover_style := normal_style.duplicate() as StyleBoxFlat
+	hover_style.bg_color = Color("#788D5F")
+	hover_style.border_color = Color("#E8CB8D")
+
+	var pressed_style := normal_style.duplicate() as StyleBoxFlat
+	pressed_style.bg_color = Color("#4D603B")
+
+	_furniture_management_button.add_theme_stylebox_override("normal", normal_style)
+	_furniture_management_button.add_theme_stylebox_override("hover", hover_style)
+	_furniture_management_button.add_theme_stylebox_override("pressed", pressed_style)
+	_furniture_management_button.add_theme_color_override("font_color", Color("#F1E2BF"))
+	_furniture_management_button.add_theme_color_override("font_hover_color", Color("#FFF1CD"))
+
+
+
+
+func _on_furniture_store_placement_requested(furniture_id: String) -> void:
+	# The store emits this signal before it hides. Defer startup so the
+	# visibility gate has time to re-enable placement input after the panel closes.
+	call_deferred(
+		"_begin_furniture_placement_after_store_close",
+		furniture_id
+	)
+
+
+func _begin_furniture_placement_after_store_close(furniture_id: String) -> void:
+	if _is_furniture_gameplay_suspended():
+		return
+	if is_instance_valid(_furniture_store_panel) and _furniture_store_panel.visible:
+		return
+
+	_refresh_furniture_placement_input_state()
+	if not begin_furniture_placement(furniture_id):
+		push_warning(
+			"Could not begin furniture placement for '%s': %s"
+			% [
+				furniture_id,
+				_furniture_gameplay_controller.get_last_action_error()
+			]
+		)
+
+
+func _configure_furniture_button_style() -> void:
+	_furniture_button.custom_minimum_size = Vector2(180, 36)
+	_furniture_button.focus_mode = Control.FOCUS_NONE
+	_furniture_button.text = "FURNITUR"
+	_furniture_button.add_theme_font_size_override("font_size", 12)
+
+	var normal_style := StyleBoxFlat.new()
+	normal_style.bg_color = Color("#65432D")
+	normal_style.border_color = Color("#D6B477")
+	normal_style.set_border_width_all(2)
+	normal_style.set_corner_radius_all(0)
+	normal_style.content_margin_left = 10.0
+	normal_style.content_margin_right = 10.0
+	normal_style.content_margin_top = 5.0
+	normal_style.content_margin_bottom = 5.0
+
+	var hover_style := normal_style.duplicate() as StyleBoxFlat
+	hover_style.bg_color = Color("#795638")
+	hover_style.border_color = Color("#E8CB8D")
+
+	var pressed_style := normal_style.duplicate() as StyleBoxFlat
+	pressed_style.bg_color = Color("#493023")
+
+	_furniture_button.add_theme_stylebox_override("normal", normal_style)
+	_furniture_button.add_theme_stylebox_override("hover", hover_style)
+	_furniture_button.add_theme_stylebox_override("pressed", pressed_style)
+	_furniture_button.add_theme_color_override("font_color", Color("#F1E2BF"))
+	_furniture_button.add_theme_color_override("font_hover_color", Color("#FFF1CD"))
+
+
+func _on_business_button_pressed() -> void:
+	if _offline_modal_open or _background_suspended or _business_visual_transition_running:
+		return
+
+	if _furniture_management_panel.visible:
+		_furniture_management_panel.close_panel()
+
+	if _business_upgrade_panel.visible:
+		_business_upgrade_panel.close_panel()
+	else:
+		_business_upgrade_panel.open_panel()
+
+
+func _configure_business_button_style() -> void:
+	_business_button.custom_minimum_size = Vector2(142, 36)
+	_business_button.focus_mode = Control.FOCUS_NONE
+	_business_button.text = "BISNIS"
+	_business_button.add_theme_font_size_override("font_size", 12)
+
+	var normal_style := StyleBoxFlat.new()
+	normal_style.bg_color = Color("#65432D")
+	normal_style.border_color = Color("#D6B477")
+	normal_style.set_border_width_all(2)
+	normal_style.set_corner_radius_all(0)
+	normal_style.content_margin_left = 10.0
+	normal_style.content_margin_right = 10.0
+	normal_style.content_margin_top = 5.0
+	normal_style.content_margin_bottom = 5.0
+
+	var hover_style := normal_style.duplicate() as StyleBoxFlat
+	hover_style.bg_color = Color("#795638")
+	hover_style.border_color = Color("#E8CB8D")
+
+	var pressed_style := normal_style.duplicate() as StyleBoxFlat
+	pressed_style.bg_color = Color("#493023")
+
+	_business_button.add_theme_stylebox_override("normal", normal_style)
+	_business_button.add_theme_stylebox_override("hover", hover_style)
+	_business_button.add_theme_stylebox_override("pressed", pressed_style)
+	_business_button.add_theme_color_override("font_color", Color("#F1E2BF"))
+	_business_button.add_theme_color_override("font_hover_color", Color("#FFF1CD"))
+
+
+func _initialize_production_station_manager() -> bool:
+	if is_instance_valid(_production_station_manager):
+		return false
+
+	_production_station_manager = ProductionStationManager.new()
+	_production_station_manager.name = "ProductionStationManager"
+	add_child(_production_station_manager)
+
+	if not _production_station_manager.setup(PRODUCTION_STATION_RESOURCES):
+		push_error("Failed to initialize ProductionStationManager.")
+		_production_station_manager.queue_free()
+		_production_station_manager = null
+		return false
+
+	print(
+		"[PRODUCTION] Stations initialized: ",
+		_production_station_manager.get_station_ids()
+	)
+	return true
+
+
+func _initialize_production_order_coordinator() -> bool:
+	if _production_order_coordinator != null:
+		return false
+	if not is_instance_valid(_customer_system):
+		return false
+	if not is_instance_valid(_production_station_manager):
+		return false
+
+	var coordinator_script = preload(
+		"res://scripts/systems/production_order_coordinator.gd"
+	)
+	_production_order_coordinator = coordinator_script.new()
+	_production_order_coordinator.name = "ProductionOrderCoordinator"
+	add_child(_production_order_coordinator)
+
+	if not _production_order_coordinator.setup(
+		_customer_system,
+		_production_station_manager
+	):
+		push_error("Failed to initialize ProductionOrderCoordinator.")
+		_production_order_coordinator.queue_free()
+		_production_order_coordinator = null
+		return false
+
+	_automation_system.production_order_coordinator = (
+		_production_order_coordinator
+	)
+	print("[PRODUCTION] Customer orders connected to production stations.")
+	return true
+
+
+func _on_production_station_availability_changed(
+	station_id: String,
+	is_unlocked: bool
+) -> void:
+	if is_instance_valid(_product_menu_system):
+		_product_menu_system.set_station_available(
+			station_id,
+			is_unlocked
+		)
+
+
+func _on_production_station_progress_changed(
+	station_id: String,
+	progress: float
+) -> void:
+	if station_id == PRIMARY_PRODUCTION_STATION_ID:
+		_food_cart.set_cooking_progress(progress)
+
+
+func _on_production_station_cooking_state_changed(
+	station_id: String,
+	_is_cooking: bool
+) -> void:
+	if station_id == PRIMARY_PRODUCTION_STATION_ID:
+		var primary_station: ProductionStation = (
+			_production_station_manager.get_station(
+				PRIMARY_PRODUCTION_STATION_ID
+			)
+		)
+		_food_cart.set_cooking_active(
+			primary_station != null and primary_station.is_cooking()
+		)
+	_update_employee_working_visual()
+
+
+func _update_employee_working_visual() -> void:
+	if not is_instance_valid(_employee_visual):
+		return
+	if not is_instance_valid(_production_station_manager):
+		return
+	if not is_instance_valid(_employee_system):
+		return
+
+	# This visual represents one employee, so it follows that employee's
+	# single authoritative assignment rather than any active station.
+	var assigned_station_id: String = (
+		_employee_system.get_assigned_station_id()
+	)
+	var assigned_station_name: String = ""
+	var is_assigned_station_working: bool = false
+
+	if not assigned_station_id.is_empty():
+		var assigned_station: ProductionStation = (
+			_production_station_manager.get_station(assigned_station_id)
+		)
+		if assigned_station != null:
+			var station_data: ProductionStationData = (
+				assigned_station.get_station_data()
+			)
+			if station_data != null:
+				assigned_station_name = station_data.display_name
+			is_assigned_station_working = assigned_station.is_cooking()
+
+	_employee_visual.set_station_assignment(
+		assigned_station_id,
+		assigned_station_name
+	)
+
+	var employee_anchor: Node2D = _resolve_employee_station_anchor(
+		assigned_station_id
+	)
+	if employee_anchor != null:
+		_employee_visual.set_station_anchor(employee_anchor)
+
+	_employee_visual.set_working(
+		_employee_system.is_hired()
+		and is_assigned_station_working
+	)
+
+
+func _resolve_employee_station_anchor(
+	station_id: String
+) -> Node2D:
+	if station_id.is_empty():
+		return null
+
+	# Each active business visual stage owns the authoritative employee anchor
+	# for every supported production station. Level 1's drink anchor matches
+	# the existing EmployeeSpawn world position.
+	if _business_visual_stage_controller != null:
+		var stage_employee_anchor: Node2D = (
+			_business_visual_stage_controller.get_employee_anchor(station_id)
+		)
+		if stage_employee_anchor != null:
+			return stage_employee_anchor
+
+	# Keep the legacy marker as a safe fallback for the Level 1 cart.
+	if station_id == PRIMARY_PRODUCTION_STATION_ID:
+		return get_node_or_null(
+			"World/CartSpawn/EmployeeSpawn"
+		) as Node2D
+
+	# Later progression levels can instance additional station visuals. Each
+	# visual exposes its own stand point, allowing the same employee visual to
+	# move without hard-coding coordinates for every restaurant layout.
+	for visual_node in get_tree().get_nodes_in_group(
+		"production_station_visual"
+	):
+		var station_visual := visual_node as ProductionStationVisual
+		if station_visual == null:
+			continue
+		if station_visual.get_station_id() != station_id:
+			continue
+
+		return station_visual.get_employee_stand_point()
+
+	return null
+
+
+func _on_production_upgrade_purchased(_new_level: int) -> void:
+	_apply_production_upgrade_to_stations()
+
+
+func _apply_production_upgrade_to_stations() -> void:
+	if not is_instance_valid(_production_station_manager):
+		return
+
+	var multiplier: float = _upgrade_system.get_speed_multiplier()
+	for station_id in _production_station_manager.get_station_ids():
+		if not _production_station_manager.set_station_production_speed_multiplier(
+			station_id,
+			multiplier
+		):
+			push_warning(
+				"Could not apply production speed to station: %s" % station_id
+			)
+
+
+# Create one shared order generator and attach it to CustomerSystem.
+# This runs after SaveSession restores the player's active menu selection,
+# and before the visual queue spawns its first customer.
+func _initialize_customer_order_flow() -> bool:
+	if not is_instance_valid(_customer_system):
+		push_error("CustomerSystem is unavailable.")
+		return false
+
+	if not is_instance_valid(_product_menu_system):
+		push_error("ProductMenuSystem is unavailable.")
+		return false
+
+	_customer_order_system = CustomerOrderSystem.new()
+	_customer_order_system.name = "CustomerOrderSystem"
+	add_child(_customer_order_system)
+
+	if not _customer_order_system.setup(_product_menu_system):
+		push_error("Failed to initialize CustomerOrderSystem.")
+		_customer_order_system.queue_free()
+		_customer_order_system = null
+		return false
+
+	if not _customer_system.setup_order_system(_customer_order_system):
+		push_error("Failed to connect CustomerOrderSystem to CustomerSystem.")
+		_customer_order_system.queue_free()
+		_customer_order_system = null
+		return false
+
+	# Keep order details visible in development logs for F5 verification.
+	if OS.is_debug_build():
+		_customer_order_system.order_generated.connect(
+			_on_customer_order_generated
+		)
+		_customer_order_system.order_generation_failed.connect(
+			_on_customer_order_generation_failed
+		)
+
+	print("[ORDER] Product-based customer orders initialized.")
+	return true
+
+
+func _on_customer_order_generated(order: Dictionary) -> void:
+	print(
+		"[ORDER] Customer %d ordered %s | Rp %d | %.2f seconds" % [
+			int(order.get("customer_id", -1)),
+			str(order.get("product_name", "Unknown")),
+			int(order.get("sale_price", 0)),
+			float(order.get("cooking_duration", 0.0))
+		]
+	)
+
+
+func _on_customer_order_generation_failed(reason: String) -> void:
+	push_warning("[ORDER] Customer order generation failed: %s" % reason)
+
+
+func _on_food_cart_interaction_requested() -> void:
+	if not is_instance_valid(_production_station_manager):
+		return
+	if _production_order_coordinator == null:
+		return
+
+	# The current cart is the drink-counter interaction surface. Taps speed
+	# up its active order; when idle, a tap accepts the next customer order.
+	if _production_station_manager.accelerate_station(
+		PRIMARY_PRODUCTION_STATION_ID
+	):
+		return
+
+	var allowed_station_ids: Array[String] = [
+		PRIMARY_PRODUCTION_STATION_ID
+	]
+	await _production_order_coordinator.try_accept_next_customer_order(
+		allowed_station_ids
+	)
 
 
 func _on_upgrade_requested() -> void:
@@ -174,12 +1392,80 @@ func _on_upgrade_requested() -> void:
 		_upgrade_panel.show_panel()
 
 
+func _on_menu_button_pressed() -> void:
+	if _offline_modal_open or _background_suspended:
+		return
+
+	if _furniture_management_panel.visible:
+		_furniture_management_panel.close_panel()
+
+	if is_instance_valid(_menu_management_panel):
+		_menu_management_panel.open_panel()
+
+
+func _configure_menu_button_style() -> void:
+	_menu_button.custom_minimum_size = Vector2(128, 36)
+	_menu_button.focus_mode = Control.FOCUS_NONE
+
+	var normal_style := StyleBoxFlat.new()
+	normal_style.bg_color = Color("#65432D")
+	normal_style.border_color = Color("#D6B477")
+	normal_style.set_border_width_all(2)
+	normal_style.set_corner_radius_all(0)
+	normal_style.content_margin_left = 10.0
+	normal_style.content_margin_right = 10.0
+	normal_style.content_margin_top = 5.0
+	normal_style.content_margin_bottom = 5.0
+
+	var hover_style := normal_style.duplicate() as StyleBoxFlat
+	hover_style.bg_color = Color("#795638")
+	hover_style.border_color = Color("#E8CB8D")
+
+	var pressed_style := normal_style.duplicate() as StyleBoxFlat
+	pressed_style.bg_color = Color("#493023")
+
+	_menu_button.add_theme_stylebox_override(
+		"normal",
+		normal_style
+	)
+
+	_menu_button.add_theme_stylebox_override(
+		"hover",
+		hover_style
+	)
+
+	_menu_button.add_theme_stylebox_override(
+		"pressed",
+		pressed_style
+	)
+
+	_menu_button.add_theme_color_override(
+		"font_color",
+		Color("#F1E2BF")
+	)
+
+	_menu_button.add_theme_color_override(
+		"font_hover_color",
+		Color("#FFF1CD")
+	)
+
+	_menu_button.add_theme_font_size_override(
+		"font_size",
+		12
+	)
+
+
 func _on_employee_hired() -> void:
 	_employee_visual.set_hired(true)
+	_update_employee_working_visual()
 
-	_employee_visual.set_working(
-		_cooking_system.is_cooking()
-	)
+
+func _on_employee_assignment_changed(
+	_employee_id: String,
+	_previous_station_id: String,
+	_new_station_id: String
+) -> void:
+	_update_employee_working_visual()
 
 
 func _on_sale_completed(amount: int) -> void:
@@ -254,6 +1540,20 @@ func _on_save_failed(error: int) -> void:
 	)
 
 
+func _show_gameplay_initialization_issue(message: String) -> void:
+	_save_dialog = AcceptDialog.new()
+	_save_dialog.process_mode = Node.PROCESS_MODE_ALWAYS
+	_save_dialog.title = "Gagal Menyiapkan Gameplay"
+	_save_dialog.dialog_text = message
+	_save_dialog.ok_button_text = "Tutup Game"
+	_save_dialog.confirmed.connect(_quit_after_load_failure)
+	_save_dialog.canceled.connect(_quit_after_load_failure)
+	_save_dialog.visibility_changed.connect(_refresh_furniture_placement_input_state)
+	add_child(_save_dialog)
+	_save_dialog.popup_centered()
+	_refresh_furniture_placement_input_state()
+
+
 func _show_save_issue(
 	error: int,
 	startup_failure: bool
@@ -301,9 +1601,10 @@ func _show_save_issue(
 
 		_save_dialog.ok_button_text = "OK"
 
+	_save_dialog.visibility_changed.connect(_refresh_furniture_placement_input_state)
 	add_child(_save_dialog)
-
 	_save_dialog.popup_centered()
+	_refresh_furniture_placement_input_state()
 
 
 func _quit_after_load_failure() -> void:
@@ -338,6 +1639,7 @@ func _show_pending_offline_reward() -> void:
 	# Lock gameplay while the reward is available.
 	_previous_pause_state = get_tree().paused
 	_offline_modal_open = true
+	_refresh_furniture_placement_input_state()
 
 	get_tree().paused = true
 
@@ -379,6 +1681,7 @@ func _on_offline_claim_requested() -> void:
 	_offline_modal_open = false
 
 	get_tree().paused = _previous_pause_state
+	_refresh_furniture_placement_input_state()
 
 	print("[OFFLINE] Gameplay resumed.")
 
@@ -392,6 +1695,7 @@ func _on_application_suspended() -> void:
 		return
 
 	_background_suspended = true
+	_refresh_furniture_placement_input_state()
 
 	_background_previous_pause = (
 		get_tree().paused
@@ -466,6 +1770,7 @@ func _on_application_resumed() -> void:
 		return
 
 	get_tree().paused = previous_pause
+	_refresh_furniture_placement_input_state()
 
 	# Display a persisted reward when available.
 	_show_pending_offline_reward()

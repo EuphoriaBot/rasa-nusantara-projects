@@ -1,0 +1,134 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/visuals/business_visual_stage.gd" id="1_script"]
+
+[node name="BusinessStageStreetWarung" type="Node2D"]
+script = ExtResource("1_script")
+visual_stage_id = "street_warung"
+business_level = 2
+display_name = "Warung Tenda"
+footprint_size = Vector2(960, 575)
+
+[node name="StageVisual" type="Node2D" parent="."]
+
+[node name="Ground" type="Polygon2D" parent="StageVisual"]
+color = Color(0.57, 0.65, 0.48, 1)
+polygon = PackedVector2Array(-2000, -2000, 2000, -2000, 2000, 2000, -2000, 2000)
+
+[node name="Road" type="Polygon2D" parent="StageVisual"]
+color = Color(0.59, 0.57, 0.54, 1)
+polygon = PackedVector2Array(-2000, 260, 2000, 260, 2000, 350, -2000, 350)
+
+[node name="Sidewalk" type="Polygon2D" parent="StageVisual"]
+color = Color(0.78, 0.74, 0.66, 1)
+polygon = PackedVector2Array(-2000, 235, 2000, 235, 2000, 260, -2000, 260)
+
+[node name="Foundation" type="Polygon2D" parent="StageVisual"]
+color = Color(0.48, 0.37, 0.27, 1)
+polygon = PackedVector2Array(-480, -270, 480, -270, 480, 205, -480, 205)
+
+[node name="Floor" type="Polygon2D" parent="StageVisual"]
+color = Color(0.88, 0.78, 0.63, 1)
+polygon = PackedVector2Array(-465, -255, 465, -255, 465, 190, -465, 190)
+
+[node name="FloorInset" type="Polygon2D" parent="StageVisual"]
+color = Color(0.91, 0.83, 0.70, 1)
+polygon = PackedVector2Array(-430, -225, 430, -225, 430, 165, -430, 165)
+
+[node name="RearAwningBand" type="Polygon2D" parent="StageVisual"]
+z_index = 2
+color = Color(0.70, 0.18, 0.16, 1)
+polygon = PackedVector2Array(-480, -345, 480, -345, 480, -285, -480, -285)
+
+[node name="AwningStripe1" type="Polygon2D" parent="StageVisual"]
+z_index = 3
+color = Color(0.94, 0.85, 0.68, 1)
+polygon = PackedVector2Array(-360, -345, -260, -345, -260, -285, -360, -285)
+
+[node name="AwningStripe2" type="Polygon2D" parent="StageVisual"]
+z_index = 3
+color = Color(0.94, 0.85, 0.68, 1)
+polygon = PackedVector2Array(-160, -345, -60, -345, -60, -285, -160, -285)
+
+[node name="AwningStripe3" type="Polygon2D" parent="StageVisual"]
+z_index = 3
+color = Color(0.94, 0.85, 0.68, 1)
+polygon = PackedVector2Array(40, -345, 140, -345, 140, -285, 40, -285)
+
+[node name="AwningStripe4" type="Polygon2D" parent="StageVisual"]
+z_index = 3
+color = Color(0.94, 0.85, 0.68, 1)
+polygon = PackedVector2Array(240, -345, 340, -345, 340, -285, 240, -285)
+
+[node name="BackRail" type="Polygon2D" parent="StageVisual"]
+color = Color(0.42, 0.28, 0.19, 1)
+polygon = PackedVector2Array(-465, -278, 465, -278, 465, -260, -465, -260)
+
+[node name="LeftPost" type="Polygon2D" parent="StageVisual"]
+color = Color(0.40, 0.27, 0.18, 1)
+polygon = PackedVector2Array(-465, -285, -445, -285, -445, 180, -465, 180)
+
+[node name="RightPost" type="Polygon2D" parent="StageVisual"]
+color = Color(0.40, 0.27, 0.18, 1)
+polygon = PackedVector2Array(445, -285, 465, -285, 465, 180, 445, 180)
+
+[node name="FrontPostLeft" type="Polygon2D" parent="StageVisual"]
+color = Color(0.40, 0.27, 0.18, 1)
+polygon = PackedVector2Array(-465, 155, -445, 155, -445, 190, -465, 190)
+
+[node name="FrontPostRight" type="Polygon2D" parent="StageVisual"]
+color = Color(0.40, 0.27, 0.18, 1)
+polygon = PackedVector2Array(445, 155, 465, 155, 465, 190, 445, 190)
+
+[node name="EntranceMat" type="Polygon2D" parent="StageVisual"]
+color = Color(0.59, 0.39, 0.26, 1)
+polygon = PackedVector2Array(-75, 190, 75, 190, 75, 226, -75, 226)
+
+[node name="ShopSign" type="Polygon2D" parent="StageVisual"]
+color = Color(0.39, 0.25, 0.17, 1)
+polygon = PackedVector2Array(-190, -375, 190, -375, 190, -345, -190, -345)
+
+[node name="ShopName" type="Label" parent="StageVisual"]
+offset_left = -190.0
+offset_top = -375.0
+offset_right = 190.0
+offset_bottom = -345.0
+mouse_filter = 2
+text = "WARUNG TENDA"
+horizontal_alignment = 1
+vertical_alignment = 1
+theme_override_colors/font_color = Color(1, 0.94, 0.80, 1)
+theme_override_font_sizes/font_size = 22
+
+[node name="Anchors" type="Node2D" parent="."]
+
+[node name="CustomerEntrance" type="Marker2D" parent="Anchors"]
+position = Vector2(0, 215)
+
+[node name="StationAnchors" type="Node2D" parent="Anchors"]
+
+[node name="DrinkCounter" type="Marker2D" parent="Anchors/StationAnchors"]
+position = Vector2(0, -80)
+
+[node name="Fryer" type="Marker2D" parent="Anchors/StationAnchors"]
+position = Vector2(-300, -70)
+
+[node name="Stove" type="Marker2D" parent="Anchors/StationAnchors"]
+position = Vector2(300, -70)
+
+[node name="BoilingPot" type="Marker2D" parent="Anchors/StationAnchors"]
+position = Vector2(0, -205)
+
+[node name="EmployeeAnchors" type="Node2D" parent="Anchors"]
+
+[node name="DrinkCounter" type="Marker2D" parent="Anchors/EmployeeAnchors"]
+position = Vector2(-75, -122)
+
+[node name="Fryer" type="Marker2D" parent="Anchors/EmployeeAnchors"]
+position = Vector2(-355, -112)
+
+[node name="Stove" type="Marker2D" parent="Anchors/EmployeeAnchors"]
+position = Vector2(355, -112)
+
+[node name="BoilingPot" type="Marker2D" parent="Anchors/EmployeeAnchors"]
+position = Vector2(-75, -247)

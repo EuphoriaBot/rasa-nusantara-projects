@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="FurnitureData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/furniture_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/furniture/icons/small_dining_table.png" id="2_icon"]
+[ext_resource type="PackedScene" path="res://scenes/furniture/visuals/small_dining_table.tscn" id="3_visual"]
+
+[resource]
+script = ExtResource("1")
+furniture_id = "small_dining_table"
+display_name = "Meja Makan Kecil"
+category = "dining_table"
+description = "Meja ringkas untuk dua pelanggan."
+purchase_cost = 30000
+resale_value = 15000
+footprint_cells = Vector2i(2, 1)
+can_rotate = true
+required_business_level = 2
+max_owned_count = 10
+display_order = 20
+seating_capacity = 2
+style_tags = Array[String](["wood", "compact", "dining"])
+icon = ExtResource("2_icon")
+visual_scene = ExtResource("3_visual")

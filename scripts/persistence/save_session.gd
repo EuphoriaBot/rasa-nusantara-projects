@@ -13,6 +13,10 @@ var autosave_interval: float = AUTOSAVE_INTERVAL
 # Dependencies
 var _upgrade_system: UpgradeSystem
 var _employee_system: EmployeeSystem
+var _product_unlock_system: ProductUnlockSystem
+var _product_menu_system: ProductMenuSystem
+var _furniture_inventory_system: FurnitureInventorySystem
+var _furniture_placement_system: FurniturePlacementSystem
 
 # Runtime state
 var _save_path: String = SaveManager.SAVE_PATH
@@ -23,6 +27,7 @@ var _active: bool = false
 var _important_save_queued: bool = false
 
 var _transaction_in_progress: bool = false
+var _suppress_furniture_saves: bool = false
 
 var _last_error: Error = OK
 var _autosave_timer: Timer
@@ -55,12 +60,193 @@ func has_pending_offline_reward() -> bool:
 	return not get_pending_offline_reward().is_empty()
 
 
+# Furniture inventory depends on the active restaurant layout, which is only
+# available after the saved business level has been restored. Main gameplay can
+# attach it after the runtime layout and placement systems are initialized.
+func attach_furniture_inventory_system(
+	furniture_inventory_system: FurnitureInventorySystem
+) -> Error:
+	if not _active:
+		return ERR_UNCONFIGURED
+	if _furniture_inventory_system != null:
+		return ERR_ALREADY_IN_USE
+	if (
+		furniture_inventory_system == null
+		or not furniture_inventory_system.is_initialized()
+	):
+		return ERR_UNCONFIGURED
+
+	var furniture_data: Variant = _base_snapshot.get("furniture", {})
+	if typeof(furniture_data) != TYPE_DICTIONARY:
+		return ERR_INVALID_DATA
+	var owned_counts: Variant = furniture_data.get("owned_counts", {})
+	if not furniture_inventory_system.can_restore_owned_counts(owned_counts):
+		push_error(
+			"[SAVE] Furniture inventory snapshot was rejected: "
+			+ furniture_inventory_system.get_last_rejection_reason()
+		)
+		return ERR_INVALID_DATA
+	if not furniture_inventory_system.restore_owned_counts(owned_counts):
+		push_error(
+			"[SAVE] Furniture inventory restoration failed: "
+			+ furniture_inventory_system.get_last_rejection_reason()
+		)
+		return ERR_INVALID_DATA
+
+	_furniture_inventory_system = furniture_inventory_system
+	var ownership_callback: Callable = Callable(
+		self,
+		"_on_furniture_ownership_changed"
+	)
+	if not _furniture_inventory_system.ownership_changed.is_connected(
+		ownership_callback
+	):
+		var connect_error: Error = (
+			_furniture_inventory_system.ownership_changed.connect(
+				ownership_callback
+			) as Error
+		)
+		if connect_error != OK:
+			_furniture_inventory_system = null
+			return connect_error
+
+	# Normalize the save to include every current catalog ID and ensure the
+	# newly attached runtime inventory is represented in the authoritative file.
+	var save_error: Error = save_now()
+	if save_error != OK:
+		if _furniture_inventory_system.ownership_changed.is_connected(
+			ownership_callback
+		):
+			_furniture_inventory_system.ownership_changed.disconnect(
+				ownership_callback
+			)
+		_furniture_inventory_system = null
+		return save_error
+
+	print("[SAVE] Furniture inventory attached to the active session.")
+	return OK
+
+
+func has_furniture_inventory_system() -> bool:
+	return (
+		_active
+		and is_instance_valid(_furniture_inventory_system)
+		and _furniture_inventory_system.is_initialized()
+	)
+
+
+# Attach placements only after the furniture visual manager is initialized.
+# Restoring placements emits the normal placement signals so occupancy,
+# inventory stock, and the visual manager all rebuild through their existing APIs.
+func attach_furniture_placement_system(
+	furniture_placement_system: FurniturePlacementSystem
+) -> Error:
+	if not _active:
+		return ERR_UNCONFIGURED
+	if _furniture_placement_system != null:
+		return ERR_ALREADY_IN_USE
+	if not has_furniture_inventory_system():
+		return ERR_UNCONFIGURED
+	if (
+		furniture_placement_system == null
+		or not furniture_placement_system.is_initialized()
+		or not furniture_placement_system.has_method("restore_placements")
+		or not furniture_placement_system.has_method("get_placement_snapshot")
+	):
+		return ERR_UNCONFIGURED
+
+	var furniture_data: Variant = _base_snapshot.get("furniture", {})
+	if typeof(furniture_data) != TYPE_DICTIONARY:
+		return ERR_INVALID_DATA
+	var placements: Variant = furniture_data.get("placements", [])
+	if typeof(placements) != TYPE_ARRAY:
+		return ERR_INVALID_DATA
+
+	_suppress_furniture_saves = true
+	var restored: bool = furniture_placement_system.restore_placements(placements)
+	_suppress_furniture_saves = false
+	if not restored:
+		push_error("[SAVE] Furniture placement snapshot was rejected by the runtime placement system.")
+		return ERR_INVALID_DATA
+
+	_furniture_placement_system = furniture_placement_system
+	var placed_callback: Callable = Callable(self, "_on_furniture_placement_placed")
+	var moved_callback: Callable = Callable(self, "_on_furniture_placement_moved")
+	var removed_callback: Callable = Callable(self, "_on_furniture_placement_removed")
+	var connected_callbacks: Array[Dictionary] = []
+	var connections: Array[Dictionary] = [
+		{"signal": "furniture_placed", "callback": placed_callback},
+		{"signal": "furniture_moved", "callback": moved_callback},
+		{"signal": "furniture_removed", "callback": removed_callback}
+	]
+	for connection in connections:
+		var signal_name: String = str(connection["signal"])
+		var callback: Callable = connection["callback"]
+		if not _furniture_placement_system.has_signal(signal_name):
+			_disconnect_furniture_placement_callbacks(connected_callbacks)
+			_furniture_placement_system = null
+			_suppress_furniture_saves = true
+			for placement_id in furniture_placement_system.get_placement_ids():
+				furniture_placement_system.remove_placement(placement_id)
+			_suppress_furniture_saves = false
+			return ERR_UNCONFIGURED
+		if not _furniture_placement_system.is_connected(signal_name, callback):
+			var connect_error: Error = (
+				_furniture_placement_system.connect(signal_name, callback) as Error
+			)
+			if connect_error != OK:
+				_disconnect_furniture_placement_callbacks(connected_callbacks)
+				_furniture_placement_system = null
+				_suppress_furniture_saves = true
+				for placement_id in furniture_placement_system.get_placement_ids():
+					furniture_placement_system.remove_placement(placement_id)
+				_suppress_furniture_saves = false
+				return connect_error
+			connected_callbacks.append(connection)
+
+	var save_error: Error = save_now()
+	if save_error != OK:
+		_disconnect_furniture_placement_callbacks(connected_callbacks)
+		_furniture_placement_system = null
+		_suppress_furniture_saves = true
+		for placement_id in furniture_placement_system.get_placement_ids():
+			furniture_placement_system.remove_placement(placement_id)
+		_suppress_furniture_saves = false
+		return save_error
+
+	print("[SAVE] Furniture placements attached to the active session.")
+	return OK
+
+
+func has_furniture_placement_system() -> bool:
+	return (
+		_active
+		and is_instance_valid(_furniture_placement_system)
+		and _furniture_placement_system.is_initialized()
+	)
+
+
+func _disconnect_furniture_placement_callbacks(
+	connections: Array[Dictionary]
+) -> void:
+	if not is_instance_valid(_furniture_placement_system):
+		return
+	for connection in connections:
+		var signal_name: String = str(connection.get("signal", ""))
+		var callback: Callable = connection.get("callback", Callable())
+		if not signal_name.is_empty() and _furniture_placement_system.is_connected(signal_name, callback):
+			_furniture_placement_system.disconnect(signal_name, callback)
+
+
 # Session initialization
 func start_session(
 	upgrade_system: UpgradeSystem,
 	employee_system: EmployeeSystem,
 	path: String = SaveManager.SAVE_PATH,
-	cooking_system: CookingSystem = null
+	cooking_system: CookingSystem = null,
+	product_unlock_system: ProductUnlockSystem = null,
+	product_menu_system: ProductMenuSystem = null,
+	furniture_inventory_system: FurnitureInventorySystem = null
 ) -> Error:
 
 	if _started:
@@ -74,8 +260,32 @@ func start_session(
 	):
 		return ERR_UNCONFIGURED
 
+	# Product persistence is optional for legacy/test callers, but both
+	# systems must be supplied together and initialized before the session.
+	if (
+		(product_unlock_system == null)
+		!= (product_menu_system == null)
+	):
+		return ERR_INVALID_PARAMETER
+
+	if product_unlock_system != null:
+		if (
+			not product_unlock_system.is_initialized()
+			or not product_menu_system.is_initialized()
+		):
+			return ERR_UNCONFIGURED
+
+	if (
+		furniture_inventory_system != null
+		and not furniture_inventory_system.is_initialized()
+	):
+		return ERR_UNCONFIGURED
+
 	_upgrade_system = upgrade_system
 	_employee_system = employee_system
+	_product_unlock_system = product_unlock_system
+	_product_menu_system = product_menu_system
+	_furniture_inventory_system = furniture_inventory_system
 	_save_path = path
 
 	# Load or recover existing progression.
@@ -150,29 +360,91 @@ func start_session(
 	return OK
 
 
-# Progress restoration
-func _restore_progress(
-	snapshot: Dictionary
-) -> bool:
+func _restore_progress(snapshot: Dictionary) -> bool:
+	var validation_error: String = _get_restore_validation_error(snapshot)
 
-	if not _can_restore_progress(snapshot):
+	if not validation_error.is_empty():
+		push_error(
+			"[SAVE][RESTORE] Validation failed: " + validation_error
+		)
 		return false
 
-	# Restore without purchase transactions.
-	if not _upgrade_system.restore_upgrade_progress(
-		snapshot
-	):
+	if not _upgrade_system.restore_upgrade_progress(snapshot):
+		push_error("[SAVE][RESTORE] Upgrade restoration failed.")
 		return false
 
-	if not _employee_system.restore_employee_progress(
-		snapshot
-	):
+	if not _employee_system.restore_employee_progress(snapshot):
+		push_error("[SAVE][RESTORE] Employee restoration failed.")
 		return false
+
+	if _product_unlock_system != null:
+		if not _product_unlock_system.restore_product_progress(snapshot):
+			push_error("[SAVE][RESTORE] Product unlock restoration failed.")
+			return false
+
+	if _product_menu_system != null:
+		if not _product_menu_system.restore_menu_progress(snapshot):
+			push_error("[SAVE][RESTORE] Product menu restoration failed.")
+			return false
+
+	if _furniture_inventory_system != null:
+		var furniture_data: Dictionary = snapshot.get("furniture", {})
+		var owned_counts: Dictionary = furniture_data.get("owned_counts", {})
+		if not _furniture_inventory_system.restore_owned_counts(owned_counts):
+			push_error(
+				"[SAVE][RESTORE] Furniture inventory restoration failed. Reason: "
+				+ _furniture_inventory_system.get_last_rejection_reason()
+			)
+			return false
 
 	if not GameState.restore_economy_progress(snapshot):
+		push_error("[SAVE][RESTORE] Economy restoration failed.")
 		return false
 
 	return true
+
+
+func _get_restore_validation_error(snapshot: Dictionary) -> String:
+	var save_error: String = SaveData.validate(snapshot)
+
+	if not save_error.is_empty():
+		return "SaveData: " + save_error
+
+	var offline_data: Dictionary = OfflineRewardPersistence.read(snapshot)
+
+	if offline_data["error"] != OK:
+		return "Offline reward data: " + error_string(offline_data["error"])
+
+	if _upgrade_system == null:
+		return "UpgradeSystem dependency is missing."
+
+	if not _upgrade_system.can_restore_upgrade_progress(snapshot):
+		return "Upgrade progression rejected. Check whether cooking is active."
+
+	if _employee_system == null:
+		return "EmployeeSystem dependency is missing."
+
+	if not _employee_system.can_restore_employee_progress(snapshot):
+		return "Employee progression rejected."
+
+	if _product_unlock_system != null:
+		if not _product_unlock_system.can_restore_product_progress(snapshot):
+			return "Product unlock progression rejected."
+
+	if _product_menu_system != null:
+		if not _product_menu_system.can_restore_menu_progress(snapshot):
+			return "Product menu progression rejected."
+
+	if _furniture_inventory_system != null:
+		var furniture_data: Dictionary = snapshot.get("furniture", {})
+		var owned_counts: Dictionary = furniture_data.get("owned_counts", {})
+		if not _furniture_inventory_system.can_restore_owned_counts(owned_counts):
+			return (
+				"Furniture inventory rejected: "
+				+ _furniture_inventory_system.get_last_rejection_reason()
+			)
+
+	return ""
 
 
 # Progress capture
@@ -199,6 +471,41 @@ func capture_progress() -> Dictionary:
 	snapshot = _employee_system.capture_employee_progress(
 		snapshot
 	)
+
+	if snapshot.is_empty():
+		return {}
+
+	if _product_unlock_system != null:
+		snapshot = _product_unlock_system.capture_product_progress(
+			snapshot
+		)
+
+		if snapshot.is_empty():
+			return {}
+
+	if _product_menu_system != null:
+		snapshot = _product_menu_system.capture_menu_progress(
+			snapshot
+		)
+
+		if snapshot.is_empty():
+			return {}
+
+	var furniture_snapshot: Dictionary = snapshot.get("furniture", {}).duplicate(true)
+	if _furniture_inventory_system != null:
+		var owned_counts: Dictionary = (
+			_furniture_inventory_system.get_owned_counts_snapshot()
+		)
+		if owned_counts.is_empty():
+			return {}
+		furniture_snapshot["owned_counts"] = owned_counts
+	if _furniture_placement_system != null:
+		furniture_snapshot["placements"] = (
+			_furniture_placement_system.get_placement_snapshot()
+		)
+	if not furniture_snapshot.has("placements"):
+		furniture_snapshot["placements"] = []
+	snapshot["furniture"] = furniture_snapshot
 
 	if not SaveData.is_valid(snapshot):
 		return {}
@@ -443,6 +750,72 @@ func _commit_snapshot(
 	return OK
 
 
+# Commit a business-level purchase as one persisted economy transaction.
+# Runtime money and level are rolled back if the save cannot be committed.
+func commit_business_level_upgrade(
+	expected_current_level: int,
+	target_level: int,
+	cost: int,
+	required_total_earnings: int
+) -> Error:
+	if not _active:
+		return ERR_UNCONFIGURED
+	if _transaction_in_progress:
+		return ERR_BUSY
+	if (
+		expected_current_level != GameState.get_warung_level()
+		or target_level != expected_current_level + 1
+		or cost <= 0
+		or required_total_earnings <= 0
+	):
+		return ERR_INVALID_PARAMETER
+	if GameState.get_total_earnings() < required_total_earnings:
+		return ERR_INVALID_PARAMETER
+	if not GameState.can_afford(cost):
+		return ERR_INVALID_PARAMETER
+
+	var previous_snapshot: Dictionary = capture_progress()
+	if previous_snapshot.is_empty():
+		return ERR_INVALID_DATA
+
+	_transaction_in_progress = true
+
+	if not GameState.spend_money(cost):
+		_transaction_in_progress = false
+		return ERR_INVALID_PARAMETER
+
+	if not GameState.try_advance_business_level(
+		expected_current_level,
+		target_level
+	):
+		GameState.restore_economy_progress(previous_snapshot)
+		_transaction_in_progress = false
+		return ERR_INVALID_PARAMETER
+
+	var candidate: Dictionary = capture_progress()
+	if candidate.is_empty():
+		GameState.restore_economy_progress(previous_snapshot)
+		_transaction_in_progress = false
+		return ERR_INVALID_DATA
+
+	var save_error: Error = _commit_snapshot(candidate)
+	if save_error != OK:
+		GameState.restore_economy_progress(previous_snapshot)
+
+	_transaction_in_progress = false
+
+	if save_error != OK:
+		return _report_save_error(save_error)
+
+	print(
+		"[BUSINESS] Business upgraded to level ",
+		target_level,
+		". Remaining balance: Rp ",
+		GameState.get_money()
+	)
+	return OK
+
+
 # Save operation
 func save_now() -> Error:
 	if not _active:
@@ -495,13 +868,43 @@ func _on_autosave_timeout() -> void:
 
 # Important gameplay events
 func _connect_gameplay_signals() -> void:
-	_upgrade_system.upgrade_purchased.connect(
+	if not _upgrade_system.upgrade_purchased.is_connected(
 		_on_upgrade_purchased
-	)
+	):
+		_upgrade_system.upgrade_purchased.connect(
+			_on_upgrade_purchased
+		)
 
-	_employee_system.employee_hired.connect(
+	if not _employee_system.employee_hired.is_connected(
 		_on_employee_hired
-	)
+	):
+		_employee_system.employee_hired.connect(
+			_on_employee_hired
+		)
+
+	if _product_unlock_system != null:
+		if not _product_unlock_system.product_unlocked.is_connected(
+			_on_product_unlocked
+		):
+			_product_unlock_system.product_unlocked.connect(
+				_on_product_unlocked
+			)
+
+	if _product_menu_system != null:
+		if not _product_menu_system.menu_changed.is_connected(
+			_on_menu_changed
+		):
+			_product_menu_system.menu_changed.connect(
+				_on_menu_changed
+			)
+
+	if _furniture_inventory_system != null:
+		if not _furniture_inventory_system.ownership_changed.is_connected(
+			_on_furniture_ownership_changed
+		):
+			_furniture_inventory_system.ownership_changed.connect(
+				_on_furniture_ownership_changed
+			)
 
 
 func _on_upgrade_purchased(
@@ -512,6 +915,55 @@ func _on_upgrade_purchased(
 
 
 func _on_employee_hired() -> void:
+	_queue_important_save()
+
+
+func _on_product_unlocked(
+	_product_id: String,
+	_remaining_balance: int
+) -> void:
+	_queue_important_save()
+
+
+func _on_menu_changed(
+	_active_product_ids: Array[String]
+) -> void:
+	_queue_important_save()
+
+
+func _on_furniture_ownership_changed(
+	_furniture_id: String,
+	_total_owned_count: int,
+	_available_owned_count: int
+) -> void:
+	if _suppress_furniture_saves:
+		return
+	_queue_important_save()
+
+
+func _on_furniture_placement_placed(
+	_placement_id: String,
+	_furniture_id: String,
+	_top_left_cell: Vector2i,
+	_footprint_cells: Vector2i,
+	_rotation_degrees: int
+) -> void:
+	_queue_important_save()
+
+
+func _on_furniture_placement_moved(
+	_placement_id: String,
+	_furniture_id: String,
+	_previous_top_left_cell: Vector2i,
+	_new_top_left_cell: Vector2i
+) -> void:
+	_queue_important_save()
+
+
+func _on_furniture_placement_removed(
+	_placement_id: String,
+	_furniture_id: String
+) -> void:
 	_queue_important_save()
 
 
@@ -551,32 +1003,8 @@ func _report_save_error(
 
 	return error
 
-
-func _can_restore_progress(
-	snapshot: Dictionary
-) -> bool:
-
-	if not SaveData.is_valid(snapshot):
-		return false
-
-	var offline_data: Dictionary = (
-		OfflineRewardPersistence.read(snapshot)
-	)
-
-	if offline_data["error"] != OK:
-		return false
-
-	if not _upgrade_system.can_restore_upgrade_progress(
-		snapshot
-	):
-		return false
-
-	if not _employee_system.can_restore_employee_progress(
-		snapshot
-	):
-		return false
-
-	return true
+func _can_restore_progress(snapshot: Dictionary) -> bool:
+	return _get_restore_validation_error(snapshot).is_empty()
 
 
 # Process offline earnings when the application

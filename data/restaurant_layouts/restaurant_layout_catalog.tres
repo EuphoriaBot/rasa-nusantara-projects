@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="RestaurantLayoutCatalog" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/restaurant_layout_catalog.gd" id="1_catalog_script"]
+[ext_resource type="Script" path="res://scripts/data/restaurant_layout_profile_data.gd" id="2_profile_script"]
+[ext_resource type="Resource" path="res://data/restaurant_layouts/cart.tres" id="3_cart"]
+[ext_resource type="Resource" path="res://data/restaurant_layouts/street_warung.tres" id="4_street"]
+[ext_resource type="Resource" path="res://data/restaurant_layouts/warung.tres" id="5_warung"]
+[ext_resource type="Resource" path="res://data/restaurant_layouts/restaurant.tres" id="6_restaurant"]
+[ext_resource type="Resource" path="res://data/restaurant_layouts/premium_restaurant.tres" id="7_premium"]
+
+[resource]
+script = ExtResource("1_catalog_script")
+profiles = Array[ExtResource("2_profile_script")]([ExtResource("3_cart"), ExtResource("4_street"), ExtResource("5_warung"), ExtResource("6_restaurant"), ExtResource("7_premium")])

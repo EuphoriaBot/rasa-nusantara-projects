@@ -2,7 +2,6 @@
 
 [ext_resource type="Script" uid="uid://es3jttu0adee" path="res://scenes/main/main.gd" id="1_6q06x"]
 [ext_resource type="Script" uid="uid://b1h665juw48v6" path="res://scripts/ui/hud.gd" id="1_hyk8p"]
-[ext_resource type="PackedScene" path="res://scenes/world/kiosk_environment.tscn" id="2_7smn1"]
 [ext_resource type="PackedScene" uid="uid://uwepe72t6v43" path="res://scenes/customers/customer_system.tscn" id="2_iuonh"]
 [ext_resource type="PackedScene" uid="uid://cjk0ey4401cv4" path="res://scenes/warung/food_cart.tscn" id="2_l3cfh"]
 [ext_resource type="PackedScene" uid="uid://bwob1u76ukb2v" path="res://scenes/employees/employee_visual.tscn" id="4_7smn1"]
@@ -17,13 +16,18 @@
 [ext_resource type="Script" uid="uid://bb5juhlif03ff" path="res://scripts/systems/employee_system.gd" id="10_ouso4"]
 [ext_resource type="Resource" uid="uid://tr3ow2hq6xy1" path="res://data/employees/mas_joko.tres" id="11_blune"]
 [ext_resource type="Script" uid="uid://c5fv544eoysd5" path="res://scripts/systems/automation_system.gd" id="12_blune"]
+[ext_resource type="PackedScene" path="res://scenes/ui/menu_management_panel.tscn" id="13_menu"]
+[ext_resource type="PackedScene" path="res://scenes/ui/business_upgrade_panel.tscn" id="14_business"]
+[ext_resource type="PackedScene" path="res://scenes/ui/furniture_store_panel.tscn" id="15_furniture_store"]
+[ext_resource type="PackedScene" path="res://scenes/ui/furniture_placement_mode_panel.tscn" id="16_placement_mode"]
+[ext_resource type="PackedScene" path="res://scenes/ui/furniture_management_panel.tscn" id="17_management"]
 
 [node name="Main" type="Node" unique_id=989391573]
 script = ExtResource("1_6q06x")
 
 [node name="World" type="Node2D" parent="." unique_id=1777404802]
 
-[node name="Environment" parent="World" unique_id=1629254018 instance=ExtResource("2_7smn1")]
+[node name="Environment" type="Node2D" parent="World" unique_id=1629254018]
 
 [node name="Camera2D" type="Camera2D" parent="World" unique_id=257457482]
 
@@ -112,8 +116,77 @@ anchors_preset = 6
 
 [node name="EmployeeRecruitment" parent="UI" unique_id=2093337313 instance=ExtResource("6_th5th")]
 
+[node name="MenuButton" type="Button" parent="UI" unique_id=1766612433]
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -148.0
+offset_top = -52.0
+offset_right = -20.0
+offset_bottom = -16.0
+grow_horizontal = 0
+grow_vertical = 0
+text = "BUKU MENU"
+
+[node name="BusinessButton" type="Button" parent="UI" unique_id=648281718]
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -300.0
+offset_top = -52.0
+offset_right = -158.0
+offset_bottom = -16.0
+grow_horizontal = 0
+grow_vertical = 0
+focus_mode = 0
+text = "BISNIS"
+
+[node name="FurnitureButton" type="Button" parent="UI" unique_id=987650321]
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -492.0
+offset_top = -52.0
+offset_right = -310.0
+offset_bottom = -16.0
+grow_horizontal = 0
+grow_vertical = 0
+focus_mode = 0
+text = "FURNITUR"
+
 [node name="WelcomeBackPanel" parent="UI" unique_id=1987352268 instance=ExtResource("10_nvumn")]
 process_mode = 3
+
+[node name="MenuManagementPanel" parent="UI" unique_id=1991737774 instance=ExtResource("13_menu")]
+
+[node name="BusinessUpgradePanel" parent="UI" unique_id=1498001498 instance=ExtResource("14_business")]
+
+[node name="FurnitureStorePanel" parent="UI" unique_id=148440433 instance=ExtResource("15_furniture_store")]
+
+[node name="FurniturePlacementModePanel" parent="UI" unique_id=1763416992 instance=ExtResource("16_placement_mode")]
+
+[node name="FurnitureManagementButton" type="Button" parent="UI" unique_id=387372232]
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -632.0
+offset_top = -52.0
+offset_right = -500.0
+offset_bottom = -16.0
+grow_horizontal = 0
+grow_vertical = 0
+focus_mode = 0
+text = "ATUR"
+
+[node name="FurnitureManagementPanel" parent="UI" unique_id=1685918477 instance=ExtResource("17_management")]
 
 [node name="CustomerSystem" parent="." unique_id=1991368676 instance=ExtResource("2_iuonh")]
 

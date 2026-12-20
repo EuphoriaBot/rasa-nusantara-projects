@@ -185,31 +185,30 @@ static func load_game(
 			"Invalid JSON: " + parser.get_error_message()
 		)
 
-	# Validate the parsed data.
-	var parsed: Variant = parser.data
+	# Migrate supported legacy saves before exposing progression.
+	# SaveData.migrate returns an independent, validated snapshot.
+	var migration: Dictionary = SaveData.migrate(parser.data)
 
-	var validation_error: String = (
-		SaveData.validate(parsed)
-	)
-
-	if not validation_error.is_empty():
-		var validation_code: Error = ERR_INVALID_DATA
-
-		if validation_error == "Unsupported schema version.":
-			validation_code = ERR_FILE_UNRECOGNIZED
-
+	if migration["error"] != OK:
 		return _make_result(
-			validation_code,
+			migration["error"],
 			{},
-			validation_error
+			str(migration["message"])
 		)
 
-	var snapshot: Dictionary = parsed
+	var snapshot: Dictionary = migration["data"]
+	var message: String = "Save loaded successfully."
+
+	if migration.get("migrated", false):
+		message = (
+			"Legacy save migrated in memory. "
+			+ "The current schema will be written on the next save."
+		)
 
 	return _make_result(
 		OK,
 		snapshot,
-		"Save loaded successfully."
+		message
 	)
 
 

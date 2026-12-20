@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="BusinessLevelData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/business_level_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+level = 2
+business_type = "street_warung"
+visual_stage_id = "street_warung"
+display_name = "Warung Tenda"
+description = "Gerobak berkembang menjadi warung kaki lima dengan ruang pelayanan yang lebih luas."
+upgrade_cost = 150000
+required_total_earnings = 300000
+max_customer_capacity = 8
+max_employee_capacity = 2
+max_active_menu_slots = 5
+unlocked_feature_ids = Array[String](["basic_counter", "manual_ordering", "basic_dine_in", "furniture_placement", "fryer_access", "stove_access"])

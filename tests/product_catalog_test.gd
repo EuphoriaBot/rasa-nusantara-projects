@@ -16,7 +16,7 @@ func _ready() -> void:
 	print("[PASS] Product catalog initialization")
 
 	# Test 2: Product count.
-	assert(catalog.get_product_count() == 6)
+	assert(catalog.get_product_count() == 36)
 
 	print("[PASS] Catalog product count")
 
@@ -32,7 +32,7 @@ func _ready() -> void:
 	)
 
 	assert(product != null)
-	assert(product.display_name == "Es Teh")
+	assert(product.display_name == "Es Teh Manis")
 	assert(product.sale_price == 5000)
 
 	print("[PASS] Product ID lookup")
@@ -53,7 +53,7 @@ func _ready() -> void:
 		catalog.get_products("drink")
 	)
 
-	assert(drinks.size() == 3)
+	assert(drinks.size() == 5)
 
 	for drink in drinks:
 		assert(drink.category == "drink")
@@ -65,7 +65,7 @@ func _ready() -> void:
 		catalog.get_products("food")
 	)
 
-	assert(foods.size() == 3)
+	assert(foods.size() == 31)
 
 	for food in foods:
 		assert(food.category == "food")
@@ -77,19 +77,19 @@ func _ready() -> void:
 		catalog.get_products("", "drink_counter")
 	)
 
-	assert(station_products.size() == 3)
+	assert(station_products.size() == 5)
 
 	station_products = catalog.get_products(
 		"",
 		"stove"
 	)
 
-	assert(station_products.size() == 1)
-
-	assert(
-		station_products[0].product_id
-		== "nasi_goreng"
-	)
+	assert(station_products.size() == 13)
+	var found_nasi_goreng: bool = false
+	for station_product in station_products:
+		if station_product.product_id == "nasi_goreng":
+			found_nasi_goreng = true
+	assert(found_nasi_goreng)
 
 	print("[PASS] Production station filtering")
 
@@ -98,7 +98,7 @@ func _ready() -> void:
 		catalog.get_products("food", "stove")
 	)
 
-	assert(filtered.size() == 1)
+	assert(filtered.size() == 13)
 
 	assert(
 		catalog.get_products(
@@ -125,7 +125,7 @@ func _ready() -> void:
 		catalog.get_product_ids()
 	)
 
-	assert(ids.size() == 6)
+	assert(ids.size() == 36)
 	assert(ids.has("es_teh"))
 	assert(ids.has("bakso"))
 
@@ -136,6 +136,17 @@ func _ready() -> void:
 		unique_ids[product_id] = true
 
 	print("[PASS] Unique stable product IDs")
+
+	assert(catalog.get_products("", "fryer").size() == 4)
+	assert(catalog.get_products("", "boiling_pot").size() == 14)
+	assert(catalog.get_products("", "stove").size() == 13)
+
+	var regional_product: ProductData = catalog.get_product("papeda_ikan_kuah_kuning")
+	assert(regional_product != null)
+	assert(regional_product.region == "Maluku/Papua")
+	assert(regional_product.dish_type == "main_course")
+
+	print("[PASS] Food station distribution and regional metadata")
 
 	# Test 13: Product name search.
 	var results: Array[ProductData] = (
@@ -167,7 +178,7 @@ func _ready() -> void:
 
 	# Test 15: Empty and unknown search.
 	assert(
-		catalog.search_products("").size() == 6
+		catalog.search_products("").size() == 36
 	)
 
 	assert(
@@ -250,7 +261,7 @@ func _ready() -> void:
 	)
 
 	assert(original.sale_price == 5000)
-	assert(original.display_name == "Es Teh")
+	assert(original.display_name == "Es Teh Manis")
 
 	print("[PASS] Product lookup isolation")
 
@@ -312,7 +323,7 @@ func _ready() -> void:
 
 	# Test 24: Original catalog integrity.
 	assert(catalog.is_valid())
-	assert(catalog.get_product_count() == 6)
+	assert(catalog.get_product_count() == 36)
 
 	assert(
 		catalog.get_product(

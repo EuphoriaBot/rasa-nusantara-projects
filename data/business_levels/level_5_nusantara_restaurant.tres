@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="BusinessLevelData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/business_level_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+level = 5
+business_type = "premium_restaurant"
+visual_stage_id = "premium_restaurant"
+display_name = "Restoran Nusantara"
+description = "Restoran besar dengan layanan premium, kapasitas tinggi, dan ruang untuk ekspansi lanjutan."
+upgrade_cost = 5000000
+required_total_earnings = 12500000
+max_customer_capacity = 25
+max_employee_capacity = 8
+max_active_menu_slots = 12
+unlocked_feature_ids = Array[String]( ["basic_counter", "manual_ordering", "basic_dine_in", "furniture_placement", "fryer_access", "stove_access", "basic_decoration", "delivery_pickup", "boiling_pot_access", "restaurant_expansion", "advanced_furniture", "group_customers", "vip_customers", "online_delivery", "premium_decor", "additional_restaurant_area"])

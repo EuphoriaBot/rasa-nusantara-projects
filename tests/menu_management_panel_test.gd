@@ -77,19 +77,19 @@ func _ready() -> void:
 	print("[PASS] Menu panel opening")
 
 	# Test 4: Product collection.
-	assert(panel.get_visible_product_count() == 6)
+	assert(panel.get_visible_product_count() == 36)
 
 	print("[PASS] Product collection display")
 
 	# Test 5: Drink category.
 	assert(panel.set_category_filter("drink"))
-	assert(panel.get_visible_product_count() == 3)
+	assert(panel.get_visible_product_count() == 5)
 
 	print("[PASS] Drink category filtering")
 
 	# Test 6: Food category.
 	assert(panel.set_category_filter("food"))
-	assert(panel.get_visible_product_count() == 3)
+	assert(panel.get_visible_product_count() == 31)
 
 	print("[PASS] Food category filtering")
 
@@ -98,7 +98,7 @@ func _ready() -> void:
 		not panel.set_category_filter("unknown")
 	)
 
-	assert(panel.get_visible_product_count() == 3)
+	assert(panel.get_visible_product_count() == 31)
 
 	print("[PASS] Invalid category protection")
 
@@ -117,8 +117,16 @@ func _ready() -> void:
 
 	print("[PASS] Combined search and category filtering")
 
+	assert(panel.set_category_filter("snack"))
+	panel.set_search_query("")
+	assert(panel.get_visible_product_count() == 5)
+
+	print("[PASS] Snack dish-type filtering")
+
+
 	# Test 10: Empty results.
 	panel.set_category_filter("drink")
+	panel.set_search_query("menu_yang_tidak_ada")
 
 	assert(panel.get_visible_product_count() == 0)
 
@@ -128,12 +136,13 @@ func _ready() -> void:
 	panel.set_category_filter("all")
 	panel.set_search_query("")
 
-	assert(panel.get_visible_product_count() == 6)
+	assert(panel.get_visible_product_count() == 36)
 
 	print("[PASS] Search reset")
 
 	# Test 12: Product selection.
 	assert(panel.select_product("nasi_goreng"))
+	await get_tree().process_frame
 
 	assert(
 		panel.get_selected_product_id()
@@ -141,6 +150,22 @@ func _ready() -> void:
 	)
 
 	print("[PASS] Product detail selection")
+
+	var detail_icon: TextureRect = panel.find_child("DetailProductIcon", true, false) as TextureRect
+	assert(detail_icon != null)
+	assert(detail_icon.texture != null)
+	assert(detail_icon.texture.get_width() == 128)
+
+	var product_grid: GridContainer = panel.find_child("ProductGrid", true, false) as GridContainer
+	assert(product_grid != null)
+	assert(product_grid.get_child_count() == 36)
+	var first_card_icon: TextureRect = product_grid.get_child(0).find_child("ProductIcon", true, false) as TextureRect
+	assert(first_card_icon != null)
+	assert(first_card_icon.texture != null)
+	assert(first_card_icon.texture.get_width() == 64)
+
+	print("[PASS] Menu cards and detail display the food icons")
+
 
 	# Test 13: Unknown selection.
 	assert(

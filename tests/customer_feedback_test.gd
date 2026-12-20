@@ -4,6 +4,9 @@ extends Node2D
 const CUSTOMER_NPC_SCENE = preload(
 	"res://scenes/customers/customer_npc.tscn"
 )
+const ES_TEH_DATA: ProductData = preload(
+	"res://data/products/es_teh.tres"
+)
 
 
 func _ready() -> void:
@@ -88,7 +91,10 @@ func _ready() -> void:
 
 	print("[PASS] Queue advancement feedback")
 
-	# Start order
+	# Start order with the selected product icon.
+	customer.set_order_icon(ES_TEH_DATA.icon)
+	assert(feedback.get_product_icon() == ES_TEH_DATA.icon)
+
 	var ordered: bool = customer.begin_order()
 
 	assert(ordered)
@@ -101,6 +107,10 @@ func _ready() -> void:
 
 	print("[PASS] Ordering feedback")
 
+	assert(feedback.get_product_icon() == ES_TEH_DATA.icon)
+	print("[PASS] Order feedback retains the selected product icon")
+
+
 	# Cancel order
 	var cancelled: bool = customer.cancel_order()
 
@@ -112,6 +122,10 @@ func _ready() -> void:
 	)
 
 	print("[PASS] Cancelled order feedback")
+
+	assert(feedback.get_product_icon() == null)
+	print("[PASS] Cancelled order clears the previous product icon")
+
 
 	# Restart and complete order
 	var restarted: bool = customer.begin_order()

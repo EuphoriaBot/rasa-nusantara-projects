@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="RestaurantLayoutProfileData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/restaurant_layout_profile_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+business_level = 3
+layout_id = "warung"
+display_name = "Warung Makan"
+cell_size = Vector2i(32, 32)
+grid_origin = Vector2(-448, -256)
+grid_dimensions = Vector2i(28, 13)
+furniture_placement_enabled = true
+buildable_zones = Array[Rect2]([Rect2(-448, -256, 896, 416)])
+reserved_customer_zones = Array[Rect2]([Rect2(-288, 32, 288, 128), Rect2(64, 32, 192, 128), Rect2(-32, 96, 64, 64), Rect2(0, 32, 32, 32)])
+reserved_station_zones = Array[Rect2]([Rect2(-128, -192, 256, 160), Rect2(-416, -160, 224, 160), Rect2(192, -160, 224, 160), Rect2(-128, -256, 256, 160)])
+reserved_structure_zones = Array[Rect2]([Rect2(-448, -256, 352, 192)])

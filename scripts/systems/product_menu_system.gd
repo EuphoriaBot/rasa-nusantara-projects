@@ -150,6 +150,87 @@ func get_active_product_ids() -> Array[String]:
 
 
 # --------------------------------------------------
+# Progression persistence
+# --------------------------------------------------
+
+# Validate saved active menus using the ownership snapshot.
+# Station availability is intentionally not a restore requirement: a saved
+# menu selection remains selected if its facility is temporarily unavailable,
+# but it will not be orderable until that station is available again.
+func can_restore_menu_progress(data: Variant) -> bool:
+	if not _initialized or not SaveData.is_valid(data):
+		return false
+
+	var snapshot: Dictionary = data
+	var product_state: Dictionary = snapshot["products"]
+	var unlocked_ids: Array = product_state["unlocked_ids"]
+	var active_ids: Array = product_state["active_ids"]
+
+	# Empty active_ids is the migration/default sentinel. Keep the
+	# initial menu selection established by setup().
+	if active_ids.is_empty():
+		return true
+
+	if active_ids.size() > _max_active_slots:
+		return false
+
+	var unlocked_lookup: Dictionary = {}
+	for product_id in unlocked_ids:
+		unlocked_lookup[str(product_id)] = true
+
+	for product_id in active_ids:
+		var stable_id: String = str(product_id)
+
+		if not _catalog.has_product(stable_id):
+			return false
+
+		if not unlocked_lookup.has(stable_id):
+			return false
+
+	return true
+
+
+# Restore the saved menu selection without triggering gameplay actions.
+func restore_menu_progress(data: Variant) -> bool:
+	if not can_restore_menu_progress(data):
+		return false
+
+	var snapshot: Dictionary = data
+	var product_state: Dictionary = snapshot["products"]
+	var saved_ids: Array = product_state["active_ids"]
+
+	if saved_ids.is_empty():
+		# Version-1 saves did not track active menus. Preserve the
+		# initial menu selected by setup().
+		return not _active_product_ids.is_empty()
+
+	var restored_ids: Array[String] = []
+	for product_id in saved_ids:
+		restored_ids.append(str(product_id))
+
+	_active_product_ids = restored_ids
+	return true
+
+
+# Capture active menu IDs into an independent save snapshot.
+func capture_menu_progress(
+	base_snapshot: Dictionary
+) -> Dictionary:
+	if not _initialized or not SaveData.is_valid(base_snapshot):
+		return {}
+
+	var snapshot: Dictionary = base_snapshot.duplicate(true)
+	var product_state: Dictionary = snapshot["products"]
+	product_state["active_ids"] = get_active_product_ids()
+	snapshot["products"] = product_state
+
+	if not SaveData.is_valid(snapshot):
+		return {}
+
+	return snapshot
+
+
+# --------------------------------------------------
 # Activation validation
 # --------------------------------------------------
 

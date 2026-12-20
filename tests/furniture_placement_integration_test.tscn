@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://df0kxyvefrlug"]
+
+[ext_resource type="Script" uid="uid://btsr24lra6x3e" path="res://tests/furniture_placement_integration_test.gd" id="1_test"]
+
+[node name="FurniturePlacementIntegrationTest" type="Node" unique_id=1292186193]
+script = ExtResource("1_test")

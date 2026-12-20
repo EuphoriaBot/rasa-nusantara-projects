@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://drm7wl5taqfol"
+
+[deps]
+
+files=["res://assets/food/metadata/catalog.slug.translation", "res://assets/food/metadata/catalog.nama.translation", "res://assets/food/metadata/catalog.batch.translation", "res://assets/food/metadata/catalog.region.translation", "res://assets/food/metadata/catalog.kategori.translation", "res://assets/food/metadata/catalog.level.translation", "res://assets/food/metadata/catalog.wadah.translation", "res://assets/food/metadata/catalog.status.translation", "res://assets/food/metadata/catalog.deskripsi.translation", "res://assets/food/metadata/catalog.dish.translation", "res://assets/food/metadata/catalog.production.translation", "res://assets/food/metadata/catalog.sale.translation", "res://assets/food/metadata/catalog.base.translation", "res://assets/food/metadata/catalog.unlock.translation", "res://assets/food/metadata/catalog.starts.translation"]
+
+source_file="res://assets/food/metadata/catalog.csv"
+dest_files=["res://assets/food/metadata/catalog.slug.translation", "res://assets/food/metadata/catalog.nama.translation", "res://assets/food/metadata/catalog.batch.translation", "res://assets/food/metadata/catalog.region.translation", "res://assets/food/metadata/catalog.kategori.translation", "res://assets/food/metadata/catalog.level.translation", "res://assets/food/metadata/catalog.wadah.translation", "res://assets/food/metadata/catalog.status.translation", "res://assets/food/metadata/catalog.deskripsi.translation", "res://assets/food/metadata/catalog.dish.translation", "res://assets/food/metadata/catalog.production.translation", "res://assets/food/metadata/catalog.sale.translation", "res://assets/food/metadata/catalog.base.translation", "res://assets/food/metadata/catalog.unlock.translation", "res://assets/food/metadata/catalog.starts.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

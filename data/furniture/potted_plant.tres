@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="FurnitureData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/furniture_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/furniture/icons/potted_plant.png" id="2_icon"]
+[ext_resource type="PackedScene" path="res://scenes/furniture/visuals/potted_plant.tscn" id="3_visual"]
+
+[resource]
+script = ExtResource("1")
+furniture_id = "potted_plant"
+display_name = "Tanaman Hias"
+category = "decoration"
+description = "Tanaman hias dalam pot untuk mempercantik area restoran."
+purchase_cost = 10000
+resale_value = 5000
+footprint_cells = Vector2i(1, 1)
+can_rotate = false
+required_business_level = 2
+max_owned_count = 12
+display_order = 40
+seating_capacity = 0
+style_tags = Array[String](["decoration", "greenery", "nusantara"])
+icon = ExtResource("2_icon")
+visual_scene = ExtResource("3_visual")

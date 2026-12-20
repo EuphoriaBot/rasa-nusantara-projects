@@ -23,10 +23,12 @@ const SUCCESS_COLOR := Color("#52765A")
 # Runtime state
 var _feedback: Feedback = Feedback.NONE
 var _remaining_time: float = 0.0
+var _product_icon: Texture2D
 
 
 func _ready() -> void:
 	z_index = 5
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	hide()
 	set_process(false)
 
@@ -43,6 +45,15 @@ func get_feedback() -> Feedback:
 	return _feedback
 
 
+func get_product_icon() -> Texture2D:
+	return _product_icon
+
+
+func set_product_icon(icon: Texture2D) -> void:
+	_product_icon = icon
+	queue_redraw()
+
+
 # Feedback operations
 func set_feedback(feedback: Feedback) -> void:
 	_feedback = feedback
@@ -51,6 +62,7 @@ func set_feedback(feedback: Feedback) -> void:
 	set_process(false)
 
 	if feedback == Feedback.NONE:
+		_product_icon = null
 		hide()
 	else:
 		show()
@@ -71,10 +83,16 @@ func _draw() -> void:
 
 	match _feedback:
 		Feedback.WAITING:
-			_draw_waiting()
+			if _product_icon != null:
+				_draw_product_icon()
+			else:
+				_draw_waiting()
 
 		Feedback.ORDER:
-			_draw_iced_tea()
+			if _product_icon != null:
+				_draw_product_icon()
+			else:
+				_draw_iced_tea()
 
 		Feedback.SUCCESS:
 			_draw_success()
@@ -162,6 +180,19 @@ func _draw_iced_tea() -> void:
 		]),
 		STRAW_COLOR,
 		2.5
+	)
+
+
+func _draw_product_icon() -> void:
+	if _product_icon == null:
+		return
+
+	draw_texture_rect(
+		_product_icon,
+		Rect2(-12, -13, 24, 24),
+		false,
+		Color.WHITE,
+		false
 	)
 
 

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="FurnitureCatalog" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/furniture_catalog.gd" id="1_catalog_script"]
+[ext_resource type="Script" path="res://scripts/data/furniture_data.gd" id="2_furniture_script"]
+[ext_resource type="Resource" path="res://data/furniture/wooden_dining_table.tres" id="3_wooden_table"]
+[ext_resource type="Resource" path="res://data/furniture/small_dining_table.tres" id="4_small_table"]
+[ext_resource type="Resource" path="res://data/furniture/wooden_chair.tres" id="5_wooden_chair"]
+[ext_resource type="Resource" path="res://data/furniture/potted_plant.tres" id="6_potted_plant"]
+[ext_resource type="Resource" path="res://data/furniture/floor_lamp.tres" id="7_floor_lamp"]
+
+[resource]
+script = ExtResource("1_catalog_script")
+furniture_items = Array[ExtResource("2_furniture_script")]([ExtResource("3_wooden_table"), ExtResource("4_small_table"), ExtResource("5_wooden_chair"), ExtResource("6_potted_plant"), ExtResource("7_floor_lamp")])
