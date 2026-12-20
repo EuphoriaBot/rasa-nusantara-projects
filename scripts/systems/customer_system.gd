@@ -790,18 +790,15 @@ func try_serve_customer() -> bool:
 
 func _add_visual_customer() -> void:
 	var added: bool = await _visual_queue.add_customer()
-	if added:
-		_notify_service_ready()
-
+	if not added:
+		return
 
 func _complete_visual_service() -> void:
 	var completed: bool = (
 		await _visual_queue.complete_service()
 	)
 
-	if completed:
-		_notify_service_ready()
-	else:
+	if not completed:
 		push_error("Visual customer service failed.")
 
 
