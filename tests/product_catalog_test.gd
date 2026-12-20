@@ -148,10 +148,86 @@ func _ready() -> void:
 
 	print("[PASS] Food station distribution and regional metadata")
 
-	# Test 13: Product name search.
-	var results: Array[ProductData] = (
-		catalog.search_products("goreng")
+	# Test 13: Regional group options and normalization.
+	var region_options: Array[Dictionary] = (
+		ProductCatalog.get_region_group_options()
 	)
+	assert(region_options.size() == 9)
+	assert(region_options[0]["id"] == "all")
+	assert(region_options[1]["id"] == "sumatra")
+	assert(
+		ProductCatalog.get_region_group_for_region("  JAWA TIMUR  ")
+		== "jawa"
+	)
+	assert(
+		ProductCatalog.get_region_group_for_region("Kalimantan Selatan")
+		== "kalimantan"
+	)
+	assert(
+		ProductCatalog.get_region_group_for_region("Kepulauan Seribu")
+		== "other"
+	)
+	assert(ProductCatalog.is_valid_region_group("all"))
+	assert(ProductCatalog.is_valid_region_group("bali_nusa_tenggara"))
+	assert(not ProductCatalog.is_valid_region_group("unknown"))
+
+	print("[PASS] Regional group options, normalization, and fallback")
+
+	# Test 14: Broad regional product filtering.
+	assert(catalog.get_products_by_region_group("all").size() == 36)
+	assert(catalog.get_products_by_region_group("sumatra").size() == 5)
+	assert(catalog.get_products_by_region_group("jawa").size() == 16)
+	assert(catalog.get_products_by_region_group("kalimantan").size() == 2)
+	assert(catalog.get_products_by_region_group("sulawesi").size() == 4)
+	assert(catalog.get_products_by_region_group("bali_nusa_tenggara").size() == 3)
+	assert(catalog.get_products_by_region_group("maluku_papua").size() == 1)
+	assert(catalog.get_products_by_region_group("national").size() == 5)
+	assert(catalog.get_products_by_region_group("other").is_empty())
+	assert(catalog.get_products_by_region_group("unknown").is_empty())
+
+	print("[PASS] Regional filtering covers all current culinary groups")
+
+	# Test 15: Region-aware search.
+	var results: Array[ProductData] = (
+		catalog.search_products("sumatra barat")
+	)
+	assert(results.size() == 2)
+	results = catalog.search_products("Bali")
+	assert(results.size() == 3)
+	results = catalog.search_products("soto", "jawa")
+	assert(results.size() == 2)
+	assert(catalog.search_products("soto", "sumatra").is_empty())
+
+	print("[PASS] Region names and groups are searchable with optional group filtering")
+
+	# Test 16: Unknown regional metadata stays discoverable.
+	var unknown_region_product: ProductData = catalog.get_product("bakso")
+	unknown_region_product.region = "Kepulauan Seribu"
+	assert(
+		ProductCatalog.get_region_group_for_product(unknown_region_product)
+		== "other"
+	)
+	assert(
+		ProductCatalog.get_region_group_for_region("Kepulauan Riau")
+		== "sumatra"
+	)
+
+	print("[PASS] New and unmapped regions have deterministic group handling")
+
+	# Test 17: Regional query results are isolated copies.
+	var sumatra_products: Array[ProductData] = (
+		catalog.get_products_by_region_group("sumatra")
+	)
+	sumatra_products[0].region = "Modified Region"
+	assert(
+		catalog.get_products_by_region_group("sumatra")[0].region
+		!= "Modified Region"
+	)
+
+	print("[PASS] Regional query results are isolated copies")
+
+	# Test 18: Product name search.
+	results = catalog.search_products("goreng")
 
 	assert(results.size() == 2)
 
@@ -162,7 +238,7 @@ func _ready() -> void:
 
 	print("[PASS] Product name search")
 
-	# Test 14: Product ID search.
+	# Test 19: Product ID search.
 	results = catalog.search_products(
 		"kopi_tubruk"
 	)
@@ -176,7 +252,7 @@ func _ready() -> void:
 
 	print("[PASS] Product ID search")
 
-	# Test 15: Empty and unknown search.
+	# Test 20: Empty and unknown search.
 	assert(
 		catalog.search_products("").size() == 36
 	)
@@ -189,21 +265,21 @@ func _ready() -> void:
 
 	print("[PASS] Empty and unknown search handling")
 
-	# Test 16: Empty catalog rejection.
+	# Test 21: Empty catalog rejection.
 	var candidate := ProductCatalog.new()
 
 	assert(not candidate.is_valid())
 
 	print("[PASS] Empty catalog rejection")
 
-	# Test 17: Missing resource rejection.
+	# Test 22: Missing resource rejection.
 	candidate.products.append(null)
 
 	assert(not candidate.is_valid())
 
 	print("[PASS] Missing product resource rejection")
 
-	# Test 18: Invalid product resource rejection.
+	# Test 23: Invalid product resource rejection.
 	candidate = ProductCatalog.new()
 
 	var invalid_product: ProductData = (
@@ -218,7 +294,7 @@ func _ready() -> void:
 
 	print("[PASS] Invalid product resource rejection")
 
-	# Test 19: Duplicate product ID rejection.
+	# Test 24: Duplicate product ID rejection.
 	candidate = ProductCatalog.new()
 
 	candidate.products.append(
@@ -239,7 +315,7 @@ func _ready() -> void:
 
 	print("[PASS] Duplicate product ID rejection")
 
-	# Test 20: Missing starting product rejection.
+	# Test 25: Missing starting product rejection.
 	candidate = ProductCatalog.new()
 
 	candidate.products.append(
@@ -250,7 +326,7 @@ func _ready() -> void:
 
 	print("[PASS] Missing starting product rejection")
 
-	# Test 21: Product data isolation.
+	# Test 26: Product data isolation.
 	product = catalog.get_product("es_teh")
 
 	product.sale_price = 999999
@@ -265,7 +341,7 @@ func _ready() -> void:
 
 	print("[PASS] Product lookup isolation")
 
-	# Test 22: Filtered product isolation.
+	# Test 27: Filtered product isolation.
 	var copies: Array[ProductData] = (
 		catalog.get_products("drink")
 	)
@@ -280,7 +356,7 @@ func _ready() -> void:
 
 	print("[PASS] Filtered product isolation")
 
-	# Test 23: Large catalog compatibility.
+	# Test 28: Large catalog compatibility.
 	var large_catalog := ProductCatalog.new()
 
 	large_catalog.products.append(
@@ -321,7 +397,7 @@ func _ready() -> void:
 
 	print("[PASS] Large catalog compatibility (300 products)")
 
-	# Test 24: Original catalog integrity.
+	# Test 29: Original catalog integrity.
 	assert(catalog.is_valid())
 	assert(catalog.get_product_count() == 36)
 

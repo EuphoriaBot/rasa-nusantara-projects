@@ -26,12 +26,14 @@ var _menu_system: ProductMenuSystem
 # Runtime UI state
 var _selected_product_id: String = ""
 var _category_filter: String = "all"
+var _region_filter: String = "all"
 var _search_query: String = ""
 var _feedback_text: String = ""
 
 # UI references
 var _grid: GridContainer
 var _search_input: LineEdit
+var _region_filter_button: OptionButton
 var _count_label: Label
 var _balance_label: Label
 
@@ -162,6 +164,21 @@ func set_category_filter(category: String) -> bool:
 	_apply_filter_state()
 
 	return true
+
+
+func set_region_filter(region_group: String) -> bool:
+	if not ProductCatalog.is_valid_region_group(region_group):
+		return false
+
+	_region_filter = region_group
+	_sync_region_filter_button()
+	_apply_filter_state()
+
+	return true
+
+
+func get_region_filter() -> String:
+	return _region_filter
 
 
 func set_search_query(query: String) -> void:
@@ -490,11 +507,78 @@ func _build_collection_page(parent: PanelContainer) -> void:
 		"JAJANAN"
 	)
 
+	# Broad culinary region filter. The ProductCatalog owns the mapping
+	# from detailed product regions to these display groups.
+	var region_row := HBoxContainer.new()
+	region_row.add_theme_constant_override("separation", 6)
+	column.add_child(region_row)
+
+	var region_label := _make_label(
+		"ASAL KULINER",
+		9,
+		COLOR_MUTED
+	)
+	region_label.custom_minimum_size = Vector2(82, 0)
+	region_row.add_child(region_label)
+
+	_region_filter_button = OptionButton.new()
+	_region_filter_button.name = "RegionFilterButton"
+	_region_filter_button.custom_minimum_size = Vector2(0, 26)
+	_region_filter_button.size_flags_horizontal = (
+		Control.SIZE_EXPAND_FILL
+	)
+	_region_filter_button.add_theme_font_size_override(
+		"font_size",
+		9
+	)
+	_region_filter_button.add_theme_color_override(
+		"font_color",
+		COLOR_TEXT
+	)
+	_region_filter_button.add_theme_stylebox_override(
+		"normal",
+		_make_stylebox(COLOR_PAPER, COLOR_WOOD_LIGHT, 1, 3)
+	)
+	_region_filter_button.add_theme_stylebox_override(
+		"hover",
+		_make_stylebox(COLOR_PAPER_DARK, COLOR_GOLD, 1, 3)
+	)
+	_region_filter_button.add_theme_stylebox_override(
+		"pressed",
+		_make_stylebox(COLOR_PAPER_DARK, COLOR_GOLD, 1, 3)
+	)
+
+	var region_popup: PopupMenu = _region_filter_button.get_popup()
+	region_popup.add_theme_stylebox_override(
+		"panel",
+		_make_stylebox(COLOR_PAPER, COLOR_GOLD, 1, 3)
+	)
+	region_popup.add_theme_color_override(
+		"font_color",
+		COLOR_TEXT
+	)
+	region_popup.add_theme_color_override(
+		"font_hover_color",
+		COLOR_PAPER
+	)
+
+	for option in ProductCatalog.get_region_group_options():
+		_region_filter_button.add_item(str(option["label"]))
+		_region_filter_button.set_item_metadata(
+			_region_filter_button.item_count - 1,
+			str(option["id"])
+		)
+
+	_region_filter_button.item_selected.connect(
+		_on_region_filter_selected
+	)
+	region_row.add_child(_region_filter_button)
+
 	# Search field.
 	_search_input = LineEdit.new()
 
 	_search_input.placeholder_text = (
-		"Cari nama makanan atau minuman..."
+		"Cari menu, ID, atau daerah asal..."
 	)
 
 	_search_input.custom_minimum_size = Vector2(0, 27)
@@ -1136,7 +1220,10 @@ func _get_filtered_products() -> Array[ProductData]:
 		return result
 
 	var matching_products: Array[ProductData] = (
-		_catalog.search_products(_search_query)
+		_catalog.search_products(
+			_search_query,
+			_region_filter
+		)
 	)
 
 	for product in matching_products:
@@ -1152,6 +1239,32 @@ func _get_filtered_products() -> Array[ProductData]:
 		result.append(product)
 
 	return result
+
+
+func _on_region_filter_selected(index: int) -> void:
+	if not is_instance_valid(_region_filter_button):
+		return
+
+	if index < 0 or index >= _region_filter_button.item_count:
+		return
+
+	var selected_group: String = str(
+		_region_filter_button.get_item_metadata(index)
+	)
+	set_region_filter(selected_group)
+
+
+func _sync_region_filter_button() -> void:
+	if not is_instance_valid(_region_filter_button):
+		return
+
+	for index in range(_region_filter_button.item_count):
+		var option_group: String = str(
+			_region_filter_button.get_item_metadata(index)
+		)
+		if option_group == _region_filter:
+			_region_filter_button.select(index)
+			return
 
 
 func _apply_filter_state() -> void:
@@ -1228,6 +1341,7 @@ func _refresh_all() -> void:
 	)
 
 	_refresh_category_buttons()
+	_sync_region_filter_button()
 	_refresh_grid()
 	_refresh_detail()
 
