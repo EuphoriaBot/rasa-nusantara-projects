@@ -70,7 +70,7 @@ func _ready() -> void:
 
 	# Test 5: Initial locked product state.
 	assert(not system.is_unlocked("es_jeruk"))
-	assert(system.get_locked_count() == 36)
+	assert(system.get_locked_count() == 60)
 
 	print("[PASS] Initial locked product state")
 
@@ -235,7 +235,7 @@ func _ready() -> void:
 
 	# Test 20: Unlocked product list.
 	assert(system.get_unlocked_count() == 7)
-	assert(system.get_locked_count() == 30)
+	assert(system.get_locked_count() == 54)
 
 	assert(
 		system.get_unlocked_product_ids().has(
@@ -256,7 +256,7 @@ func _ready() -> void:
 
 	# Test 22: Locked product resources.
 	var locked_products: Array[ProductData] = system.get_locked_products()
-	assert(locked_products.size() == 30)
+	assert(locked_products.size() == 54)
 
 	print("[PASS] Locked product resource retrieval")
 

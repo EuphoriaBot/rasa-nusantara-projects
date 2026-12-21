@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://dplhy2cl84kko"]
 
-[ext_resource type="Script" path="res://tests/food_catalog_integration_test.gd" id="1"]
+[ext_resource type="Script" uid="uid://bir2s6t5lh07d" path="res://tests/food_catalog_integration_test.gd" id="1"]
 
-[node name="FoodCatalogIntegrationTest" type="Node"]
+[node name="FoodCatalogIntegrationTest" type="Node" unique_id=1719330976]
 script = ExtResource("1")

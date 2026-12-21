@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://cyqpjceajq2jb"
+
+[deps]
+
+files=["res://assets/food/metadata/BATCH3_RUNTIME_BALANCING.display.translation", "res://assets/food/metadata/BATCH3_RUNTIME_BALANCING.region.translation", "res://assets/food/metadata/BATCH3_RUNTIME_BALANCING.regional.translation", "res://assets/food/metadata/BATCH3_RUNTIME_BALANCING.category.translation", "res://assets/food/metadata/BATCH3_RUNTIME_BALANCING.dish.translation", "res://assets/food/metadata/BATCH3_RUNTIME_BALANCING.production.translation", "res://assets/food/metadata/BATCH3_RUNTIME_BALANCING.required.translation", "res://assets/food/metadata/BATCH3_RUNTIME_BALANCING.sale.translation", "res://assets/food/metadata/BATCH3_RUNTIME_BALANCING.duration.translation", "res://assets/food/metadata/BATCH3_RUNTIME_BALANCING.unlock.translation", "res://assets/food/metadata/BATCH3_RUNTIME_BALANCING.starts.translation", "res://assets/food/metadata/BATCH3_RUNTIME_BALANCING.balancing.translation"]
+
+source_file="res://assets/food/metadata/BATCH3_RUNTIME_BALANCING.csv"
+dest_files=["res://assets/food/metadata/BATCH3_RUNTIME_BALANCING.display.translation", "res://assets/food/metadata/BATCH3_RUNTIME_BALANCING.region.translation", "res://assets/food/metadata/BATCH3_RUNTIME_BALANCING.regional.translation", "res://assets/food/metadata/BATCH3_RUNTIME_BALANCING.category.translation", "res://assets/food/metadata/BATCH3_RUNTIME_BALANCING.dish.translation", "res://assets/food/metadata/BATCH3_RUNTIME_BALANCING.production.translation", "res://assets/food/metadata/BATCH3_RUNTIME_BALANCING.required.translation", "res://assets/food/metadata/BATCH3_RUNTIME_BALANCING.sale.translation", "res://assets/food/metadata/BATCH3_RUNTIME_BALANCING.duration.translation", "res://assets/food/metadata/BATCH3_RUNTIME_BALANCING.unlock.translation", "res://assets/food/metadata/BATCH3_RUNTIME_BALANCING.starts.translation", "res://assets/food/metadata/BATCH3_RUNTIME_BALANCING.balancing.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

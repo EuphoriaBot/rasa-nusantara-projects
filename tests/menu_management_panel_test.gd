@@ -77,7 +77,7 @@ func _ready() -> void:
 	print("[PASS] Menu panel opening")
 
 	# Test 4: Product collection.
-	assert(panel.get_visible_product_count() == 36)
+	assert(panel.get_visible_product_count() == 60)
 
 	print("[PASS] Product collection display")
 
@@ -93,19 +93,19 @@ func _ready() -> void:
 
 	assert(panel.set_region_filter("sumatra"))
 	assert(panel.get_region_filter() == "sumatra")
-	assert(panel.get_visible_product_count() == 5)
+	assert(panel.get_visible_product_count() == 9)
 	assert(region_button.get_item_metadata(region_button.selected) == "sumatra")
 
 	assert(panel.set_region_filter("jawa"))
-	assert(panel.get_visible_product_count() == 16)
+	assert(panel.get_visible_product_count() == 20)
 	assert(panel.set_region_filter("kalimantan"))
-	assert(panel.get_visible_product_count() == 2)
+	assert(panel.get_visible_product_count() == 7)
 	assert(panel.set_region_filter("sulawesi"))
-	assert(panel.get_visible_product_count() == 4)
+	assert(panel.get_visible_product_count() == 8)
 	assert(panel.set_region_filter("bali_nusa_tenggara"))
-	assert(panel.get_visible_product_count() == 3)
+	assert(panel.get_visible_product_count() == 6)
 	assert(panel.set_region_filter("maluku_papua"))
-	assert(panel.get_visible_product_count() == 1)
+	assert(panel.get_visible_product_count() == 5)
 	assert(panel.set_region_filter("national"))
 	assert(panel.get_visible_product_count() == 5)
 
@@ -118,13 +118,13 @@ func _ready() -> void:
 	region_button.select(kalimantan_index)
 	region_button.item_selected.emit(kalimantan_index)
 	assert(panel.get_region_filter() == "kalimantan")
-	assert(panel.get_visible_product_count() == 2)
+	assert(panel.get_visible_product_count() == 7)
 
 	print("[PASS] Regional dropdown and all current region groups filter correctly")
 
 	# Test 6: Invalid regional filter.
 	assert(not panel.set_region_filter("unknown_region"))
-	assert(panel.get_visible_product_count() == 2)
+	assert(panel.get_visible_product_count() == 7)
 
 	print("[PASS] Invalid regional filter protection")
 
@@ -136,23 +136,23 @@ func _ready() -> void:
 	panel.set_search_query("")
 	assert(panel.set_category_filter("all"))
 	assert(panel.set_region_filter("all"))
-	assert(panel.get_visible_product_count() == 36)
+	assert(panel.get_visible_product_count() == 60)
 	panel.set_search_query("Banyumas")
 	assert(panel.get_visible_product_count() == 1)
 	panel.set_search_query("")
-	assert(panel.get_visible_product_count() == 36)
+	assert(panel.get_visible_product_count() == 60)
 
 	print("[PASS] Region, category, and search filters combine and reset correctly")
 
 	# Test 8: Drink category.
 	assert(panel.set_category_filter("drink"))
-	assert(panel.get_visible_product_count() == 5)
+	assert(panel.get_visible_product_count() == 9)
 
 	print("[PASS] Drink category filtering")
 
 	# Test 9: Food category.
 	assert(panel.set_category_filter("food"))
-	assert(panel.get_visible_product_count() == 31)
+	assert(panel.get_visible_product_count() == 51)
 
 	print("[PASS] Food category filtering")
 
@@ -161,7 +161,7 @@ func _ready() -> void:
 		not panel.set_category_filter("unknown")
 	)
 
-	assert(panel.get_visible_product_count() == 31)
+	assert(panel.get_visible_product_count() == 51)
 
 	print("[PASS] Invalid category protection")
 
@@ -169,20 +169,20 @@ func _ready() -> void:
 	panel.set_category_filter("all")
 	panel.set_search_query("goreng")
 
-	assert(panel.get_visible_product_count() == 2)
+	assert(panel.get_visible_product_count() == 3)
 
 	print("[PASS] Product search")
 
 	# Test 12: Combined filtering.
 	panel.set_category_filter("food")
 
-	assert(panel.get_visible_product_count() == 2)
+	assert(panel.get_visible_product_count() == 3)
 
 	print("[PASS] Combined search and category filtering")
 
 	assert(panel.set_category_filter("snack"))
 	panel.set_search_query("")
-	assert(panel.get_visible_product_count() == 5)
+	assert(panel.get_visible_product_count() == 9)
 
 	print("[PASS] Snack dish-type filtering")
 
@@ -199,7 +199,7 @@ func _ready() -> void:
 	panel.set_category_filter("all")
 	panel.set_search_query("")
 
-	assert(panel.get_visible_product_count() == 36)
+	assert(panel.get_visible_product_count() == 60)
 
 	print("[PASS] Search reset")
 
@@ -221,7 +221,7 @@ func _ready() -> void:
 
 	var product_grid: GridContainer = panel.find_child("ProductGrid", true, false) as GridContainer
 	assert(product_grid != null)
-	assert(product_grid.get_child_count() == 36)
+	assert(product_grid.get_child_count() == 60)
 	var first_card_icon: TextureRect = product_grid.get_child(0).find_child("ProductIcon", true, false) as TextureRect
 	assert(first_card_icon != null)
 	assert(first_card_icon.texture != null)

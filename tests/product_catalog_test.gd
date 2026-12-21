@@ -16,7 +16,7 @@ func _ready() -> void:
 	print("[PASS] Product catalog initialization")
 
 	# Test 2: Product count.
-	assert(catalog.get_product_count() == 36)
+	assert(catalog.get_product_count() == 60)
 
 	print("[PASS] Catalog product count")
 
@@ -53,7 +53,7 @@ func _ready() -> void:
 		catalog.get_products("drink")
 	)
 
-	assert(drinks.size() == 5)
+	assert(drinks.size() == 9)
 
 	for drink in drinks:
 		assert(drink.category == "drink")
@@ -65,7 +65,7 @@ func _ready() -> void:
 		catalog.get_products("food")
 	)
 
-	assert(foods.size() == 31)
+	assert(foods.size() == 51)
 
 	for food in foods:
 		assert(food.category == "food")
@@ -77,14 +77,14 @@ func _ready() -> void:
 		catalog.get_products("", "drink_counter")
 	)
 
-	assert(station_products.size() == 5)
+	assert(station_products.size() == 9)
 
 	station_products = catalog.get_products(
 		"",
 		"stove"
 	)
 
-	assert(station_products.size() == 13)
+	assert(station_products.size() == 18)
 	var found_nasi_goreng: bool = false
 	for station_product in station_products:
 		if station_product.product_id == "nasi_goreng":
@@ -98,7 +98,7 @@ func _ready() -> void:
 		catalog.get_products("food", "stove")
 	)
 
-	assert(filtered.size() == 13)
+	assert(filtered.size() == 18)
 
 	assert(
 		catalog.get_products(
@@ -125,7 +125,7 @@ func _ready() -> void:
 		catalog.get_product_ids()
 	)
 
-	assert(ids.size() == 36)
+	assert(ids.size() == 60)
 	assert(ids.has("es_teh"))
 	assert(ids.has("bakso"))
 
@@ -137,9 +137,9 @@ func _ready() -> void:
 
 	print("[PASS] Unique stable product IDs")
 
-	assert(catalog.get_products("", "fryer").size() == 4)
-	assert(catalog.get_products("", "boiling_pot").size() == 14)
-	assert(catalog.get_products("", "stove").size() == 13)
+	assert(catalog.get_products("", "fryer").size() == 9)
+	assert(catalog.get_products("", "boiling_pot").size() == 24)
+	assert(catalog.get_products("", "stove").size() == 18)
 
 	var regional_product: ProductData = catalog.get_product("papeda_ikan_kuah_kuning")
 	assert(regional_product != null)
@@ -174,13 +174,13 @@ func _ready() -> void:
 	print("[PASS] Regional group options, normalization, and fallback")
 
 	# Test 14: Broad regional product filtering.
-	assert(catalog.get_products_by_region_group("all").size() == 36)
-	assert(catalog.get_products_by_region_group("sumatra").size() == 5)
-	assert(catalog.get_products_by_region_group("jawa").size() == 16)
-	assert(catalog.get_products_by_region_group("kalimantan").size() == 2)
-	assert(catalog.get_products_by_region_group("sulawesi").size() == 4)
-	assert(catalog.get_products_by_region_group("bali_nusa_tenggara").size() == 3)
-	assert(catalog.get_products_by_region_group("maluku_papua").size() == 1)
+	assert(catalog.get_products_by_region_group("all").size() == 60)
+	assert(catalog.get_products_by_region_group("sumatra").size() == 9)
+	assert(catalog.get_products_by_region_group("jawa").size() == 20)
+	assert(catalog.get_products_by_region_group("kalimantan").size() == 7)
+	assert(catalog.get_products_by_region_group("sulawesi").size() == 8)
+	assert(catalog.get_products_by_region_group("bali_nusa_tenggara").size() == 6)
+	assert(catalog.get_products_by_region_group("maluku_papua").size() == 5)
 	assert(catalog.get_products_by_region_group("national").size() == 5)
 	assert(catalog.get_products_by_region_group("other").is_empty())
 	assert(catalog.get_products_by_region_group("unknown").is_empty())
@@ -191,9 +191,9 @@ func _ready() -> void:
 	var results: Array[ProductData] = (
 		catalog.search_products("sumatra barat")
 	)
-	assert(results.size() == 2)
-	results = catalog.search_products("Bali")
 	assert(results.size() == 3)
+	results = catalog.search_products("Bali")
+	assert(results.size() == 6)
 	results = catalog.search_products("soto", "jawa")
 	assert(results.size() == 2)
 	assert(catalog.search_products("soto", "sumatra").is_empty())
@@ -229,7 +229,7 @@ func _ready() -> void:
 	# Test 18: Product name search.
 	results = catalog.search_products("goreng")
 
-	assert(results.size() == 2)
+	assert(results.size() == 3)
 
 	results = catalog.search_products("  BAKSO  ")
 
@@ -254,7 +254,7 @@ func _ready() -> void:
 
 	# Test 20: Empty and unknown search.
 	assert(
-		catalog.search_products("").size() == 36
+		catalog.search_products("").size() == 60
 	)
 
 	assert(
@@ -399,7 +399,7 @@ func _ready() -> void:
 
 	# Test 29: Original catalog integrity.
 	assert(catalog.is_valid())
-	assert(catalog.get_product_count() == 36)
+	assert(catalog.get_product_count() == 60)
 
 	assert(
 		catalog.get_product(

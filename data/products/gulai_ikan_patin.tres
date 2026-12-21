@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="ProductData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/product_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/food/icons/64x64/gulai_ikan_patin.png" id="2_icon"]
+[ext_resource type="Texture2D" path="res://assets/food/icons/128x128/gulai_ikan_patin.png" id="3_detail"]
+
+[resource]
+script = ExtResource("1")
+product_id = "gulai_ikan_patin"
+display_name = "Gulai Ikan Patin"
+category = "food"
+description = "Potongan ikan patin lembut dalam kuah gulai santan kuning berbumbu kunyit, lengkuas, serai, cabai, dan sentuhan asam kandis atau belimbing wuluh."
+dish_type = "soup"
+region = "Riau"
+sale_price = 28000
+base_cooking_duration = 11.0
+production_station_id = "boiling_pot"
+starts_unlocked = false
+unlock_cost = 600000
+required_business_level = 3
+icon = ExtResource("2_icon")
+detail_icon = ExtResource("3_detail")

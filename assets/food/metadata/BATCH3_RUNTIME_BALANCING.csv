@@ -1,0 +1,25 @@
+﻿product_id,display_name,region,regional_group,category,dish_type,production_station_id,required_business_level,sale_price_rp,duration_seconds,unlock_cost_rp,starts_unlocked,balancing_status
+arsik_ikan_mas,Arsik Ikan Mas,Sumatra Utara,sumatra,food,main_course,boiling_pot,3,32000,13.0,750000,false,initial_proposal_pending_playtest
+gulai_ikan_patin,Gulai Ikan Patin,Riau,sumatra,food,soup,boiling_pot,3,28000,11.0,600000,false,initial_proposal_pending_playtest
+mie_gomak,Mie Gomak,Sumatra Utara,sumatra,food,main_course,boiling_pot,3,23000,9.0,420000,false,initial_proposal_pending_playtest
+teh_talua,Teh Talua,Sumatra Barat,sumatra,drink,drink,drink_counter,2,14000,6.0,120000,false,initial_proposal_pending_playtest
+lumpia_semarang,Lumpia Semarang,Jawa Tengah,jawa,food,snack,fryer,2,16000,5.0,135000,false,initial_proposal_pending_playtest
+nasi_liwet_solo,Nasi Liwet Solo,Jawa Tengah,jawa,food,main_course,stove,3,26000,9.0,500000,false,initial_proposal_pending_playtest
+tahu_tek_surabaya,Tahu Tek Surabaya,Jawa Timur,jawa,food,main_course,fryer,3,22000,8.0,420000,false,initial_proposal_pending_playtest
+wedang_uwuh,Wedang Uwuh,Yogyakarta,jawa,drink,drink,drink_counter,2,12000,5.0,110000,false,initial_proposal_pending_playtest
+bubur_pedas_sambas,Bubur Pedas Sambas,Kalimantan Barat,kalimantan,food,main_course,boiling_pot,3,22000,9.0,460000,false,initial_proposal_pending_playtest
+es_lidah_buaya,Es Lidah Buaya,Kalimantan Barat,kalimantan,drink,drink,drink_counter,2,13000,5.0,130000,false,initial_proposal_pending_playtest
+juhu_umbut_rotan,Juhu Umbut Rotan,Kalimantan Tengah,kalimantan,food,soup,boiling_pot,4,27000,12.0,850000,false,initial_proposal_pending_playtest
+mandai_goreng,Mandai Goreng,Kalimantan Selatan,kalimantan,food,snack,fryer,3,16000,6.0,300000,false,initial_proposal_pending_playtest
+nasi_bekepor,Nasi Bekepor,Kalimantan Timur,kalimantan,food,main_course,stove,4,32000,12.0,950000,false,initial_proposal_pending_playtest
+kapurung,Kapurung,Sulawesi Selatan,sulawesi,food,soup,boiling_pot,3,22000,9.0,480000,false,initial_proposal_pending_playtest
+panada,Panada,Sulawesi Utara,sulawesi,food,snack,fryer,2,15000,6.0,150000,false,initial_proposal_pending_playtest
+sarabba,Sarabba,Sulawesi Selatan,sulawesi,drink,drink,drink_counter,2,12000,5.0,125000,false,initial_proposal_pending_playtest
+sop_konro,Sop Konro,Sulawesi Selatan,sulawesi,food,soup,boiling_pot,4,38000,14.0,1200000,false,initial_proposal_pending_playtest
+ayam_rarang,Ayam Rarang,Lombok,bali_nusa_tenggara,food,main_course,fryer,4,35000,13.0,1100000,false,initial_proposal_pending_playtest
+bebalung,Bebalung,Lombok,bali_nusa_tenggara,food,soup,boiling_pot,4,32000,12.0,1000000,false,initial_proposal_pending_playtest
+jaje_laklak,Jaje Laklak,Bali,bali_nusa_tenggara,food,snack,stove,2,11000,4.0,105000,false,initial_proposal_pending_playtest
+ikan_kuah_pala_banda,Ikan Kuah Pala Banda,Maluku,maluku_papua,food,soup,boiling_pot,4,33000,12.0,1050000,false,initial_proposal_pending_playtest
+kohu_kohu,Kohu-Kohu,Maluku,maluku_papua,food,main_course,boiling_pot,3,19000,7.0,380000,false,initial_proposal_pending_playtest
+nasi_lapola,Nasi Lapola,Maluku,maluku_papua,food,main_course,stove,3,23000,8.0,450000,false,initial_proposal_pending_playtest
+udang_selingkuh,Udang Selingkuh,Papua Pegunungan,maluku_papua,food,main_course,stove,4,45000,15.0,1400000,false,initial_proposal_pending_playtest
