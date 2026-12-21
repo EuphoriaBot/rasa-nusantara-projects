@@ -168,14 +168,45 @@ func _run_tests() -> void:
 	assert(manager.get_total_active_stations() == 1)
 	print("[PASS] Station completion signal forwarding")
 
-	# Occupied stations cannot be locked; idle stations can be locked again.
+	# Occupied stations cannot be locked or removed from a restored snapshot.
 	assert(not manager.set_station_unlocked("fryer", false))
+	assert(not manager.can_restore_unlocked_station_ids(["drink_counter"]))
+	assert(not manager.restore_unlocked_station_ids(["drink_counter"]))
+	assert(manager.is_station_unlocked("drink_counter"))
+	assert(manager.is_station_unlocked("fryer"))
+	print("[PASS] Busy stations cannot be removed by a save restoration")
 	for _tap_index in range(2):
 		manager.accelerate_station("fryer")
 	assert(not manager.get_station("fryer").has_pending_orders())
 	assert(manager.set_station_unlocked("fryer", false))
 	assert(not manager.is_station_unlocked("fryer"))
 	print("[PASS] Safe station locking and unlocking")
+
+	# Station resource lookups are independent copies.
+	var station_data_copy: ProductionStationData = manager.get_station_data("fryer")
+	assert(station_data_copy != null)
+	station_data_copy.display_name = "Changed Copy"
+	assert(manager.get_station_data("fryer").display_name == "Fryer")
+	print("[PASS] Station data lookup returns an isolated resource copy")
+
+	# Persisted station ownership is validated and restored atomically.
+	assert(manager.can_restore_unlocked_station_ids(["drink_counter", "fryer", "stove"]))
+	assert(manager.restore_unlocked_station_ids(["drink_counter", "fryer", "stove"]))
+	assert(manager.is_station_unlocked("fryer"))
+	assert(manager.is_station_unlocked("stove"))
+	assert(not manager.is_station_unlocked("boiling_pot"))
+	print("[PASS] Saved station ownership restores the requested unlocked facilities")
+
+	assert(not manager.can_restore_unlocked_station_ids(["fryer"]))
+	assert(not manager.can_restore_unlocked_station_ids(["drink_counter", "fryer", "fryer"]))
+	assert(not manager.can_restore_unlocked_station_ids(["drink_counter", "unknown_station"]))
+	assert(not manager.can_restore_unlocked_station_ids("drink_counter"))
+	assert(manager.get_unlocked_station_ids() == ["drink_counter", "fryer", "stove"])
+	print("[PASS] Invalid saved station ownership is rejected without partial changes")
+
+	assert(manager.restore_unlocked_station_ids(["drink_counter"]))
+	assert(manager.get_unlocked_station_ids() == ["drink_counter"])
+	print("[PASS] Restoring the starter-only save safely locks previously purchased idle stations")
 
 	# Unknown station operations fail without modifying other facilities.
 	assert(not manager.set_station_unlocked("unknown_station", true))
@@ -225,7 +256,7 @@ func _on_station_order_rejected(
 
 
 func _on_station_order_completed(
-	station_id: String,
+	_station_id: String,
 	order: Dictionary
 ) -> void:
 	_completed_orders.append(order.duplicate(true))

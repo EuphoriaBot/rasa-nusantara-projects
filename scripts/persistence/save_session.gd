@@ -17,6 +17,7 @@ var _product_unlock_system: ProductUnlockSystem
 var _product_menu_system: ProductMenuSystem
 var _furniture_inventory_system: FurnitureInventorySystem
 var _furniture_placement_system: FurniturePlacementSystem
+var _production_station_manager: ProductionStationManager
 
 # Runtime state
 var _save_path: String = SaveManager.SAVE_PATH
@@ -28,6 +29,7 @@ var _important_save_queued: bool = false
 
 var _transaction_in_progress: bool = false
 var _suppress_furniture_saves: bool = false
+var _suppress_station_saves: bool = false
 
 var _last_error: Error = OK
 var _autosave_timer: Timer
@@ -246,7 +248,8 @@ func start_session(
 	cooking_system: CookingSystem = null,
 	product_unlock_system: ProductUnlockSystem = null,
 	product_menu_system: ProductMenuSystem = null,
-	furniture_inventory_system: FurnitureInventorySystem = null
+	furniture_inventory_system: FurnitureInventorySystem = null,
+	production_station_manager: ProductionStationManager = null
 ) -> Error:
 
 	if _started:
@@ -281,11 +284,18 @@ func start_session(
 	):
 		return ERR_UNCONFIGURED
 
+	if (
+		production_station_manager != null
+		and not production_station_manager.is_initialized()
+	):
+		return ERR_UNCONFIGURED
+
 	_upgrade_system = upgrade_system
 	_employee_system = employee_system
 	_product_unlock_system = product_unlock_system
 	_product_menu_system = product_menu_system
 	_furniture_inventory_system = furniture_inventory_system
+	_production_station_manager = production_station_manager
 	_save_path = path
 
 	# Load or recover existing progression.
@@ -377,6 +387,15 @@ func _restore_progress(snapshot: Dictionary) -> bool:
 		push_error("[SAVE][RESTORE] Employee restoration failed.")
 		return false
 
+	if _production_station_manager != null:
+		var station_data: Dictionary = snapshot.get("stations", {})
+		var unlocked_station_ids: Variant = station_data.get("unlocked_ids", [])
+		if not _production_station_manager.restore_unlocked_station_ids(
+			unlocked_station_ids
+		):
+			push_error("[SAVE][RESTORE] Production station progression restoration failed.")
+			return false
+
 	if _product_unlock_system != null:
 		if not _product_unlock_system.restore_product_progress(snapshot):
 			push_error("[SAVE][RESTORE] Product unlock restoration failed.")
@@ -426,6 +445,13 @@ func _get_restore_validation_error(snapshot: Dictionary) -> String:
 
 	if not _employee_system.can_restore_employee_progress(snapshot):
 		return "Employee progression rejected."
+
+	if _production_station_manager != null:
+		var station_data: Dictionary = snapshot.get("stations", {})
+		if not _production_station_manager.can_restore_unlocked_station_ids(
+			station_data.get("unlocked_ids", [])
+		):
+			return "Production station progression rejected."
 
 	if _product_unlock_system != null:
 		if not _product_unlock_system.can_restore_product_progress(snapshot):
@@ -506,6 +532,15 @@ func capture_progress() -> Dictionary:
 	if not furniture_snapshot.has("placements"):
 		furniture_snapshot["placements"] = []
 	snapshot["furniture"] = furniture_snapshot
+
+	var station_snapshot: Dictionary = snapshot.get("stations", {}).duplicate(true)
+	if _production_station_manager != null:
+		station_snapshot["unlocked_ids"] = (
+			_production_station_manager.get_unlocked_station_ids()
+		)
+	if not station_snapshot.has("unlocked_ids"):
+		station_snapshot["unlocked_ids"] = ["drink_counter"]
+	snapshot["stations"] = station_snapshot
 
 	if not SaveData.is_valid(snapshot):
 		return {}
@@ -745,6 +780,7 @@ func _commit_snapshot(
 	# Replace the authoritative snapshot only
 	# after the save has succeeded.
 	_base_snapshot = snapshot.duplicate(true)
+	_important_save_queued = false
 	_last_error = OK
 
 	return OK
@@ -810,6 +846,81 @@ func commit_business_level_upgrade(
 	print(
 		"[BUSINESS] Business upgraded to level ",
 		target_level,
+		". Remaining balance: Rp ",
+		GameState.get_money()
+	)
+	return OK
+
+
+# Unlock a production station and charge its cost as one persisted transaction.
+# Runtime station state and money are rolled back if persistence fails.
+func commit_station_unlock(station_id: String) -> Error:
+	if not _active or _production_station_manager == null:
+		return ERR_UNCONFIGURED
+	if _transaction_in_progress:
+		return ERR_BUSY
+
+	var station: ProductionStation = _production_station_manager.get_station(station_id)
+	if station == null:
+		return ERR_INVALID_PARAMETER
+	if station.is_unlocked():
+		return ERR_ALREADY_IN_USE
+
+	var station_data: ProductionStationData = station.get_station_data()
+	if station_data == null or not station_data.is_valid():
+		return ERR_INVALID_DATA
+	if station_data.starts_unlocked:
+		return ERR_INVALID_PARAMETER
+	if GameState.get_warung_level() < station_data.required_business_level:
+		return ERR_INVALID_PARAMETER
+	if not GameState.can_afford(station_data.unlock_cost):
+		return ERR_INVALID_PARAMETER
+
+	var previous_snapshot: Dictionary = capture_progress()
+	if previous_snapshot.is_empty():
+		return ERR_INVALID_DATA
+
+	_transaction_in_progress = true
+	_suppress_station_saves = true
+	var unlocked: bool = _production_station_manager.set_station_unlocked(
+		station_id,
+		true
+	)
+	_suppress_station_saves = false
+	if not unlocked:
+		_transaction_in_progress = false
+		return ERR_INVALID_PARAMETER
+
+	if not GameState.spend_money(station_data.unlock_cost):
+		_suppress_station_saves = true
+		_production_station_manager.set_station_unlocked(station_id, false)
+		_suppress_station_saves = false
+		_transaction_in_progress = false
+		return ERR_INVALID_PARAMETER
+
+	var candidate: Dictionary = capture_progress()
+	if candidate.is_empty():
+		GameState.restore_economy_progress(previous_snapshot)
+		_suppress_station_saves = true
+		_production_station_manager.set_station_unlocked(station_id, false)
+		_suppress_station_saves = false
+		_transaction_in_progress = false
+		return ERR_INVALID_DATA
+
+	var save_error: Error = _commit_snapshot(candidate)
+	if save_error != OK:
+		GameState.restore_economy_progress(previous_snapshot)
+		_suppress_station_saves = true
+		_production_station_manager.set_station_unlocked(station_id, false)
+		_suppress_station_saves = false
+
+	_transaction_in_progress = false
+	if save_error != OK:
+		return _report_save_error(save_error)
+
+	print(
+		"[PRODUCTION] Station unlocked: ",
+		station_data.display_name,
 		". Remaining balance: Rp ",
 		GameState.get_money()
 	)
@@ -898,6 +1009,14 @@ func _connect_gameplay_signals() -> void:
 				_on_menu_changed
 			)
 
+	if _production_station_manager != null:
+		if not _production_station_manager.station_availability_changed.is_connected(
+			_on_production_station_availability_changed
+		):
+			_production_station_manager.station_availability_changed.connect(
+				_on_production_station_availability_changed
+			)
+
 	if _furniture_inventory_system != null:
 		if not _furniture_inventory_system.ownership_changed.is_connected(
 			_on_furniture_ownership_changed
@@ -928,6 +1047,19 @@ func _on_product_unlocked(
 func _on_menu_changed(
 	_active_product_ids: Array[String]
 ) -> void:
+	# Station availability refreshes orderable menu state synchronously during
+	# a station purchase. The station transaction persists the combined snapshot.
+	if _suppress_station_saves:
+		return
+	_queue_important_save()
+
+
+func _on_production_station_availability_changed(
+	_station_id: String,
+	_is_unlocked: bool
+) -> void:
+	if _suppress_station_saves:
+		return
 	_queue_important_save()
 
 

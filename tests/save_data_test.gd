@@ -24,6 +24,7 @@ func _ready() -> void:
 	)
 
 	assert(data["employees"]["hired_ids"].is_empty())
+	assert(data["stations"]["unlocked_ids"] == ["drink_counter"])
 
 	print("[PASS] Default progression values")
 
@@ -179,5 +180,28 @@ func _ready() -> void:
 	assert(extended["furniture"]["placements"].is_empty())
 
 	print("[PASS] Extensible save structure")
+
+	# Production-station ownership is part of the current save schema.
+	var station_save: Dictionary = data.duplicate(true)
+	station_save["stations"]["unlocked_ids"] = ["drink_counter", "fryer"]
+	assert(SaveData.is_valid(station_save))
+
+	station_save = data.duplicate(true)
+	station_save["stations"]["unlocked_ids"] = ["fryer"]
+	assert(not SaveData.is_valid(station_save))
+
+	station_save = data.duplicate(true)
+	station_save["stations"]["unlocked_ids"] = ["drink_counter", "fryer", "fryer"]
+	assert(not SaveData.is_valid(station_save))
+
+	station_save = data.duplicate(true)
+	station_save["stations"]["unlocked_ids"] = ["Drink_Counter"]
+	assert(not SaveData.is_valid(station_save))
+
+	station_save = data.duplicate(true)
+	station_save.erase("stations")
+	assert(not SaveData.is_valid(station_save))
+
+	print("[PASS] Production station ownership validation")
 
 	print("[SUCCESS] All SaveData tests passed!")

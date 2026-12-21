@@ -34,6 +34,20 @@ const PRODUCTION_STATION_RESOURCES: Array[ProductionStationData] = [
 	preload("res://data/stations/stove.tres"),
 	preload("res://data/stations/boiling_pot.tres")
 ]
+const ADDITIONAL_PRODUCTION_STATION_IDS: Array[String] = [
+	"fryer",
+	"stove",
+	"boiling_pot"
+]
+const FRYER_STATION_VISUAL_SCENE: PackedScene = preload(
+	"res://scenes/warung/stations/fryer_station_visual.tscn"
+)
+const STOVE_STATION_VISUAL_SCENE: PackedScene = preload(
+	"res://scenes/warung/stations/stove_station_visual.tscn"
+)
+const BOILING_POT_STATION_VISUAL_SCENE: PackedScene = preload(
+	"res://scenes/warung/stations/boiling_pot_station_visual.tscn"
+)
 
 # Gameplay dependencies
 @onready var _business_environment_root: Node2D = $World/Environment
@@ -70,6 +84,10 @@ const PRODUCTION_STATION_RESOURCES: Array[ProductionStationData] = [
 @onready var _furniture_management_panel: FurnitureManagementPanel = (
 	$UI/FurnitureManagementPanel
 )
+@onready var _production_station_button: Button = $UI/ProductionStationButton
+@onready var _production_station_panel: ProductionStationPanel = (
+	$UI/ProductionStationPanel
+)
 
 # Visual effects
 @onready var _income_spawn: Marker2D = (
@@ -100,6 +118,7 @@ var _product_unlock_system: ProductUnlockSystem
 var _product_menu_system: ProductMenuSystem
 var _customer_order_system: CustomerOrderSystem
 var _production_station_manager: ProductionStationManager
+var _production_station_unlock_system: ProductionStationUnlockSystem
 var _production_order_coordinator
 @onready var _automation_system: AutomationSystem = $AutomationSystem
 
@@ -188,7 +207,9 @@ func _ready() -> void:
 			SaveManager.SAVE_PATH,
 			_cooking_system,
 			_product_unlock_system,
-			_product_menu_system
+			_product_menu_system,
+			null,
+			_production_station_manager
 		)
 	)
 
@@ -212,6 +233,14 @@ func _ready() -> void:
 		call_deferred(
 			"_show_gameplay_initialization_issue",
 			"Sistem perkembangan bisnis gagal diinisialisasi."
+		)
+		return
+
+	if not _initialize_production_station_unlock_system():
+		get_tree().paused = true
+		call_deferred(
+			"_show_gameplay_initialization_issue",
+			"Sistem pembelian fasilitas produksi gagal diinisialisasi."
 		)
 		return
 
@@ -490,6 +519,44 @@ func _initialize_business_progression_system() -> bool:
 	return true
 
 
+func _initialize_production_station_unlock_system() -> bool:
+	if is_instance_valid(_production_station_unlock_system):
+		return false
+	if not is_instance_valid(_production_station_manager):
+		return false
+	if not is_instance_valid(_save_session) or not _save_session.is_active():
+		return false
+
+	_production_station_unlock_system = ProductionStationUnlockSystem.new()
+	_production_station_unlock_system.name = "ProductionStationUnlockSystem"
+	add_child(_production_station_unlock_system)
+
+	if not _production_station_unlock_system.setup(
+		_production_station_manager,
+		BUSINESS_LEVEL_CATALOG,
+		_save_session
+	):
+		push_error("Failed to initialize ProductionStationUnlockSystem.")
+		_production_station_unlock_system.queue_free()
+		_production_station_unlock_system = null
+		return false
+
+	if not _production_station_panel.configure(_production_station_unlock_system):
+		push_error("Failed to configure ProductionStationPanel.")
+		_production_station_unlock_system.queue_free()
+		_production_station_unlock_system = null
+		return false
+
+	_production_station_button.pressed.connect(
+		_on_production_station_button_pressed
+	)
+	_production_station_panel.close_requested.connect(
+		_on_production_station_panel_closed
+	)
+	_configure_production_station_button_style()
+	return true
+
+
 func _on_business_level_upgraded(
 	_previous_level: int,
 	new_level: int,
@@ -506,6 +573,8 @@ func _on_business_level_upgraded(
 	_refresh_furniture_placement_input_state()
 	if is_instance_valid(_business_upgrade_panel) and _business_upgrade_panel.visible:
 		_business_upgrade_panel.close_panel()
+	if is_instance_valid(_production_station_panel) and _production_station_panel.visible:
+		_production_station_panel.close_panel()
 
 	# Freeze customer movement and production during the short building
 	# transformation. The transition Tween uses PROCESS pause mode so it can
@@ -563,6 +632,13 @@ func _initialize_business_visual_stage_controller() -> bool:
 		_business_visual_stage_controller = null
 		return false
 
+	_business_visual_stage_controller.stage_changed.connect(
+		_on_business_visual_stage_changed
+	)
+	if not _sync_production_station_visuals():
+		push_error("Production station visuals could not be attached to the active business stage.")
+		return false
+
 	print(
 		"[BUSINESS] Visual stage restored: ",
 		_business_visual_stage_controller.get_active_display_name(),
@@ -571,6 +647,107 @@ func _initialize_business_visual_stage_controller() -> bool:
 		")."
 	)
 	return true
+
+
+func _on_business_visual_stage_changed(
+	_business_level: int,
+	_visual_stage_id: String,
+	_display_name: String
+) -> void:
+	if not _sync_production_station_visuals():
+		push_error("Production station visuals failed to follow the new business stage.")
+	_update_employee_working_visual()
+
+
+func _sync_production_station_visuals() -> bool:
+	if not is_instance_valid(_business_visual_stage_controller):
+		return false
+	if not is_instance_valid(_production_station_manager):
+		return false
+
+	var active_stage: BusinessVisualStage = (
+		_business_visual_stage_controller.get_active_stage()
+	)
+	if not is_instance_valid(active_stage):
+		return false
+
+	for station_id in ADDITIONAL_PRODUCTION_STATION_IDS:
+		var station_anchor: Marker2D = active_stage.get_station_anchor(station_id)
+		if not is_instance_valid(station_anchor):
+			push_error("Missing %s station anchor in business visual stage." % station_id)
+			return false
+
+		var visual_name: String = "%sStationVisual" % station_id.to_pascal_case()
+		var existing_visual: ProductionStationVisual = (
+			station_anchor.get_node_or_null(visual_name) as ProductionStationVisual
+		)
+		if is_instance_valid(existing_visual):
+			if not existing_visual.bind_station_manager(_production_station_manager):
+				return false
+			if not existing_visual.interaction_requested.is_connected(
+				_on_production_station_visual_interaction_requested
+			):
+				existing_visual.interaction_requested.connect(
+					_on_production_station_visual_interaction_requested
+				)
+			continue
+
+		var visual_scene: PackedScene = _get_production_station_visual_scene(station_id)
+		if visual_scene == null:
+			push_error("No visual scene is registered for production station '%s'." % station_id)
+			return false
+
+		var visual: ProductionStationVisual = (
+			visual_scene.instantiate() as ProductionStationVisual
+		)
+		if not is_instance_valid(visual):
+			return false
+
+		visual.name = visual_name
+		visual.position = Vector2.ZERO
+		station_anchor.add_child(visual)
+
+		var station_data: ProductionStationData = (
+			_production_station_manager.get_station_data(station_id)
+		)
+		if station_data == null or not visual.configure(station_data):
+			visual.queue_free()
+			return false
+		if not visual.bind_station_manager(_production_station_manager):
+			visual.queue_free()
+			return false
+		visual.interaction_requested.connect(
+			_on_production_station_visual_interaction_requested
+		)
+
+	return true
+
+
+func _on_production_station_visual_interaction_requested(station_id: String) -> void:
+	if _is_furniture_gameplay_suspended():
+		return
+	if _production_order_coordinator == null:
+		return
+	var station: ProductionStation = _production_station_manager.get_station(station_id)
+	if station == null or station.is_cooking():
+		# A busy station has already received its tap-acceleration from the visual.
+		return
+	var allowed_station_ids: Array[String] = [station_id]
+	_production_order_coordinator.try_accept_next_customer_order(
+		allowed_station_ids
+	)
+
+
+func _get_production_station_visual_scene(station_id: String) -> PackedScene:
+	match station_id:
+		"fryer":
+			return FRYER_STATION_VISUAL_SCENE
+		"stove":
+			return STOVE_STATION_VISUAL_SCENE
+		"boiling_pot":
+			return BOILING_POT_STATION_VISUAL_SCENE
+		_:
+			return null
 
 
 func _initialize_restaurant_layout_system() -> bool:
@@ -878,7 +1055,8 @@ func _connect_furniture_input_gate_signals() -> void:
 		_business_upgrade_panel,
 		_employee_recruitment_panel,
 		_furniture_store_panel,
-		_furniture_management_panel
+		_furniture_management_panel,
+		_production_station_panel
 	]
 	for panel in blocking_panels:
 		if is_instance_valid(panel) and not panel.visibility_changed.is_connected(
@@ -916,6 +1094,8 @@ func _is_furniture_placement_blocked_by_ui() -> bool:
 	if is_instance_valid(_business_upgrade_panel) and _business_upgrade_panel.visible:
 		return true
 	if is_instance_valid(_furniture_store_panel) and _furniture_store_panel.visible:
+		return true
+	if is_instance_valid(_production_station_panel) and _production_station_panel.visible:
 		return true
 	if is_instance_valid(_employee_recruitment_panel) and _employee_recruitment_panel.visible:
 		return true
@@ -958,6 +1138,8 @@ func _on_furniture_button_pressed() -> void:
 	if _is_furniture_gameplay_suspended():
 		return
 
+	if is_instance_valid(_production_station_panel) and _production_station_panel.visible:
+		_production_station_panel.close_panel()
 	if _furniture_management_panel.visible:
 		_furniture_management_panel.close_panel()
 
@@ -974,6 +1156,8 @@ func _on_furniture_management_button_pressed() -> void:
 	if _is_furniture_gameplay_suspended():
 		return
 
+	if is_instance_valid(_production_station_panel) and _production_station_panel.visible:
+		_production_station_panel.close_panel()
 	if _furniture_management_panel.visible:
 		_furniture_management_panel.close_panel()
 		return
@@ -1079,6 +1263,8 @@ func _on_business_button_pressed() -> void:
 	if _offline_modal_open or _background_suspended or _business_visual_transition_running:
 		return
 
+	if is_instance_valid(_production_station_panel) and _production_station_panel.visible:
+		_production_station_panel.close_panel()
 	if _furniture_management_panel.visible:
 		_furniture_management_panel.close_panel()
 
@@ -1086,6 +1272,68 @@ func _on_business_button_pressed() -> void:
 		_business_upgrade_panel.close_panel()
 	else:
 		_business_upgrade_panel.open_panel()
+
+
+func _on_production_station_button_pressed() -> void:
+	if _is_furniture_gameplay_suspended():
+		return
+	if not is_instance_valid(_production_station_panel):
+		return
+
+	if _production_station_panel.visible:
+		_production_station_panel.close_panel()
+		return
+
+	# Keep one modal panel open at a time and cancel stale world placement input.
+	if is_instance_valid(_menu_management_panel) and _menu_management_panel.visible:
+		_menu_management_panel.close_panel()
+	if is_instance_valid(_business_upgrade_panel) and _business_upgrade_panel.visible:
+		_business_upgrade_panel.close_panel()
+	if is_instance_valid(_furniture_store_panel) and _furniture_store_panel.visible:
+		_furniture_store_panel.close_panel()
+	if is_instance_valid(_furniture_management_panel) and _furniture_management_panel.visible:
+		_furniture_management_panel.close_panel()
+	if is_instance_valid(_upgrade_panel) and _upgrade_panel.visible:
+		_upgrade_panel.hide()
+	if is_instance_valid(_employee_recruitment_panel) and _employee_recruitment_panel.visible:
+		_employee_recruitment_panel.hide()
+	cancel_furniture_placement()
+	_production_station_panel.open_panel()
+	_refresh_furniture_placement_input_state()
+
+
+func _on_production_station_panel_closed() -> void:
+	_refresh_furniture_placement_input_state()
+
+
+func _configure_production_station_button_style() -> void:
+	_production_station_button.custom_minimum_size = Vector2(132, 36)
+	_production_station_button.focus_mode = Control.FOCUS_NONE
+	_production_station_button.text = "FASILITAS"
+	_production_station_button.add_theme_font_size_override("font_size", 12)
+
+	var normal_style := StyleBoxFlat.new()
+	normal_style.bg_color = Color("#65432D")
+	normal_style.border_color = Color("#D6B477")
+	normal_style.set_border_width_all(2)
+	normal_style.set_corner_radius_all(0)
+	normal_style.content_margin_left = 10.0
+	normal_style.content_margin_right = 10.0
+	normal_style.content_margin_top = 5.0
+	normal_style.content_margin_bottom = 5.0
+
+	var hover_style := normal_style.duplicate() as StyleBoxFlat
+	hover_style.bg_color = Color("#795638")
+	hover_style.border_color = Color("#E8CB8D")
+
+	var pressed_style := normal_style.duplicate() as StyleBoxFlat
+	pressed_style.bg_color = Color("#493023")
+
+	_production_station_button.add_theme_stylebox_override("normal", normal_style)
+	_production_station_button.add_theme_stylebox_override("hover", hover_style)
+	_production_station_button.add_theme_stylebox_override("pressed", pressed_style)
+	_production_station_button.add_theme_color_override("font_color", Color("#F1E2BF"))
+	_production_station_button.add_theme_color_override("font_hover_color", Color("#FFF1CD"))
 
 
 func _configure_business_button_style() -> void:
@@ -1396,6 +1644,8 @@ func _on_menu_button_pressed() -> void:
 	if _offline_modal_open or _background_suspended:
 		return
 
+	if is_instance_valid(_production_station_panel) and _production_station_panel.visible:
+		_production_station_panel.close_panel()
 	if _furniture_management_panel.visible:
 		_furniture_management_panel.close_panel()
 

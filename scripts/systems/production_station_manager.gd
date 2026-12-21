@@ -107,6 +107,62 @@ func get_station_ids() -> Array[String]:
 	return _station_ids.duplicate()
 
 
+func get_station_data(station_id: String) -> ProductionStationData:
+	var station: ProductionStation = get_station(station_id)
+	if station == null:
+		return null
+	return station.get_station_data()
+
+
+func can_restore_unlocked_station_ids(value: Variant) -> bool:
+	if not _initialized or typeof(value) != TYPE_ARRAY:
+		return false
+
+	var unlocked_lookup: Dictionary = {}
+	for station_id_variant in value:
+		if typeof(station_id_variant) != TYPE_STRING:
+			return false
+		var station_id: String = str(station_id_variant)
+		if not _stations.has(station_id) or unlocked_lookup.has(station_id):
+			return false
+		unlocked_lookup[station_id] = true
+
+	for station_id in _station_ids:
+		var station: ProductionStation = _stations[station_id] as ProductionStation
+		var data: ProductionStationData = station.get_station_data()
+		if data == null:
+			return false
+		if data.starts_unlocked and not unlocked_lookup.has(station_id):
+			return false
+		if not unlocked_lookup.has(station_id) and station.has_pending_orders():
+			return false
+	return true
+
+
+func restore_unlocked_station_ids(value: Variant) -> bool:
+	if not can_restore_unlocked_station_ids(value):
+		return false
+
+	var unlocked_lookup: Dictionary = {}
+	for station_id_variant in value:
+		unlocked_lookup[str(station_id_variant)] = true
+
+	var previous_states: Dictionary = {}
+	for station_id in _station_ids:
+		previous_states[station_id] = is_station_unlocked(station_id)
+
+	for station_id in _station_ids:
+		var should_be_unlocked: bool = unlocked_lookup.has(station_id)
+		if not set_station_unlocked(station_id, should_be_unlocked):
+			for rollback_id in _station_ids:
+				set_station_unlocked(
+					rollback_id,
+					bool(previous_states.get(rollback_id, false))
+				)
+			return false
+	return true
+
+
 func get_unlocked_station_ids() -> Array[String]:
 	var result: Array[String] = []
 

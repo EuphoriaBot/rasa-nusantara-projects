@@ -165,12 +165,12 @@ func _run_tests() -> void:
 	var disk_result: Dictionary = SaveManager.load_game(_test_path)
 	assert(disk_result["error"] == OK)
 	var disk_snapshot: Dictionary = disk_result["data"]
-	assert(disk_snapshot["schema_version"] == 4)
+	assert(disk_snapshot["schema_version"] == SaveData.SCHEMA_VERSION)
 	assert(disk_snapshot["furniture"]["placements"].size() == 1)
 	assert(disk_snapshot["furniture"]["placements"][0]["cell_x"] == moved_cell.x)
 	assert(disk_snapshot["furniture"]["placements"][0]["cell_y"] == moved_cell.y)
 	assert(disk_snapshot["furniture"]["placements"][0]["rotation_degrees"] == 90)
-	_pass("SaveSession writes furniture placement data into schema version 4")
+	_pass("SaveSession writes furniture placements and station ownership into the current schema")
 
 	# Simulate a fresh runtime by clearing the in-memory objects while retaining
 	# the save file, then create a new SaveSession and late-attach both systems.

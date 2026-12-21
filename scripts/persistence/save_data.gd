@@ -5,7 +5,8 @@ extends RefCounted
 const LEGACY_SCHEMA_VERSION: int = 1
 const PREVIOUS_SCHEMA_VERSION: int = 2
 const FURNITURE_INVENTORY_SCHEMA_VERSION: int = 3
-const SCHEMA_VERSION: int = 4
+const FURNITURE_PLACEMENT_SCHEMA_VERSION: int = 4
+const SCHEMA_VERSION: int = 5
 
 # Maximum safe integer for JSON serialization.
 const MAX_SAFE_INTEGER: int = 9007199254740991
@@ -14,6 +15,7 @@ const MAX_FURNITURE_ITEMS: int = 10000
 const MAX_FURNITURE_OWNED_COUNT: int = 1000
 const MAX_FURNITURE_PLACEMENTS: int = 10000
 const MAX_FURNITURE_GRID_COORDINATE: int = 100000
+const MAX_STATION_IDS: int = 1000
 
 
 # Create a new game save structure.
@@ -50,6 +52,11 @@ static func create_default() -> Dictionary:
 		"furniture": {
 			"owned_counts": {},
 			"placements": []
+		},
+
+		# Drink Counter is the only facility available from a new game.
+		"stations": {
+			"unlocked_ids": ["drink_counter"]
 		}
 	}
 
@@ -85,6 +92,12 @@ static func validate(data: Variant) -> String:
 	if not furniture_error.is_empty():
 		return furniture_error
 
+	var stations_error: String = _validate_stations(
+		snapshot.get("stations")
+	)
+	if not stations_error.is_empty():
+		return stations_error
+
 	return ""
 
 
@@ -117,6 +130,14 @@ static func migrate(data: Variant) -> Dictionary:
 		if not current_error.is_empty():
 			return _migration_result(ERR_INVALID_DATA, {}, current_error, false)
 		return _migration_result(OK, snapshot, "Save data is already current.", false)
+
+	if numeric_version > SCHEMA_VERSION:
+		return _migration_result(
+			ERR_FILE_UNRECOGNIZED,
+			{},
+			"Unsupported schema version.",
+			false
+		)
 
 	# Version 1 -> 2: add product progression.
 	if numeric_version == LEGACY_SCHEMA_VERSION:
@@ -201,27 +222,56 @@ static func migrate(data: Variant) -> Dictionary:
 				ERR_INVALID_DATA, {}, "Invalid legacy furniture placement list.", false
 			)
 		snapshot["furniture"] = v3_furniture
-		snapshot["schema_version"] = SCHEMA_VERSION
+		snapshot["schema_version"] = FURNITURE_PLACEMENT_SCHEMA_VERSION
+		numeric_version = FURNITURE_PLACEMENT_SCHEMA_VERSION
 
-		var migrated_error: String = validate(snapshot)
-		if not migrated_error.is_empty():
-			return _migration_result(ERR_INVALID_DATA, {}, migrated_error, false)
-		return _migration_result(
-			OK,
+	# Version 4 -> 5: add purchased production-station ownership.
+	# Historical saves retain the original Drink Counter as their only
+	# guaranteed station; later facilities must be purchased explicitly.
+	if numeric_version == FURNITURE_PLACEMENT_SCHEMA_VERSION:
+		var v4_core_error: String = _validate_core(
 			snapshot,
-			"Save data migrated from version %d to version %d." % [
-				original_version,
-				SCHEMA_VERSION
-			],
-			true
+			FURNITURE_PLACEMENT_SCHEMA_VERSION
 		)
+		if not v4_core_error.is_empty():
+			return _migration_result(ERR_INVALID_DATA, {}, v4_core_error, false)
+		var v4_products_error: String = _validate_products(snapshot.get("products"))
+		if not v4_products_error.is_empty():
+			return _migration_result(ERR_INVALID_DATA, {}, v4_products_error, false)
+		var v4_furniture_error: String = _validate_furniture_inventory(
+			snapshot.get("furniture")
+		)
+		if not v4_furniture_error.is_empty():
+			return _migration_result(ERR_INVALID_DATA, {}, v4_furniture_error, false)
 
-	# Never downgrade or overwrite a save from a newer game build.
+		if not snapshot.has("stations"):
+			snapshot["stations"] = {"unlocked_ids": ["drink_counter"]}
+		elif typeof(snapshot["stations"]) != TYPE_DICTIONARY:
+			return _migration_result(
+				ERR_INVALID_DATA, {}, "Invalid legacy station progression.", false
+			)
+		else:
+			var legacy_stations: Dictionary = snapshot["stations"]
+			legacy_stations["unlocked_ids"] = legacy_stations.get(
+				"unlocked_ids",
+				["drink_counter"]
+			)
+			snapshot["stations"] = legacy_stations
+
+		snapshot["schema_version"] = SCHEMA_VERSION
+		numeric_version = SCHEMA_VERSION
+
+	var migrated_error: String = validate(snapshot)
+	if not migrated_error.is_empty():
+		return _migration_result(ERR_INVALID_DATA, {}, migrated_error, false)
 	return _migration_result(
-		ERR_FILE_UNRECOGNIZED,
-		{},
-		"Unsupported schema version.",
-		false
+		OK,
+		snapshot,
+		"Save data migrated from version %d to version %d." % [
+			original_version,
+			SCHEMA_VERSION
+		],
+		true
 	)
 
 
@@ -307,6 +357,26 @@ static func _validate_products(value: Variant) -> String:
 		if not unlocked_lookup.has(product_id):
 			return "Active product is not unlocked."
 
+	return ""
+
+
+static func _validate_stations(value: Variant) -> String:
+	if typeof(value) != TYPE_DICTIONARY:
+		return "Missing or invalid production-station progression."
+
+	var stations: Dictionary = value
+	var unlocked_error: String = _validate_id_array(
+		stations.get("unlocked_ids"),
+		"unlocked production-station list"
+	)
+	if not unlocked_error.is_empty():
+		return unlocked_error
+
+	var unlocked_ids: Array = stations.get("unlocked_ids")
+	if not unlocked_ids.has("drink_counter"):
+		return "The starting Drink Counter must remain unlocked."
+	if unlocked_ids.size() > MAX_STATION_IDS:
+		return "Too many unlocked production stations."
 	return ""
 
 
