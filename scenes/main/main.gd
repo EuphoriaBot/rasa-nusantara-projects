@@ -32,12 +32,14 @@ const PRODUCTION_STATION_RESOURCES: Array[ProductionStationData] = [
 	preload("res://data/stations/drink_counter.tres"),
 	preload("res://data/stations/fryer.tres"),
 	preload("res://data/stations/stove.tres"),
-	preload("res://data/stations/boiling_pot.tres")
+	preload("res://data/stations/boiling_pot.tres"),
+	preload("res://data/stations/grill.tres")
 ]
 const ADDITIONAL_PRODUCTION_STATION_IDS: Array[String] = [
 	"fryer",
 	"stove",
-	"boiling_pot"
+	"boiling_pot",
+	"grill"
 ]
 const FRYER_STATION_VISUAL_SCENE: PackedScene = preload(
 	"res://scenes/warung/stations/fryer_station_visual.tscn"
@@ -47,6 +49,9 @@ const STOVE_STATION_VISUAL_SCENE: PackedScene = preload(
 )
 const BOILING_POT_STATION_VISUAL_SCENE: PackedScene = preload(
 	"res://scenes/warung/stations/boiling_pot_station_visual.tscn"
+)
+const GRILL_STATION_VISUAL_SCENE: PackedScene = preload(
+	"res://scenes/warung/stations/grill_station_visual.tscn"
 )
 
 # Gameplay dependencies
@@ -746,6 +751,8 @@ func _get_production_station_visual_scene(station_id: String) -> PackedScene:
 			return STOVE_STATION_VISUAL_SCENE
 		"boiling_pot":
 			return BOILING_POT_STATION_VISUAL_SCENE
+		"grill":
+			return GRILL_STATION_VISUAL_SCENE
 		_:
 			return null
 

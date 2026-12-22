@@ -214,6 +214,13 @@ func _ready() -> void:
 
 	print("[PASS] Product detail selection")
 
+	assert(panel.select_product("sate_lilit"))
+	await get_tree().process_frame
+	var station_detail: Label = panel.get("_detail_station_value") as Label
+	assert(station_detail != null)
+	assert(station_detail.text == "Panggangan")
+	print("[PASS] Grill products display the localized station name")
+
 	var detail_icon: TextureRect = panel.find_child("DetailProductIcon", true, false) as TextureRect
 	assert(detail_icon != null)
 	assert(detail_icon.texture != null)
@@ -237,7 +244,7 @@ func _ready() -> void:
 
 	assert(
 		panel.get_selected_product_id()
-		== "nasi_goreng"
+		== "sate_lilit"
 	)
 
 	print("[PASS] Unknown product selection protection")

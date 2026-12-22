@@ -7,7 +7,8 @@ const STATION_RESOURCES: Array[ProductionStationData] = [
 	preload("res://data/stations/drink_counter.tres"),
 	preload("res://data/stations/fryer.tres"),
 	preload("res://data/stations/stove.tres"),
-	preload("res://data/stations/boiling_pot.tres")
+	preload("res://data/stations/boiling_pot.tres"),
+	preload("res://data/stations/grill.tres")
 ]
 const PRODUCT_CATALOG = preload(
 	"res://data/products/product_catalog.tres"
@@ -93,6 +94,16 @@ func _run_tests() -> void:
 	assert(employee.get_assigned_station_id() == "drink_counter")
 	assert(employee.get_employee_ids_for_station("stove").is_empty())
 	print("[PASS] Locked assigned station triggers safe default-station fallback")
+
+	# Grill can receive staff only after the facility itself is purchased.
+	assert(station_manager.set_station_unlocked("grill", true))
+	assert(employee.can_assign_employee_to_station("mas_joko", "grill"))
+	assert(employee.assign_employee_to_station("mas_joko", "grill"))
+	assert(employee.get_assigned_station_id() == "grill")
+	assert(employee.get_employee_ids_for_station("grill") == ["mas_joko"])
+	assert(station_manager.set_station_unlocked("grill", false))
+	assert(employee.get_assigned_station_id() == "drink_counter")
+	print("[PASS] Grill employee assignment follows station unlock and lock state")
 
 	# Locking the default station removes the assignment; unlocking it restores it.
 	assert(station_manager.set_station_unlocked("drink_counter", false))
@@ -186,6 +197,9 @@ func _run_tests() -> void:
 	(customer_system.get_node("ArrivalTimer") as Timer).stop()
 	assert(customer_system.setup_order_system(order_system))
 	assert(customer_system.setup_visual_queue(queue, customer_path))
+	assert(customer_system.can_generate_order(assigned_station_ids))
+	assert(not customer_system.can_generate_order(["grill"]))
+	print("[PASS] CustomerSystem checks order availability using the employee station filter")
 	await get_tree().create_timer(1.0).timeout
 	assert(queue.can_start_service())
 

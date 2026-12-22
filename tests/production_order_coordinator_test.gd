@@ -13,7 +13,8 @@ const STATION_RESOURCES: Array[ProductionStationData] = [
 	preload("res://data/stations/drink_counter.tres"),
 	preload("res://data/stations/fryer.tres"),
 	preload("res://data/stations/stove.tres"),
-	preload("res://data/stations/boiling_pot.tres")
+	preload("res://data/stations/boiling_pot.tres"),
+	preload("res://data/stations/grill.tres")
 ]
 const OrderStatus = preload("res://scripts/core/order_status.gd")
 

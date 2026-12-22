@@ -87,6 +87,12 @@ func has_product_order_system() -> bool:
 	return is_instance_valid(_order_system)
 
 
+func can_generate_order(allowed_station_ids: Array[String] = []) -> bool:
+	if not is_instance_valid(_order_system):
+		return false
+	return _order_system.can_generate_order(allowed_station_ids)
+
+
 # Legacy-compatible getter used by CookingSystem. The returned Dictionary is
 # always a deep copy so callers cannot mutate CustomerSystem's tracked data.
 func get_active_order() -> Dictionary:

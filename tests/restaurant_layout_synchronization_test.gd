@@ -27,7 +27,8 @@ const FOOD_CART_SCENE: PackedScene = preload(
 const STATION_VISUAL_SCENES: Dictionary = {
 	"fryer": preload("res://scenes/warung/stations/fryer_station_visual.tscn"),
 	"stove": preload("res://scenes/warung/stations/stove_station_visual.tscn"),
-	"boiling_pot": preload("res://scenes/warung/stations/boiling_pot_station_visual.tscn")
+	"boiling_pot": preload("res://scenes/warung/stations/boiling_pot_station_visual.tscn"),
+	"grill": preload("res://scenes/warung/stations/grill_station_visual.tscn")
 }
 
 const CUSTOMER_SLOT_PATHS: Array[String] = [
@@ -46,7 +47,8 @@ const STATION_IDS: Array[String] = [
 	"drink_counter",
 	"fryer",
 	"stove",
-	"boiling_pot"
+	"boiling_pot",
+	"grill"
 ]
 
 var _passed: int = 0

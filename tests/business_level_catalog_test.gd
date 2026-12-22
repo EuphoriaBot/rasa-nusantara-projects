@@ -67,6 +67,7 @@ func _ready() -> void:
 	assert(BUSINESS_CATALOG.get_level_data(2).unlocked_feature_ids.has("fryer_access"))
 	assert(BUSINESS_CATALOG.get_level_data(2).unlocked_feature_ids.has("stove_access"))
 	assert(BUSINESS_CATALOG.get_level_data(3).unlocked_feature_ids.has("boiling_pot_access"))
+	assert(BUSINESS_CATALOG.get_level_data(3).unlocked_feature_ids.has("grill_access"))
 	print("[PASS] Planned station access features align with existing level requirements")
 
 	# Test 8: Future customization and customer features are represented.

@@ -114,6 +114,12 @@ func _try_start_next_order() -> void:
 			if allowed_station_ids.is_empty():
 				break
 
+			# A worker only accepts products from their assigned station(s). If
+			# the active menu has no matching product, wait for a menu or
+			# assignment change instead of generating a predictable warning.
+			if not customer_system.can_generate_order(allowed_station_ids):
+				break
+
 			var accepted_order: Dictionary = await production_order_coordinator.try_accept_next_customer_order(
 				allowed_station_ids
 			)

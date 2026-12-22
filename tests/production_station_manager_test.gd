@@ -12,6 +12,9 @@ const STOVE: ProductionStationData = preload(
 const BOILING_POT: ProductionStationData = preload(
 	"res://data/stations/boiling_pot.tres"
 )
+const GRILL: ProductionStationData = preload(
+	"res://data/stations/grill.tres"
+)
 
 var _completed_orders: Array[Dictionary] = []
 var _routed_order_count: int = 0
@@ -74,12 +77,13 @@ func _run_tests() -> void:
 		DRINK_COUNTER,
 		FRYER,
 		STOVE,
-		BOILING_POT
+		BOILING_POT,
+		GRILL
 	]
 	assert(manager.setup(station_configuration))
 	assert(manager.is_initialized())
-	assert(manager.get_station_ids().size() == 4)
-	assert(manager.get_child_count() == 4)
+	assert(manager.get_station_ids().size() == 5)
+	assert(manager.get_child_count() == 5)
 	print("[PASS] Manager initializes all unique station resources")
 
 	# Station lookup and initial unlocked state mirror the resources.
@@ -87,6 +91,8 @@ func _run_tests() -> void:
 	assert(manager.get_station("drink_counter") != null)
 	assert(manager.is_station_unlocked("drink_counter"))
 	assert(not manager.is_station_unlocked("fryer"))
+	assert(manager.has_station("grill"))
+	assert(not manager.is_station_unlocked("grill"))
 	assert(not manager.has_station("unknown_station"))
 	assert(manager.get_station("unknown_station") == null)
 	assert(manager.get_unlocked_station_ids() == ["drink_counter"])
@@ -190,10 +196,11 @@ func _run_tests() -> void:
 	print("[PASS] Station data lookup returns an isolated resource copy")
 
 	# Persisted station ownership is validated and restored atomically.
-	assert(manager.can_restore_unlocked_station_ids(["drink_counter", "fryer", "stove"]))
-	assert(manager.restore_unlocked_station_ids(["drink_counter", "fryer", "stove"]))
+	assert(manager.can_restore_unlocked_station_ids(["drink_counter", "fryer", "stove", "grill"]))
+	assert(manager.restore_unlocked_station_ids(["drink_counter", "fryer", "stove", "grill"]))
 	assert(manager.is_station_unlocked("fryer"))
 	assert(manager.is_station_unlocked("stove"))
+	assert(manager.is_station_unlocked("grill"))
 	assert(not manager.is_station_unlocked("boiling_pot"))
 	print("[PASS] Saved station ownership restores the requested unlocked facilities")
 
@@ -201,7 +208,7 @@ func _run_tests() -> void:
 	assert(not manager.can_restore_unlocked_station_ids(["drink_counter", "fryer", "fryer"]))
 	assert(not manager.can_restore_unlocked_station_ids(["drink_counter", "unknown_station"]))
 	assert(not manager.can_restore_unlocked_station_ids("drink_counter"))
-	assert(manager.get_unlocked_station_ids() == ["drink_counter", "fryer", "stove"])
+	assert(manager.get_unlocked_station_ids() == ["drink_counter", "fryer", "stove", "grill"])
 	print("[PASS] Invalid saved station ownership is rejected without partial changes")
 
 	assert(manager.restore_unlocked_station_ids(["drink_counter"]))

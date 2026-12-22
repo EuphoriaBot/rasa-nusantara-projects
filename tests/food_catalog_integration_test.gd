@@ -30,7 +30,7 @@ const EXPECTED_BATCH3_IDS: Array[String] = [
 	"nasi_lapola",
 	"udang_selingkuh"
 ]
-const CURRENT_STATIONS: Array[String] = ["drink_counter", "fryer", "stove", "boiling_pot"]
+const CURRENT_STATIONS: Array[String] = ["drink_counter", "fryer", "stove", "boiling_pot", "grill"]
 
 
 func _ready() -> void:
@@ -90,17 +90,22 @@ func _ready() -> void:
 		"drink_counter": CATALOG.get_products("", "drink_counter").size(),
 		"fryer": CATALOG.get_products("", "fryer").size(),
 		"stove": CATALOG.get_products("", "stove").size(),
-		"boiling_pot": CATALOG.get_products("", "boiling_pot").size()
+		"boiling_pot": CATALOG.get_products("", "boiling_pot").size(),
+		"grill": CATALOG.get_products("", "grill").size()
 	}
 	assert(station_counts["drink_counter"] == 9)
 	assert(station_counts["fryer"] == 9)
-	assert(station_counts["stove"] == 18)
+	assert(station_counts["stove"] == 16)
 	assert(station_counts["boiling_pot"] == 24)
+	assert(station_counts["grill"] == 2)
 	var station_total: int = 0
 	for station_id in CURRENT_STATIONS:
 		station_total += CATALOG.get_products("", station_id).size()
 	assert(station_total == 60)
-	print("[PASS] All products map only to the four production stations currently implemented")
+	assert(CATALOG.get_product("sate_lilit").production_station_id == "grill")
+	assert(CATALOG.get_product("ayam_taliwang").production_station_id == "grill")
+	assert(CATALOG.get_product("sate_ayam").production_station_id == "stove")
+	print("[PASS] All products map only to the five implemented production stations")
 
 	var expected_region_groups := {
 		"sumatra": 9,
@@ -132,7 +137,6 @@ func _ready() -> void:
 	assert(CATALOG.get_product("es_teh").display_name == "Es Teh Manis")
 	print("[PASS] Product and regional search preserve legacy Es Teh ID mapping")
 
-	assert(CATALOG.get_products("", "grill").is_empty())
 	assert(CATALOG.get_products("", "steamer").is_empty())
 	print("[PASS] Future production facilities are not referenced prematurely")
 

@@ -122,6 +122,9 @@ position = Vector2(300, -70)
 [node name="BoilingPot" type="Marker2D" parent="Anchors/StationAnchors"]
 position = Vector2(0, -205)
 
+[node name="Grill" type="Marker2D" parent="Anchors/StationAnchors"]
+position = Vector2(250, -230)
+
 [node name="EmployeeAnchors" type="Node2D" parent="Anchors"]
 
 [node name="DrinkCounter" type="Marker2D" parent="Anchors/EmployeeAnchors"]
@@ -135,3 +138,6 @@ position = Vector2(355, -112)
 
 [node name="BoilingPot" type="Marker2D" parent="Anchors/EmployeeAnchors"]
 position = Vector2(-75, -247)
+
+[node name="Grill" type="Marker2D" parent="Anchors/EmployeeAnchors"]
+position = Vector2(305, -272)

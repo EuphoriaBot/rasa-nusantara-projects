@@ -19,7 +19,8 @@ const STATION_RESOURCES: Array[ProductionStationData] = [
 	preload("res://data/stations/drink_counter.tres"),
 	preload("res://data/stations/fryer.tres"),
 	preload("res://data/stations/stove.tres"),
-	preload("res://data/stations/boiling_pot.tres")
+	preload("res://data/stations/boiling_pot.tres"),
+	preload("res://data/stations/grill.tres")
 ]
 
 var _customer: CustomerSystem
@@ -128,10 +129,15 @@ func _run_tests() -> void:
 	var fryer_preview: Dictionary = _unlock_system.get_station_preview("fryer")
 	var stove_preview: Dictionary = _unlock_system.get_station_preview("stove")
 	var boiling_preview: Dictionary = _unlock_system.get_station_preview("boiling_pot")
+	var grill_preview: Dictionary = _unlock_system.get_station_preview("grill")
 	assert(bool(fryer_preview["can_purchase"]))
 	assert(bool(stove_preview["can_purchase"]))
 	assert(not bool(boiling_preview["can_purchase"]))
 	assert(boiling_preview["reason"] == ProductionStationUnlockSystem.REASON_BUSINESS_LEVEL)
+	assert(not bool(grill_preview["can_purchase"]))
+	assert(grill_preview["reason"] == ProductionStationUnlockSystem.REASON_BUSINESS_LEVEL)
+	assert(int(grill_preview["required_business_level"]) == 3)
+	assert(int(grill_preview["unlock_cost"]) == 350000)
 	assert(not _unlock_system.can_purchase_station("unknown_station"))
 	print("[PASS] Business level and feature requirements gate station purchases")
 
@@ -142,9 +148,10 @@ func _run_tests() -> void:
 	assert(_panel.configure(_unlock_system))
 	_panel.open_panel()
 	assert(_panel.visible)
-	assert(_panel.get_station_row_count() == 4)
+	assert(_panel.get_station_row_count() == 5)
 	assert(not _panel.get_station_purchase_button("fryer").disabled)
 	assert(_panel.get_station_purchase_button("boiling_pot").disabled)
+	assert(_panel.get_station_purchase_button("grill").disabled)
 	print("[PASS] Production station panel displays all facilities and purchase eligibility")
 
 	# Purchase is charged exactly once and persisted together with station ownership.
@@ -197,6 +204,16 @@ func _run_tests() -> void:
 	assert(_purchase_signal_count == 3)
 	print("[PASS] Level 3 Boiling Pot purchase uses the catalog cost and feature requirement")
 
+	# Grill is a separate Level 3 facility and requires its own purchase.
+	GameState.add_money(350000)
+	grill_preview = _unlock_system.get_station_preview("grill")
+	assert(bool(grill_preview["can_purchase"]))
+	assert(_unlock_system.try_purchase_station("grill"))
+	assert(_manager.is_station_unlocked("grill"))
+	assert(GameState.get_money() == 50000)
+	assert(_purchase_signal_count == 4)
+	print("[PASS] Level 3 Grill purchase unlocks the separate grilling facility")
+
 	# Save ownership is restored into a fresh station manager/session.
 	saved = SaveManager.load_game(_test_path)
 	assert(saved["error"] == OK)
@@ -205,6 +222,7 @@ func _run_tests() -> void:
 	assert(saved_station_ids.has("fryer"))
 	assert(saved_station_ids.has("stove"))
 	assert(saved_station_ids.has("boiling_pot"))
+	assert(saved_station_ids.has("grill"))
 	assert(saved["data"]["business"]["level"] == 3)
 	assert(saved["data"]["economy"]["money"] == 50000)
 	print("[PASS] All purchased production stations are written to SaveData schema v5")
@@ -225,6 +243,7 @@ func _run_tests() -> void:
 	assert(_manager.is_station_unlocked("fryer"))
 	assert(_manager.is_station_unlocked("stove"))
 	assert(_manager.is_station_unlocked("boiling_pot"))
+	assert(_manager.is_station_unlocked("grill"))
 	print("[PASS] Fresh session restores purchased station ownership and business economy")
 
 

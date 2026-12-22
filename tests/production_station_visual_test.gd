@@ -15,6 +15,11 @@ const STATION_VISUAL_CASES: Array[Dictionary] = [
 		"path": "res://scenes/warung/stations/boiling_pot_station_visual.tscn",
 		"station_id": "boiling_pot",
 		"resource": preload("res://data/stations/boiling_pot.tres")
+	},
+	{
+		"path": "res://scenes/warung/stations/grill_station_visual.tscn",
+		"station_id": "grill",
+		"resource": preload("res://data/stations/grill.tres")
 	}
 ]
 

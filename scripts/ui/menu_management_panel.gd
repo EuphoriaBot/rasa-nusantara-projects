@@ -1718,6 +1718,9 @@ func _get_station_name(station_id: String) -> String:
 		"boiling_pot":
 			return "Panci rebus"
 
+		"grill":
+			return "Panggangan"
+
 		_:
 			return station_id.replace("_", " ")
 

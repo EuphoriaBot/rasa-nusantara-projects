@@ -5,7 +5,8 @@ const SUPPORTED_STATION_IDS: Array[String] = [
 	"drink_counter",
 	"fryer",
 	"stove",
-	"boiling_pot"
+	"boiling_pot",
+	"grill"
 ]
 
 @export_group("Business Stage Identity")
@@ -78,6 +79,8 @@ func _get_station_anchor_name(station_id: String) -> String:
 			return "Stove"
 		"boiling_pot":
 			return "BoilingPot"
+		"grill":
+			return "Grill"
 		_:
 			return ""
 
@@ -92,5 +95,7 @@ func _get_employee_anchor_name(station_id: String) -> String:
 			return "Stove"
 		"boiling_pot":
 			return "BoilingPot"
+		"grill":
+			return "Grill"
 		_:
 			return ""

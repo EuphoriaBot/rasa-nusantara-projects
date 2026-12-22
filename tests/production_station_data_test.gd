@@ -12,6 +12,9 @@ const STOVE: ProductionStationData = preload(
 const BOILING_POT: ProductionStationData = preload(
 	"res://data/stations/boiling_pot.tres"
 )
+const GRILL: ProductionStationData = preload(
+	"res://data/stations/grill.tres"
+)
 
 
 func _ready() -> void:
@@ -35,10 +38,11 @@ func _test_station_resources() -> void:
 		DRINK_COUNTER,
 		FRYER,
 		STOVE,
-		BOILING_POT
+		BOILING_POT,
+		GRILL
 	]
 
-	assert(stations.size() == 4)
+	assert(stations.size() == 5)
 
 	var registered_ids: Dictionary = {}
 
@@ -57,6 +61,8 @@ func _test_station_identity() -> void:
 	assert(FRYER.station_id == "fryer")
 	assert(STOVE.station_id == "stove")
 	assert(BOILING_POT.station_id == "boiling_pot")
+	assert(GRILL.station_id == "grill")
+	assert(GRILL.display_name == "Grill")
 
 	print("[PASS] Station identity configuration")
 
@@ -73,6 +79,7 @@ func _test_locked_stations() -> void:
 	assert(not FRYER.starts_unlocked)
 	assert(not STOVE.starts_unlocked)
 	assert(not BOILING_POT.starts_unlocked)
+	assert(not GRILL.starts_unlocked)
 
 	assert(FRYER.unlock_cost == 75000)
 	assert(STOVE.unlock_cost == 150000)
@@ -81,6 +88,8 @@ func _test_locked_stations() -> void:
 	assert(FRYER.required_business_level == 2)
 	assert(STOVE.required_business_level == 2)
 	assert(BOILING_POT.required_business_level == 3)
+	assert(GRILL.unlock_cost == 350000)
+	assert(GRILL.required_business_level == 3)
 
 	print("[PASS] Locked station progression configuration")
 

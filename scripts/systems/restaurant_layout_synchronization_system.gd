@@ -49,7 +49,8 @@ const SUPPORTED_STATION_IDS: Array[String] = [
 	"drink_counter",
 	"fryer",
 	"stove",
-	"boiling_pot"
+	"boiling_pot",
+	"grill"
 ]
 
 const STATION_VISUAL_GROUP: String = "production_station_visual"

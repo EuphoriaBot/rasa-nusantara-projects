@@ -14,4 +14,4 @@ required_total_earnings = 1000000
 max_customer_capacity = 12
 max_employee_capacity = 3
 max_active_menu_slots = 7
-unlocked_feature_ids = Array[String](["basic_counter", "manual_ordering", "basic_dine_in", "furniture_placement", "fryer_access", "stove_access", "basic_decoration", "delivery_pickup", "boiling_pot_access"])
+unlocked_feature_ids = Array[String](["basic_counter", "manual_ordering", "basic_dine_in", "furniture_placement", "fryer_access", "stove_access", "basic_decoration", "delivery_pickup", "boiling_pot_access", "grill_access"])

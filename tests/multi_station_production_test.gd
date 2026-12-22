@@ -13,7 +13,8 @@ const STATION_RESOURCES: Array[ProductionStationData] = [
 	preload("res://data/stations/drink_counter.tres"),
 	preload("res://data/stations/fryer.tres"),
 	preload("res://data/stations/stove.tres"),
-	preload("res://data/stations/boiling_pot.tres")
+	preload("res://data/stations/boiling_pot.tres"),
+	preload("res://data/stations/grill.tres")
 ]
 const OrderStatus = preload("res://scripts/core/order_status.gd")
 
@@ -21,13 +22,15 @@ const TEST_PRODUCT_IDS: Array[String] = [
 	"es_teh",
 	"pisang_goreng",
 	"nasi_goreng",
-	"bakso"
+	"bakso",
+	"sate_lilit"
 ]
 const TEST_STATION_IDS: Array[String] = [
 	"drink_counter",
 	"fryer",
 	"stove",
-	"boiling_pot"
+	"boiling_pot",
+	"grill"
 ]
 const MAX_ACCELERATION_TAPS: int = 40
 
@@ -65,7 +68,7 @@ func _run_tests() -> void:
 	var test_catalog: ProductCatalog = _create_test_catalog()
 	assert(is_instance_valid(test_catalog))
 	assert(test_catalog.is_valid())
-	print("[PASS] Four-station test catalog preserves product data")
+	print("[PASS] Five-station test catalog preserves product data")
 
 	_station_manager = ProductionStationManager.new()
 	_station_manager.name = "ProductionStationManager"
@@ -75,13 +78,13 @@ func _run_tests() -> void:
 	# Unlock locked stations only inside this isolated test fixture.
 	for station_id in TEST_STATION_IDS:
 		assert(_station_manager.set_station_unlocked(station_id, true))
-	assert(_station_manager.get_unlocked_station_ids().size() == 4)
-	print("[PASS] All four stations enabled in test fixture only")
+	assert(_station_manager.get_unlocked_station_ids().size() == 5)
+	print("[PASS] All five stations enabled in test fixture only")
 
 	_product_unlock_system = ProductUnlockSystem.new()
 	add_child(_product_unlock_system)
 	assert(_product_unlock_system.setup(test_catalog))
-	assert(_product_unlock_system.get_unlocked_count() == 4)
+	assert(_product_unlock_system.get_unlocked_count() == 5)
 
 	_product_menu_system = ProductMenuSystem.new()
 	add_child(_product_menu_system)
@@ -90,10 +93,10 @@ func _run_tests() -> void:
 			test_catalog,
 			_product_unlock_system,
 			_station_manager.get_unlocked_station_ids(),
-			4
+			5
 		)
 	)
-	assert(_product_menu_system.get_orderable_product_ids().size() == 4)
+	assert(_product_menu_system.get_orderable_product_ids().size() == 5)
 	print("[PASS] Each test product is orderable at its matching station")
 
 	_customer_order_system = CustomerOrderSystem.new()
@@ -170,13 +173,13 @@ func _run_tests() -> void:
 			% [product_id, station_id]
 		)
 
-	assert(_station_manager.get_total_active_stations() == 4)
+	assert(_station_manager.get_total_active_stations() == 5)
 	assert(_station_manager.get_total_queued_orders() == 0)
-	assert(_customer_system.get_tracked_order_count() == 4)
-	assert(_customer_system.get_customers_waiting_for_food() == 4)
-	print("[PASS] Four different stations produce simultaneously")
+	assert(_customer_system.get_tracked_order_count() == 5)
+	assert(_customer_system.get_customers_waiting_for_food() == 5)
+	print("[PASS] Five different stations produce simultaneously")
 
-	# Completing one facility must not stop the other three.
+	# Completing one facility must not stop the other four.
 	assert(_accelerate_station_until_idle("drink_counter"))
 	assert(not _station_manager.get_station("drink_counter").is_cooking())
 	assert(_station_manager.get_station("fryer").is_cooking())
@@ -191,15 +194,18 @@ func _run_tests() -> void:
 
 	assert(_accelerate_station_until_idle("stove"))
 	assert(_station_manager.get_station("boiling_pot").is_cooking())
-	print("[PASS] Stove completion leaves Boiling Pot running")
+	assert(_station_manager.get_station("grill").is_cooking())
+	print("[PASS] Stove completion leaves Boiling Pot and Grill running")
 
 	assert(_accelerate_station_until_idle("boiling_pot"))
-	assert(await _wait_for_completed_count(4, 900))
+	assert(_station_manager.get_station("grill").is_cooking())
+	assert(_accelerate_station_until_idle("grill"))
+	assert(await _wait_for_completed_count(5, 900))
 	assert(_completion_failures.is_empty())
-	print("[PASS] All four orders complete and reach customer service")
+	print("[PASS] All five orders complete and reach customer service")
 
-	assert(_completed_orders.size() == 4)
-	assert(_sale_amounts.size() == 4)
+	assert(_completed_orders.size() == 5)
+	assert(_sale_amounts.size() == 5)
 	assert(_customer_system.get_tracked_order_count() == 0)
 	assert(_customer_system.get_customers_waiting_for_food() == 0)
 	assert(_customer_system.get_waiting_customers() == 0)
@@ -223,7 +229,7 @@ func _run_tests() -> void:
 		)
 
 	assert(GameState.get_money() == _money_before + expected_total)
-	print("[PASS] Four product prices are paid once using their order snapshots")
+	print("[PASS] Five product prices are paid once using their order snapshots")
 	print("[PASS] All customers and station queues are cleaned up independently")
 
 	# Replaying any completion snapshot must not create another sale.
@@ -232,7 +238,7 @@ func _run_tests() -> void:
 		first_completion
 	)
 	assert(not duplicate_succeeded)
-	assert(_sale_amounts.size() == 4)
+	assert(_sale_amounts.size() == 5)
 	print("[PASS] Duplicate completion cannot create another transaction")
 
 	assert(GameState.restore_economy_progress(_original_economy))

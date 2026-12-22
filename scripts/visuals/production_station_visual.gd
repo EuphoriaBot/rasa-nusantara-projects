@@ -34,6 +34,9 @@ var _pulse_time: float = 0.0
 
 func _ready() -> void:
 	add_to_group("production_station_visual")
+	# Use viewport-level hit testing as a reliable fallback for station clicks.
+	# This runs after GUI controls, so buttons and panels keep their normal input.
+	set_process_unhandled_input(true)
 	_update_station_name()
 	_set_interaction_enabled(false)
 	_refresh_progress_presentation()
@@ -171,19 +174,59 @@ func request_interaction() -> bool:
 	return true
 
 
-func _input_event(
-	_viewport: Viewport,
-	event: InputEvent,
-	_shape_idx: int
-) -> void:
-	# Match FoodCart's existing mouse-emulated touch interaction.
+func contains_viewport_position(viewport_position: Vector2) -> bool:
+	if not is_interaction_enabled():
+		return false
+	if not is_instance_valid(_interaction_shape) or _interaction_shape.disabled:
+		return false
+	var rectangle_shape: RectangleShape2D = (
+		_interaction_shape.shape as RectangleShape2D
+	)
+	if rectangle_shape == null:
+		return false
+
+	# Convert viewport coordinates through the Area2D and its collision-shape
+	# transforms. This also respects camera, canvas, and station scaling.
+	var area_local_position: Vector2 = (
+		get_global_transform_with_canvas().affine_inverse()
+		* viewport_position
+	)
+	var shape_local_position: Vector2 = (
+		_interaction_shape.transform.affine_inverse()
+		* area_local_position
+	)
+	var hit_bounds: Rect2 = Rect2(
+		-rectangle_shape.size * 0.5,
+		rectangle_shape.size
+	)
+	return hit_bounds.has_point(shape_local_position)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	# Area2D physics picking can be inconsistent when several station visuals
+	# occupy the same kitchen row. Handle pointer input after GUI controls and
+	# test this station's own transformed interaction rectangle directly.
+	var pointer_position: Vector2
+	var is_pointer_press: bool = false
 	if event is InputEventMouseButton:
 		var mouse_event: InputEventMouseButton = event as InputEventMouseButton
-		if (
-			mouse_event.button_index == MOUSE_BUTTON_LEFT
-			and mouse_event.pressed
-		):
-			request_interaction()
+		if mouse_event.button_index != MOUSE_BUTTON_LEFT:
+			return
+		pointer_position = mouse_event.position
+		is_pointer_press = mouse_event.pressed
+	elif event is InputEventScreenTouch:
+		var touch_event: InputEventScreenTouch = event as InputEventScreenTouch
+		pointer_position = touch_event.position
+		is_pointer_press = touch_event.pressed
+	else:
+		return
+
+	if not is_pointer_press:
+		return
+	if not contains_viewport_position(pointer_position):
+		return
+	if request_interaction():
+		get_viewport().set_input_as_handled()
 
 
 func _process(delta: float) -> void:

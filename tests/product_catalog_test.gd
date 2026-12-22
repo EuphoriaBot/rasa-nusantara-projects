@@ -84,7 +84,7 @@ func _ready() -> void:
 		"stove"
 	)
 
-	assert(station_products.size() == 18)
+	assert(station_products.size() == 16)
 	var found_nasi_goreng: bool = false
 	for station_product in station_products:
 		if station_product.product_id == "nasi_goreng":
@@ -98,7 +98,7 @@ func _ready() -> void:
 		catalog.get_products("food", "stove")
 	)
 
-	assert(filtered.size() == 18)
+	assert(filtered.size() == 16)
 
 	assert(
 		catalog.get_products(
@@ -139,7 +139,8 @@ func _ready() -> void:
 
 	assert(catalog.get_products("", "fryer").size() == 9)
 	assert(catalog.get_products("", "boiling_pot").size() == 24)
-	assert(catalog.get_products("", "stove").size() == 18)
+	assert(catalog.get_products("", "stove").size() == 16)
+	assert(catalog.get_products("", "grill").size() == 2)
 
 	var regional_product: ProductData = catalog.get_product("papeda_ikan_kuah_kuning")
 	assert(regional_product != null)

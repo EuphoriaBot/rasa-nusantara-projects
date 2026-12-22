@@ -4,7 +4,8 @@ const STATION_RESOURCES: Array[ProductionStationData] = [
 	preload("res://data/stations/drink_counter.tres"),
 	preload("res://data/stations/fryer.tres"),
 	preload("res://data/stations/stove.tres"),
-	preload("res://data/stations/boiling_pot.tres")
+	preload("res://data/stations/boiling_pot.tres"),
+	preload("res://data/stations/grill.tres")
 ]
 
 const VISUAL_CASES: Array[Dictionary] = [
@@ -25,6 +26,12 @@ const VISUAL_CASES: Array[Dictionary] = [
 		"scene": preload("res://scenes/warung/stations/boiling_pot_station_visual.tscn"),
 		"data": preload("res://data/stations/boiling_pot.tres"),
 		"product_id": "bakso"
+	},
+	{
+		"station_id": "grill",
+		"scene": preload("res://scenes/warung/stations/grill_station_visual.tscn"),
+		"data": preload("res://data/stations/grill.tres"),
+		"product_id": "sate_lilit"
 	}
 ]
 
@@ -93,8 +100,24 @@ func _run_tests() -> void:
 		assert(visual.collision_layer == ProductionStationVisual.INTERACTION_COLLISION_LAYER)
 		assert(visual.input_pickable)
 		assert(not (visual.get_node("InteractionShape") as CollisionShape2D).disabled)
+		var center_viewport_position: Vector2 = (
+			visual.get_global_transform_with_canvas() * Vector2.ZERO
+		)
+		assert(visual.contains_viewport_position(center_viewport_position))
+		var pointer_event := InputEventMouseButton.new()
+		pointer_event.button_index = MOUSE_BUTTON_LEFT
+		pointer_event.pressed = true
+		pointer_event.position = center_viewport_position
+		var interaction_count_before: int = _interaction_events.size()
+		visual._unhandled_input(pointer_event)
+		assert(_interaction_events.size() == interaction_count_before + 1)
+		assert(_interaction_events.back() == station_id)
+		var outside_viewport_position: Vector2 = (
+			visual.get_global_transform_with_canvas() * Vector2(300.0, 300.0)
+		)
+		assert(not visual.contains_viewport_position(outside_viewport_position))
 		assert(_availability_events.has("%s:true" % station_id))
-		print("[PASS] %s becomes visible and tappable only after unlock" % station_id)
+		print("[PASS] %s becomes visible, tappable, and has transformed pointer bounds only after unlock" % station_id)
 
 	# An available idle station can be selected, but tapping it does not pull
 	# an unrelated customer's order or start a different production line.

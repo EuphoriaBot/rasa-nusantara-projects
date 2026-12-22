@@ -4,7 +4,8 @@ const STATION_RESOURCES: Array[ProductionStationData] = [
 	preload("res://data/stations/drink_counter.tres"),
 	preload("res://data/stations/fryer.tres"),
 	preload("res://data/stations/stove.tres"),
-	preload("res://data/stations/boiling_pot.tres")
+	preload("res://data/stations/boiling_pot.tres"),
+	preload("res://data/stations/grill.tres")
 ]
 
 const VISUAL_CASES: Array[Dictionary] = [
@@ -33,6 +34,15 @@ const VISUAL_CASES: Array[Dictionary] = [
 		"product_id": "bakso",
 		"product_name": "Bakso",
 		"action_label": "MEREBUS",
+		"duration": 8.0
+	},
+	{
+		"station_id": "grill",
+		"scene": preload("res://scenes/warung/stations/grill_station_visual.tscn"),
+		"data": preload("res://data/stations/grill.tres"),
+		"product_id": "sate_lilit",
+		"product_name": "Sate Lilit",
+		"action_label": "MEMANGGANG",
 		"duration": 8.0
 	}
 ]
