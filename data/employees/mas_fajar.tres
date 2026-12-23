@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="EmployeeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/employee_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+employee_id = "mas_fajar"
+display_name = "Mas Fajar"
+role = "Asisten Dapur"
+description = "Membantu kelancaran produksi di area dapur restoran."
+hire_cost = 75000
+unlocks_auto_cooking = true
+required_business_level = 4
+default_station_id = ""

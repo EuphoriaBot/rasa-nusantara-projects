@@ -8,6 +8,7 @@ extends Resource
 
 @export var hire_cost: int = 0
 @export var unlocks_auto_cooking: bool = false
+@export_range(1, 5, 1) var required_business_level: int = 1
 
 # The station this employee should be assigned to when the roster is created.
 # Runtime reassignment will be managed by EmployeeSystem, not by mutating this Resource.
@@ -17,6 +18,10 @@ extends Resource
 
 func has_valid_default_station_assignment() -> bool:
 	return _is_valid_station_id(default_station_id)
+
+
+func has_default_station_assignment() -> bool:
+	return not default_station_id.is_empty() and has_valid_default_station_assignment()
 
 
 func _is_valid_station_id(value: String) -> bool:

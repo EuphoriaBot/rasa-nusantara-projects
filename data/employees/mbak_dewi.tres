@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="EmployeeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/employee_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+employee_id = "mbak_dewi"
+display_name = "Mbak Dewi"
+role = "Juru Rebus"
+description = "Menyiapkan sup, kuah, dan hidangan yang membutuhkan proses perebusan."
+hire_cost = 70000
+unlocks_auto_cooking = true
+required_business_level = 4
+default_station_id = "boiling_pot"

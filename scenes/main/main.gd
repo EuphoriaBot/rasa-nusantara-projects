@@ -3,6 +3,19 @@ extends Node
 const PRODUCT_CATALOG: ProductCatalog = preload(
 	"res://data/products/product_catalog.tres"
 )
+const EMPLOYEE_CATALOG: Array[EmployeeData] = [
+	preload("res://data/employees/mas_joko.tres"),
+	preload("res://data/employees/mbak_sari.tres"),
+	preload("res://data/employees/bang_budi.tres"),
+	preload("res://data/employees/mbak_rina.tres"),
+	preload("res://data/employees/mas_wayan.tres"),
+	preload("res://data/employees/mbak_dewi.tres"),
+	preload("res://data/employees/mas_fajar.tres"),
+	preload("res://data/employees/mbak_nia.tres")
+]
+const EMPLOYEE_VISUAL_SCENE: PackedScene = preload(
+	"res://scenes/employees/employee_visual.tscn"
+)
 const BUSINESS_LEVEL_CATALOG: BusinessLevelCatalog = preload(
 	"res://data/business_levels/business_level_catalog.tres"
 )
@@ -63,6 +76,8 @@ const GRILL_STATION_VISUAL_SCENE: PackedScene = preload(
 @onready var _employee_recruitment: EmployeeRecruitment = $UI/EmployeeRecruitment
 @onready var _employee_recruitment_panel: Control = $UI/EmployeeRecruitment/Panel
 @onready var _employee_visual: EmployeeVisual = $World/CartSpawn/EmployeeSpawn/EmployeeVisual
+var _employee_visuals: Dictionary = {}
+var _employee_visual_slot_indices: Dictionary = {}
 
 # Customer dependencies
 @onready var _customer_system: CustomerSystem = $CustomerSystem
@@ -140,6 +155,16 @@ var _background_previous_pause: bool = false
 const DEBUG_DESKTOP_LIFECYCLE: bool = false
 
 func _ready() -> void:
+	if not _employee_system.configure_employee_catalog(
+		EMPLOYEE_CATALOG,
+		BUSINESS_LEVEL_CATALOG
+	):
+		get_tree().paused = true
+		call_deferred(
+			"_show_gameplay_initialization_issue",
+			"Katalog pegawai gagal diinisialisasi. Gameplay dihentikan."
+		)
+		return
 
 	# Create production facilities before the product menu so orderable
 	# products are filtered by the stations that are currently unlocked.
@@ -447,17 +472,13 @@ func _ready() -> void:
 	_employee_system.employee_assignment_changed.connect(
 		_on_employee_assignment_changed
 	)
-
-	# Initialize employee visual
-	_employee_visual.set_employee_name(
-		_employee_system.get_employee_name()
+	_employee_system.employee_roster_changed.connect(
+		_on_employee_roster_changed
 	)
 
-	_employee_visual.set_hired(
-		_employee_system.is_hired()
-	)
-
-	_update_employee_working_visual()
+	# Initialize the visual roster. Mas Joko keeps the existing scene instance;
+	# additional hired staff receive their own EmployeeVisual instances.
+	_sync_employee_visuals()
 
 	# Income feedback
 	_customer_system.sale_completed.connect(
@@ -1495,48 +1516,85 @@ func _on_production_station_cooking_state_changed(
 
 
 func _update_employee_working_visual() -> void:
+	_sync_employee_visuals()
+
+
+func _sync_employee_visuals() -> void:
 	if not is_instance_valid(_employee_visual):
-		return
-	if not is_instance_valid(_production_station_manager):
 		return
 	if not is_instance_valid(_employee_system):
 		return
+	if not is_instance_valid(_production_station_manager):
+		return
 
-	# This visual represents one employee, so it follows that employee's
-	# single authoritative assignment rather than any active station.
-	var assigned_station_id: String = (
-		_employee_system.get_assigned_station_id()
-	)
-	var assigned_station_name: String = ""
-	var is_assigned_station_working: bool = false
+	var hired_ids: Array[String] = _employee_system.get_hired_employee_ids()
+	_employee_visual_slot_indices.clear()
+	var hired_lookup: Dictionary = {}
+	var station_counts: Dictionary = {}
+	for employee_id in hired_ids:
+		hired_lookup[employee_id] = true
+		var assigned_id: String = _employee_system.get_assigned_station_id(employee_id)
+		var slot_key: String = assigned_id if not assigned_id.is_empty() else "_unassigned"
+		station_counts[slot_key] = int(station_counts.get(slot_key, 0)) + 1
 
-	if not assigned_station_id.is_empty():
-		var assigned_station: ProductionStation = (
-			_production_station_manager.get_station(assigned_station_id)
-		)
-		if assigned_station != null:
-			var station_data: ProductionStationData = (
-				assigned_station.get_station_data()
-			)
-			if station_data != null:
-				assigned_station_name = station_data.display_name
-			is_assigned_station_working = assigned_station.is_cooking()
+	# Remove visuals for staff that are no longer present in the saved roster.
+	for existing_id_variant in _employee_visuals.keys():
+		var existing_id: String = str(existing_id_variant)
+		if hired_lookup.has(existing_id):
+			continue
+		var existing_visual: EmployeeVisual = _employee_visuals[existing_id] as EmployeeVisual
+		if is_instance_valid(existing_visual):
+			if existing_visual == _employee_visual:
+				existing_visual.set_hired(false)
+			else:
+				existing_visual.queue_free()
+		_employee_visuals.erase(existing_id)
 
-	_employee_visual.set_station_assignment(
-		assigned_station_id,
-		assigned_station_name
-	)
+	# Mas Joko remains attached to the original EmployeeSpawn for Level 1
+	# compatibility. Other staff are instantiated beside that stable parent.
+	for employee_id in hired_ids:
+		var visual: EmployeeVisual = _employee_visuals.get(employee_id) as EmployeeVisual
+		if not is_instance_valid(visual):
+			if employee_id == _employee_system.employee_data.employee_id:
+				visual = _employee_visual
+			else:
+				visual = EMPLOYEE_VISUAL_SCENE.instantiate() as EmployeeVisual
+				if visual == null:
+					push_error("Failed to instantiate employee visual for %s." % employee_id)
+					continue
+				visual.name = "EmployeeVisual_%s" % employee_id
+				_employee_visual.get_parent().add_child(visual)
+			_employee_visuals[employee_id] = visual
 
-	var employee_anchor: Node2D = _resolve_employee_station_anchor(
-		assigned_station_id
-	)
-	if employee_anchor != null:
-		_employee_visual.set_station_anchor(employee_anchor)
+		var employee_record: EmployeeData = _employee_system.get_employee_data(employee_id)
+		if employee_record == null:
+			continue
+		visual.set_employee_name(employee_record.display_name)
+		visual.set_hired(true)
 
-	_employee_visual.set_working(
-		_employee_system.is_hired()
-		and is_assigned_station_working
-	)
+		var station_id: String = _employee_system.get_assigned_station_id(employee_id)
+		var station_name: String = ""
+		var station_is_working: bool = false
+		if not station_id.is_empty():
+			var station: ProductionStation = _production_station_manager.get_station(station_id)
+			if station != null:
+				var station_data: ProductionStationData = station.get_station_data()
+				if station_data != null:
+					station_name = station_data.display_name
+				station_is_working = station.is_cooking()
+		visual.set_station_assignment(station_id, station_name)
+
+		var slot_key: String = station_id if not station_id.is_empty() else "_unassigned"
+		var slot_index: int = int(_employee_visual_slot_indices.get(slot_key, 0))
+		_employee_visual_slot_indices[slot_key] = slot_index + 1
+		var slot_total: int = int(station_counts.get(slot_key, 1))
+		var horizontal_offset: float = (float(slot_index) - (float(slot_total) - 1.0) / 2.0) * 42.0
+		var anchor: Node2D = _resolve_employee_station_anchor(station_id)
+		if anchor == null:
+			anchor = get_node_or_null("World/CartSpawn/EmployeeSpawn") as Node2D
+		if anchor != null:
+			visual.set_station_anchor(anchor, Vector2(horizontal_offset, 0.0))
+		visual.set_working(station_is_working)
 
 
 func _resolve_employee_station_anchor(
@@ -1749,8 +1807,11 @@ func _configure_menu_button_style() -> void:
 
 
 func _on_employee_hired() -> void:
-	_employee_visual.set_hired(true)
 	_update_employee_working_visual()
+
+
+func _on_employee_roster_changed() -> void:
+	_sync_employee_visuals()
 
 
 func _on_employee_assignment_changed(

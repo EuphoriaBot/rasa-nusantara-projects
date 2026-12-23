@@ -104,6 +104,28 @@ theme_override_colors/font_color = Color(0.32, 0.48, 0.27, 1)
 theme_override_font_sizes/font_size = 15
 text = "Auto Cooking: Terkunci"
 
+[node name="CandidateSection" type="VBoxContainer" parent="Panel/MarginContainer/Content"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="CandidateTitleLabel" type="Label" parent="Panel/MarginContainer/Content/CandidateSection"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_font_sizes/font_size = 15
+theme_override_colors/font_color = Color(0.27, 0.20, 0.14, 1)
+text = "KANDIDAT PEGAWAI"
+
+[node name="CandidateScroll" type="ScrollContainer" parent="Panel/MarginContainer/Content/CandidateSection"]
+custom_minimum_size = Vector2(0, 82)
+layout_mode = 2
+mouse_filter = 0
+
+[node name="CandidateList" type="VBoxContainer" parent="Panel/MarginContainer/Content/CandidateSection/CandidateScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
 [node name="AssignmentSection" type="VBoxContainer" parent="Panel/MarginContainer/Content"]
 visible = false
 layout_mode = 2
@@ -116,6 +138,13 @@ mouse_filter = 2
 theme_override_font_sizes/font_size = 16
 theme_override_colors/font_color = Color(0.27, 0.20, 0.14, 1)
 text = "PENUGASAN FASILITAS"
+
+[node name="EmployeeSelect" type="OptionButton" parent="Panel/MarginContainer/Content/AssignmentSection"]
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+focus_mode = 0
+mouse_filter = 0
+text = "Pilih pegawai"
 
 [node name="CurrentAssignmentLabel" type="Label" parent="Panel/MarginContainer/Content/AssignmentSection"]
 layout_mode = 2
@@ -133,7 +162,7 @@ text = "Pegawai hanya menerima pesanan dari fasilitas yang ditugaskan. Fasilitas
 autowrap_mode = 3
 
 [node name="StationScroll" type="ScrollContainer" parent="Panel/MarginContainer/Content/AssignmentSection"]
-custom_minimum_size = Vector2(0, 245)
+custom_minimum_size = Vector2(0, 148)
 layout_mode = 2
 size_flags_vertical = 3
 mouse_filter = 0

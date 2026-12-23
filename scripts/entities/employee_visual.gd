@@ -97,11 +97,14 @@ func is_working() -> bool:
 
 # Move the worker to the configured stand point for its assigned station.
 # Existing Level 1 FoodCart continues to use Main's EmployeeSpawn marker.
-func set_station_anchor(anchor: Node2D) -> bool:
+func set_station_anchor(
+	anchor: Node2D,
+	local_offset: Vector2 = Vector2.ZERO
+) -> bool:
 	if not is_instance_valid(anchor):
 		return false
 
-	global_position = anchor.global_position
+	global_position = anchor.global_position + local_offset
 	return true
 
 

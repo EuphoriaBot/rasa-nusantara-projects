@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="EmployeeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/employee_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+employee_id = "mas_wayan"
+display_name = "Mas Wayan"
+role = "Juru Panggang"
+description = "Menangani sate dan hidangan khas yang dimasak di atas panggangan."
+hire_cost = 50000
+unlocks_auto_cooking = true
+required_business_level = 3
+default_station_id = "grill"

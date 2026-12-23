@@ -55,6 +55,7 @@ func _ready() -> void:
 
 	# Test 6: Existing employee recruitment and automation data is unchanged.
 	assert(employee.hire_cost == 10000)
+	assert(employee.required_business_level == 1)
 	assert(employee.unlocks_auto_cooking)
 	print("[PASS] Existing employee recruitment configuration is preserved")
 

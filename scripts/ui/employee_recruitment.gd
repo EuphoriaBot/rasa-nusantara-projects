@@ -20,6 +20,7 @@ const COLOR_LOCKED: Color = Color("#A2937B")
 
 var _employee_system: EmployeeSystem
 var _station_manager: ProductionStationManager
+var _selected_employee_id: String = ""
 
 @onready var _panel: PanelContainer = $Panel
 @onready var _open_button: Button = $EmployeeButton
@@ -28,7 +29,10 @@ var _station_manager: ProductionStationManager
 @onready var _role_label: Label = $Panel/MarginContainer/Content/RoleLabel
 @onready var _description_label: Label = $Panel/MarginContainer/Content/DescriptionLabel
 @onready var _automation_label: Label = $Panel/MarginContainer/Content/AutomationLabel
+@onready var _candidate_section: Control = $Panel/MarginContainer/Content/CandidateSection
+@onready var _candidate_list: VBoxContainer = $Panel/MarginContainer/Content/CandidateSection/CandidateScroll/CandidateList
 @onready var _assignment_section: VBoxContainer = $Panel/MarginContainer/Content/AssignmentSection
+@onready var _employee_select: OptionButton = $Panel/MarginContainer/Content/AssignmentSection/EmployeeSelect
 @onready var _current_assignment_label: Label = $Panel/MarginContainer/Content/AssignmentSection/CurrentAssignmentLabel
 @onready var _station_list: VBoxContainer = $Panel/MarginContainer/Content/AssignmentSection/StationScroll/StationList
 @onready var _assignment_status_label: Label = $Panel/MarginContainer/Content/AssignmentSection/AssignmentStatusLabel
@@ -42,6 +46,7 @@ func _ready() -> void:
 	_open_button.pressed.connect(_toggle_panel)
 	_close_button.pressed.connect(_panel.hide)
 	_hire_button.pressed.connect(_on_hire_pressed)
+	_employee_select.item_selected.connect(_on_employee_selected)
 	_configure_panel_style()
 
 
@@ -54,8 +59,12 @@ func setup(
 
 	if not GameState.money_changed.is_connected(_on_money_changed):
 		GameState.money_changed.connect(_on_money_changed)
+	if not GameState.business_level_changed.is_connected(_on_business_level_changed):
+		GameState.business_level_changed.connect(_on_business_level_changed)
 	if not _employee_system.employee_hired.is_connected(_on_employee_hired):
 		_employee_system.employee_hired.connect(_on_employee_hired)
+	if not _employee_system.employee_roster_changed.is_connected(_on_employee_roster_changed):
+		_employee_system.employee_roster_changed.connect(_on_employee_roster_changed)
 	if not _employee_system.employee_assignment_changed.is_connected(
 		_on_employee_assignment_changed
 	):
@@ -92,20 +101,40 @@ func _on_hire_pressed() -> void:
 	if _employee_system == null:
 		return
 	if _employee_system.try_hire():
-		_status_label.text = "Mas Joko siap bekerja. Tentukan fasilitas tugasnya."
+		_status_label.text = "Pegawai berhasil direkrut. Tentukan fasilitas tugasnya."
+	_refresh()
+
+
+func _on_candidate_hire_pressed(employee_id: String) -> void:
+	if _employee_system == null:
+		return
+	if _employee_system.try_hire_employee(employee_id):
+		_selected_employee_id = employee_id
+		_status_label.text = "%s bergabung dengan tim restoran." % _employee_system.get_employee_name(employee_id)
+	else:
+		_status_label.text = "Rekrutmen belum tersedia. Periksa saldo, level, dan kapasitas pegawai."
 	_refresh()
 
 
 func _on_assign_station_pressed(station_id: String) -> void:
-	if _employee_system == null:
+	if _employee_system == null or _selected_employee_id.is_empty():
 		return
 	if _employee_system.assign_employee_to_station(
-		str(_employee_system.employee_data.employee_id),
+		_selected_employee_id,
 		station_id
 	):
-		_assignment_status_label.text = "Penugasan diperbarui. Auto Cooking mengikuti fasilitas ini."
+		_assignment_status_label.text = "%s ditugaskan ke fasilitas ini." % _employee_system.get_employee_name(_selected_employee_id)
 	else:
-		_assignment_status_label.text = "Penugasan gagal. Pastikan fasilitas sudah dimiliki."
+		_assignment_status_label.text = "Penugasan gagal. Pastikan pegawai dan fasilitas tersedia."
+	_refresh()
+
+
+func _on_employee_selected(index: int) -> void:
+	if index < 0 or index >= _employee_select.item_count:
+		return
+	_selected_employee_id = str(_employee_select.get_item_metadata(index))
+	_refresh_selected_employee()
+	_refresh_station_rows()
 	_refresh_station_assignment_summary()
 
 
@@ -114,6 +143,14 @@ func _on_money_changed(_new_balance: int) -> void:
 
 
 func _on_employee_hired() -> void:
+	_refresh()
+
+
+func _on_employee_roster_changed() -> void:
+	_refresh()
+
+
+func _on_business_level_changed(_new_level: int) -> void:
 	_refresh()
 
 
@@ -136,42 +173,140 @@ func _refresh() -> void:
 	if _employee_system == null:
 		return
 
-	_name_label.text = _employee_system.get_employee_name()
-	_role_label.text = _employee_system.get_employee_role()
-	_description_label.text = _employee_system.get_employee_description()
-	_balance_label.text = "Saldo: %s" % CurrencyFormatter.format_rupiah(
-		GameState.get_money()
-	)
+	var hired_ids: Array[String] = _employee_system.get_hired_employee_ids()
+	var hired_count: int = hired_ids.size()
+	var capacity: int = _employee_system.get_employee_capacity()
+	_open_button.text = "Pegawai (%d/%d)" % [hired_count, capacity]
+	_panel.offset_top = -350.0
+	_panel.offset_bottom = 350.0
+	_candidate_section.visible = true
+	_assignment_section.visible = hired_count > 0
+	_balance_label.visible = true
+	_balance_label.text = "Saldo: %s" % CurrencyFormatter.format_rupiah(GameState.get_money())
+	_hire_button.visible = false
+	_status_label.visible = true
+	_description_label.visible = true
+
+	if hired_count > 0:
+		if not hired_ids.has(_selected_employee_id):
+			_selected_employee_id = hired_ids[0]
+		_refresh_employee_selector(hired_ids)
+		_refresh_selected_employee()
+	else:
+		_selected_employee_id = ""
+		_name_label.text = "Rekrut Pegawai"
+		_role_label.text = "Bangun tim untuk memperluas operasional."
+		_description_label.text = "Kandidat terbuka mengikuti Business Level. Setiap pegawai dapat ditugaskan ke satu fasilitas produksi."
+		_automation_label.text = "Kapasitas: %d pegawai" % capacity
+		_employee_select.clear()
+		_current_assignment_label.text = "Belum ada pegawai yang direkrut."
+		_assignment_status_label.text = "Rekrut pegawai untuk mengatur tugas fasilitas."
+
+	_refresh_candidate_rows()
+	if hired_count > 0:
+		_refresh_station_rows()
+		_refresh_station_assignment_summary()
+	_status_label.text = "%d slot pegawai tersisa." % _employee_system.get_remaining_employee_capacity()
+
+
+func _refresh_employee_selector(hired_ids: Array[String]) -> void:
+	_employee_select.clear()
+	var selected_index: int = 0
+	for index in range(hired_ids.size()):
+		var employee_id: String = hired_ids[index]
+		_employee_select.add_item(
+			"%s · %s" % [
+				_employee_system.get_employee_name(employee_id),
+				_employee_system.get_employee_role(employee_id)
+			]
+		)
+		_employee_select.set_item_metadata(index, employee_id)
+		if employee_id == _selected_employee_id:
+			selected_index = index
+	_employee_select.select(selected_index)
+	_employee_select.visible = hired_ids.size() > 1
+	if not hired_ids.is_empty():
+		_selected_employee_id = hired_ids[selected_index]
+
+
+func _refresh_selected_employee() -> void:
+	if _selected_employee_id.is_empty():
+		return
+	_name_label.text = _employee_system.get_employee_name(_selected_employee_id)
+	_role_label.text = _employee_system.get_employee_role(_selected_employee_id)
+	_description_label.text = _employee_system.get_employee_description(_selected_employee_id)
 	_automation_label.text = (
 		"Auto Cooking: Aktif"
-		if _employee_system.is_auto_cooking_unlocked()
+		if _employee_system.is_auto_cooking_unlocked(_selected_employee_id)
 		else "Auto Cooking: Terkunci"
 	)
 
-	var is_hired: bool = _employee_system.is_hired()
-	_panel.offset_top = -310.0 if is_hired else -235.0
-	_panel.offset_bottom = 310.0 if is_hired else 235.0
-	_open_button.text = "Pegawai (1/1)" if is_hired else "Pegawai (0/1)"
-	_description_label.visible = not is_hired
-	_balance_label.visible = not is_hired
-	_hire_button.visible = not is_hired
-	_status_label.visible = not is_hired
-	_assignment_section.visible = is_hired
 
-	if not is_hired:
-		_hire_button.text = "Rekrut - %s" % CurrencyFormatter.format_rupiah(
-			_employee_system.get_hire_cost()
-		)
-		_hire_button.disabled = not _employee_system.can_hire()
-		_status_label.text = (
-			"Siap direkrut"
-			if _employee_system.can_hire()
-			else "Saldo tidak mencukupi atau fasilitas awal belum tersedia"
-		)
+func _refresh_candidate_rows() -> void:
+	for child in _candidate_list.get_children():
+		_candidate_list.remove_child(child)
+		child.queue_free()
+
+	if _employee_system == null:
 		return
+	var current_level: int = GameState.get_warung_level()
+	var has_candidates: bool = false
+	for employee_id in _employee_system.get_employee_ids():
+		if _employee_system.is_employee_hired(employee_id):
+			continue
+		var record: EmployeeData = _employee_system.get_employee_data(employee_id)
+		if record == null:
+			continue
+		has_candidates = true
+		_candidate_list.add_child(_create_candidate_row(record, current_level))
+	if not has_candidates:
+		_candidate_list.add_child(_make_label("Semua kandidat sudah direkrut.", 11, COLOR_MUTED))
 
-	_refresh_station_rows()
-	_refresh_station_assignment_summary()
+
+func _create_candidate_row(
+	record: EmployeeData,
+	current_level: int
+) -> Control:
+	var row_panel := PanelContainer.new()
+	row_panel.name = "Candidate_%s" % record.employee_id
+	row_panel.add_theme_stylebox_override(
+		"panel",
+		_make_stylebox(COLOR_PAPER, COLOR_PAPER_DARK, 1)
+	)
+	var margin := MarginContainer.new()
+	for side in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
+		margin.add_theme_constant_override(side, 5)
+	row_panel.add_child(margin)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 7)
+	margin.add_child(row)
+	var details := VBoxContainer.new()
+	details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	details.add_child(_make_label("%s · %s" % [record.display_name, record.role], 12, COLOR_TEXT))
+	var requirement_text: String
+	if record.required_business_level > current_level:
+		requirement_text = "Butuh Business Level %d" % record.required_business_level
+	elif not _employee_system.can_recruit_more_employees():
+		requirement_text = "Kapasitas pegawai penuh"
+	else:
+		requirement_text = CurrencyFormatter.format_rupiah(record.hire_cost)
+	details.add_child(_make_label(requirement_text, 9, COLOR_MUTED))
+	row.add_child(details)
+	var can_hire: bool = _employee_system.can_hire_employee(record.employee_id)
+	var button_text: String = "REKRUT"
+	if not can_hire:
+		if record.required_business_level > current_level:
+			button_text = "TERKUNCI"
+		elif not _employee_system.can_recruit_more_employees():
+			button_text = "PENUH"
+		else:
+			button_text = "SALDO KURANG"
+	var hire_button := _make_button(button_text, Vector2(100, 34))
+	hire_button.name = "HireButton"
+	hire_button.disabled = not can_hire
+	hire_button.pressed.connect(_on_candidate_hire_pressed.bind(record.employee_id))
+	row.add_child(hire_button)
+	return row_panel
 
 
 func _refresh_station_rows() -> void:
@@ -180,73 +315,48 @@ func _refresh_station_rows() -> void:
 		child.queue_free()
 
 	if not is_instance_valid(_station_manager) or not _station_manager.is_initialized():
-		var unavailable_label := _make_label(
-			"Data fasilitas belum tersedia.",
-			12,
-			COLOR_MUTED
-		)
-		_station_list.add_child(unavailable_label)
+		_station_list.add_child(_make_label("Data fasilitas belum tersedia.", 12, COLOR_MUTED))
 		return
 
 	for station_id in _station_manager.get_station_ids():
-		var station_data: ProductionStationData = (
-			_station_manager.get_station_data(station_id)
-		)
+		var station_data: ProductionStationData = _station_manager.get_station_data(station_id)
 		if station_data == null:
 			continue
 		_station_list.add_child(_create_station_assignment_row(station_data))
 
 
-func _create_station_assignment_row(
-	station_data: ProductionStationData
-) -> Control:
+func _create_station_assignment_row(station_data: ProductionStationData) -> Control:
 	var station_id: String = station_data.station_id
 	var unlocked: bool = _station_manager.is_station_unlocked(station_id)
-	var assigned: bool = (
-		_employee_system.get_assigned_station_id() == station_id
-	)
-
+	var assigned: bool = _employee_system.get_assigned_station_id(_selected_employee_id) == station_id
 	var row_panel := PanelContainer.new()
 	row_panel.name = "Station_%s" % station_id
 	row_panel.add_theme_stylebox_override(
 		"panel",
-		_make_stylebox(
-			COLOR_PAPER if unlocked else Color("#E4D9C2"),
-			COLOR_GOLD if assigned else COLOR_PAPER_DARK,
-			2 if assigned else 1
-		)
+		_make_stylebox(COLOR_PAPER if unlocked else Color("#E4D9C2"), COLOR_GOLD if assigned else COLOR_PAPER_DARK, 2 if assigned else 1)
 	)
-
 	var margin := MarginContainer.new()
 	for side in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
 		margin.add_theme_constant_override(side, 7)
 	row_panel.add_child(margin)
-
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	margin.add_child(row)
-
 	var details := VBoxContainer.new()
 	details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	details.add_theme_constant_override("separation", 1)
 	row.add_child(details)
-
 	var station_name: String = _get_localized_station_name(station_id)
-	var name_color: Color = COLOR_TEXT if unlocked else COLOR_LOCKED
-	details.add_child(_make_label(station_name, 14, name_color))
+	details.add_child(_make_label(station_name, 14, COLOR_TEXT if unlocked else COLOR_LOCKED))
 	var detail_text: String = "Fasilitas tersedia untuk tugas pegawai."
 	if not unlocked:
 		detail_text = "Terkunci · Butuh Business Level %d dan pembelian di FASILITAS." % station_data.required_business_level
 	elif assigned:
-		detail_text = "Mas Joko sedang bertugas di sini."
+		detail_text = "%s sedang bertugas di sini." % _employee_system.get_employee_name(_selected_employee_id)
 	var detail_label := _make_label(detail_text, 9, COLOR_MUTED)
 	detail_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	details.add_child(detail_label)
-
-	var assign_button := _make_button(
-		"AKTIF" if assigned else ("TUGASKAN" if unlocked else "TERKUNCI"),
-		Vector2(104, 36)
-	)
+	var assign_button := _make_button("AKTIF" if assigned else ("TUGASKAN" if unlocked else "TERKUNCI"), Vector2(104, 36))
 	assign_button.name = "AssignButton"
 	assign_button.disabled = not unlocked or assigned
 	assign_button.pressed.connect(_on_assign_station_pressed.bind(station_id))
@@ -255,16 +365,13 @@ func _create_station_assignment_row(
 
 
 func _refresh_station_assignment_summary() -> void:
-	if _employee_system == null or not _employee_system.is_hired():
+	if _employee_system == null or _selected_employee_id.is_empty():
 		return
-
-	var station_id: String = _employee_system.get_assigned_station_id()
+	var station_id: String = _employee_system.get_assigned_station_id(_selected_employee_id)
 	if station_id.is_empty():
 		_current_assignment_label.text = "Tugas saat ini: Belum ditentukan"
 	else:
-		_current_assignment_label.text = "Tugas saat ini: %s" % _get_localized_station_name(
-			station_id
-		)
+		_current_assignment_label.text = "Tugas saat ini: %s" % _get_localized_station_name(station_id)
 
 
 func _get_localized_station_name(station_id: String) -> String:

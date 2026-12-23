@@ -9,5 +9,6 @@ display_name = "Mas Joko"
 role = "Juru Masak"
 description = "Memasak pesanan pelanggan secara otomatis."
 hire_cost = 10000
+required_business_level = 1
 unlocks_auto_cooking = true
 default_station_id = "drink_counter"

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="EmployeeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/employee_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+employee_id = "mbak_nia"
+display_name = "Mbak Nia"
+role = "Kepala Dapur"
+description = "Mengawasi alur produksi dan membantu menjaga konsistensi pesanan."
+hire_cost = 100000
+unlocks_auto_cooking = true
+required_business_level = 5
+default_station_id = ""

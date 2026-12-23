@@ -81,7 +81,13 @@ func _run_tests() -> void:
 	var expected_position: Vector2 = stand_point.global_position
 	assert(employee.set_station_anchor(stand_point))
 	assert(employee.global_position.is_equal_approx(expected_position))
-	print("[PASS] Employee visual can move to a station-specific stand point")
+	var coworker: EmployeeVisual = EMPLOYEE_VISUAL_SCENE.instantiate() as EmployeeVisual
+	add_child(coworker)
+	await get_tree().process_frame
+	assert(coworker.set_station_anchor(stand_point, Vector2(42.0, 0.0)))
+	assert(coworker.global_position.is_equal_approx(expected_position + Vector2(42.0, 0.0)))
+	assert(not coworker.global_position.is_equal_approx(employee.global_position))
+	print("[PASS] Multiple employee visuals can share a station anchor without overlapping")
 
 	# The current Level 1 station remains anchored by the original EmployeeSpawn.
 	var drink_anchor := Marker2D.new()
