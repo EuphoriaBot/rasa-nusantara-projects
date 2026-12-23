@@ -16,6 +16,7 @@ signal employee_assignment_changed(
 var _is_hired: bool = false
 var _station_manager: ProductionStationManager
 var _station_assignments: Dictionary = {}
+var _restored_station_assignment_id: String = ""
 
 
 func _ready() -> void:
@@ -48,10 +49,10 @@ func setup_station_assignments(
 			_on_station_availability_changed
 		)
 
-	# SaveSession restores hire state before Main configures assignments.
-	# Rebuild the default assignment from EmployeeData after restoration.
+	# SaveSession restores the saved station ID before Main configures assignments.
+	# Reapply it when owned, otherwise fall back to EmployeeData default.
 	if _is_hired:
-		_assign_default_station_if_available()
+		_assign_restored_or_default_station()
 
 	return true
 
@@ -187,6 +188,27 @@ func _assign_default_station_if_available() -> bool:
 	)
 
 
+func _assign_restored_or_default_station() -> bool:
+	if not _is_hired or not is_station_assignment_initialized():
+		return false
+
+	if (
+		not _restored_station_assignment_id.is_empty()
+		and _station_manager.is_station_unlocked(
+			_restored_station_assignment_id
+		)
+	):
+		var restored_station_id: String = _restored_station_assignment_id
+		_restored_station_assignment_id = ""
+		return assign_employee_to_station(
+			employee_data.employee_id,
+			restored_station_id
+		)
+
+	_restored_station_assignment_id = ""
+	return _assign_default_station_if_available()
+
+
 func _on_station_availability_changed(
 	station_id: String,
 	is_unlocked: bool
@@ -307,9 +329,11 @@ func try_hire() -> bool:
 func capture_employee_progress(
 	base_snapshot: Dictionary
 ) -> Dictionary:
-	if not SaveData.is_valid(base_snapshot):
+	if typeof(base_snapshot) != TYPE_DICTIONARY:
 		return {}
 	if employee_data == null:
+		return {}
+	if typeof(base_snapshot.get("employees")) != TYPE_DICTIONARY:
 		return {}
 
 	var snapshot: Dictionary = base_snapshot.duplicate(true)
@@ -318,6 +342,14 @@ func capture_employee_progress(
 		hired_ids.append(str(employee_data.employee_id))
 
 	snapshot["employees"]["hired_ids"] = hired_ids
+	var station_assignments: Dictionary = {}
+	if _is_hired:
+		var assigned_station_id: String = get_assigned_station_id()
+		if assigned_station_id.is_empty():
+			assigned_station_id = _restored_station_assignment_id
+		if not assigned_station_id.is_empty():
+			station_assignments[str(employee_data.employee_id)] = assigned_station_id
+	snapshot["employees"]["station_assignments"] = station_assignments
 	if not SaveData.is_valid(snapshot):
 		return {}
 	return snapshot
@@ -337,6 +369,25 @@ func can_restore_employee_progress(data: Variant) -> bool:
 	for employee_id in hired_ids:
 		if employee_id != registered_id:
 			return false
+	var assignment_data: Variant = data["employees"].get(
+		"station_assignments",
+		{}
+	)
+	if typeof(assignment_data) != TYPE_DICTIONARY:
+		return false
+	var assignment_map: Dictionary = assignment_data
+	for assignment_employee_id_variant in assignment_map.keys():
+		if str(assignment_employee_id_variant) != registered_id:
+			return false
+		var station_id_variant: Variant = assignment_map[assignment_employee_id_variant]
+		if typeof(station_id_variant) != TYPE_STRING:
+			return false
+		var station_id: String = str(station_id_variant)
+		if station_id.strip_edges().is_empty():
+			return false
+		if is_station_assignment_initialized():
+			if not _station_manager.has_station(station_id):
+				return false
 	return true
 
 
@@ -347,6 +398,15 @@ func restore_employee_progress(data: Variant) -> bool:
 	var hired_ids: Array = data["employees"]["hired_ids"]
 	_is_hired = hired_ids.has(str(employee_data.employee_id))
 	_station_assignments.clear()
-	if _is_hired and is_station_assignment_initialized():
-		_assign_default_station_if_available()
+	_restored_station_assignment_id = ""
+	if _is_hired:
+		var assignment_map: Dictionary = data["employees"].get(
+			"station_assignments",
+			{}
+		)
+		_restored_station_assignment_id = str(
+			assignment_map.get(str(employee_data.employee_id), "")
+		)
+		if is_station_assignment_initialized():
+			_assign_restored_or_default_station()
 	return true

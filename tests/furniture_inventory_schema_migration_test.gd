@@ -13,7 +13,8 @@ func _run_tests() -> void:
 	assert(current["schema_version"] == SaveData.SCHEMA_VERSION)
 	assert(current["furniture"]["owned_counts"].is_empty())
 	assert(current["furniture"]["placements"].is_empty())
-	_pass("Version 5 defaults include furniture, placements, and starting station ownership")
+	assert(current["employees"]["station_assignments"].is_empty())
+	_pass("Version 6 defaults include furniture, placements, stations, and employee assignment data")
 
 	# Version 3 already stores inventory ownership but not physical placements.
 	var version_three: Dictionary = current.duplicate(true)
@@ -71,7 +72,7 @@ func _run_tests() -> void:
 	assert(not version_one.has("stations"))
 	_pass("Version 1 migration reaches the current schema without mutating the original save")
 
-	# Station ownership is part of schema version 5 and must preserve the starter facility.
+	# Station ownership remains part of the current schema and must preserve the starter facility.
 	var station_snapshot: Dictionary = current.duplicate(true)
 	station_snapshot["stations"]["unlocked_ids"] = ["drink_counter", "fryer"]
 	assert(SaveData.is_valid(station_snapshot))

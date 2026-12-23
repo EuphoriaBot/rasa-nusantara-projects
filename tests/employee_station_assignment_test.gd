@@ -101,6 +101,23 @@ func _run_tests() -> void:
 	assert(employee.assign_employee_to_station("mas_joko", "grill"))
 	assert(employee.get_assigned_station_id() == "grill")
 	assert(employee.get_employee_ids_for_station("grill") == ["mas_joko"])
+
+	# Assignment is stored in schema v6 and restored after station ownership.
+	var assigned_snapshot: Dictionary = hired_snapshot.duplicate(true)
+	assigned_snapshot["stations"]["unlocked_ids"] = station_manager.get_unlocked_station_ids()
+	var captured_employee: Dictionary = employee.capture_employee_progress(assigned_snapshot)
+	assert(not captured_employee.is_empty())
+	assert(captured_employee["employees"]["station_assignments"]["mas_joko"] == "grill")
+
+	var restored_employee := EmployeeSystem.new()
+	restored_employee.employee_data = EMPLOYEE_DATA.duplicate(true) as EmployeeData
+	add_child(restored_employee)
+	assert(restored_employee.restore_employee_progress(captured_employee))
+	assert(restored_employee.get_assigned_station_id().is_empty())
+	assert(restored_employee.setup_station_assignments(station_manager))
+	assert(restored_employee.get_assigned_station_id() == "grill")
+	print("[PASS] Employee station assignment persists and restores after facility ownership")
+
 	assert(station_manager.set_station_unlocked("grill", false))
 	assert(employee.get_assigned_station_id() == "drink_counter")
 	print("[PASS] Grill employee assignment follows station unlock and lock state")

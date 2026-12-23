@@ -383,10 +383,9 @@ func _restore_progress(snapshot: Dictionary) -> bool:
 		push_error("[SAVE][RESTORE] Upgrade restoration failed.")
 		return false
 
-	if not _employee_system.restore_employee_progress(snapshot):
-		push_error("[SAVE][RESTORE] Employee restoration failed.")
-		return false
-
+	# Restore station ownership before employees so saved assignments can be
+	# validated against the facilities available in this save. EmployeeSystem
+	# may not be linked to the manager yet; it keeps the target until Main wires it.
 	if _production_station_manager != null:
 		var station_data: Dictionary = snapshot.get("stations", {})
 		var unlocked_station_ids: Variant = station_data.get("unlocked_ids", [])
@@ -395,6 +394,10 @@ func _restore_progress(snapshot: Dictionary) -> bool:
 		):
 			push_error("[SAVE][RESTORE] Production station progression restoration failed.")
 			return false
+
+	if not _employee_system.restore_employee_progress(snapshot):
+		push_error("[SAVE][RESTORE] Employee restoration failed.")
+		return false
 
 	if _product_unlock_system != null:
 		if not _product_unlock_system.restore_product_progress(snapshot):
@@ -487,14 +490,26 @@ func capture_progress() -> Dictionary:
 	if snapshot.is_empty():
 		return {}
 
-	snapshot = _upgrade_system.capture_upgrade_progress(
+	# Refresh station ownership before employee capture. Employee assignment
+	# validation must see the runtime's current unlocked facilities, including
+	# a station that was just purchased or locked in this frame.
+	var station_snapshot: Dictionary = snapshot.get("stations", {}).duplicate(true)
+	if _production_station_manager != null:
+		station_snapshot["unlocked_ids"] = (
+			_production_station_manager.get_unlocked_station_ids()
+		)
+	if not station_snapshot.has("unlocked_ids"):
+		station_snapshot["unlocked_ids"] = ["drink_counter"]
+	snapshot["stations"] = station_snapshot
+
+	snapshot = _employee_system.capture_employee_progress(
 		snapshot
 	)
 
 	if snapshot.is_empty():
 		return {}
 
-	snapshot = _employee_system.capture_employee_progress(
+	snapshot = _upgrade_system.capture_upgrade_progress(
 		snapshot
 	)
 
@@ -532,15 +547,6 @@ func capture_progress() -> Dictionary:
 	if not furniture_snapshot.has("placements"):
 		furniture_snapshot["placements"] = []
 	snapshot["furniture"] = furniture_snapshot
-
-	var station_snapshot: Dictionary = snapshot.get("stations", {}).duplicate(true)
-	if _production_station_manager != null:
-		station_snapshot["unlocked_ids"] = (
-			_production_station_manager.get_unlocked_station_ids()
-		)
-	if not station_snapshot.has("unlocked_ids"):
-		station_snapshot["unlocked_ids"] = ["drink_counter"]
-	snapshot["stations"] = station_snapshot
 
 	if not SaveData.is_valid(snapshot):
 		return {}
@@ -993,6 +999,13 @@ func _connect_gameplay_signals() -> void:
 			_on_employee_hired
 		)
 
+	if not _employee_system.employee_assignment_changed.is_connected(
+		_on_employee_assignment_changed
+	):
+		_employee_system.employee_assignment_changed.connect(
+			_on_employee_assignment_changed
+		)
+
 	if _product_unlock_system != null:
 		if not _product_unlock_system.product_unlocked.is_connected(
 			_on_product_unlocked
@@ -1034,6 +1047,14 @@ func _on_upgrade_purchased(
 
 
 func _on_employee_hired() -> void:
+	_queue_important_save()
+
+
+func _on_employee_assignment_changed(
+	_employee_id: String,
+	_previous_station_id: String,
+	_new_station_id: String
+) -> void:
 	_queue_important_save()
 
 

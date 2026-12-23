@@ -399,7 +399,13 @@ func _ready() -> void:
 	_upgrade_panel.setup(_upgrade_system)
 
 	# Initialize employee recruitment
-	_employee_recruitment.setup(_employee_system)
+	_employee_recruitment.setup(
+		_employee_system,
+		_production_station_manager
+	)
+	_employee_recruitment.panel_opened.connect(
+		_on_employee_panel_opened
+	)
 
 	# Food cart interactions
 	_food_cart.interaction_requested.connect(
@@ -1141,9 +1147,33 @@ func _refresh_furniture_management_input_state() -> void:
 	_furniture_move_interaction.set_input_enabled(input_enabled)
 
 
+func _on_employee_panel_opened() -> void:
+	# Keep the employee assignment panel mutually exclusive with other modal UI.
+	if _offline_modal_open or _background_suspended or _business_visual_transition_running:
+		_employee_recruitment_panel.hide()
+		return
+
+	if is_instance_valid(_production_station_panel) and _production_station_panel.visible:
+		_production_station_panel.close_panel()
+	if is_instance_valid(_menu_management_panel) and _menu_management_panel.visible:
+		_menu_management_panel.close_panel()
+	if is_instance_valid(_business_upgrade_panel) and _business_upgrade_panel.visible:
+		_business_upgrade_panel.close_panel()
+	if is_instance_valid(_furniture_store_panel) and _furniture_store_panel.visible:
+		_furniture_store_panel.close_panel()
+	if is_instance_valid(_furniture_management_panel) and _furniture_management_panel.visible:
+		_furniture_management_panel.close_panel()
+	if is_instance_valid(_upgrade_panel) and _upgrade_panel.visible:
+		_upgrade_panel.hide()
+	cancel_furniture_placement()
+	_refresh_furniture_placement_input_state()
+
+
 func _on_furniture_button_pressed() -> void:
 	if _is_furniture_gameplay_suspended():
 		return
+	if is_instance_valid(_employee_recruitment_panel) and _employee_recruitment_panel.visible:
+		_employee_recruitment_panel.hide()
 
 	if is_instance_valid(_production_station_panel) and _production_station_panel.visible:
 		_production_station_panel.close_panel()
@@ -1162,6 +1192,8 @@ func _on_furniture_button_pressed() -> void:
 func _on_furniture_management_button_pressed() -> void:
 	if _is_furniture_gameplay_suspended():
 		return
+	if is_instance_valid(_employee_recruitment_panel) and _employee_recruitment_panel.visible:
+		_employee_recruitment_panel.hide()
 
 	if is_instance_valid(_production_station_panel) and _production_station_panel.visible:
 		_production_station_panel.close_panel()
@@ -1269,6 +1301,8 @@ func _configure_furniture_button_style() -> void:
 func _on_business_button_pressed() -> void:
 	if _offline_modal_open or _background_suspended or _business_visual_transition_running:
 		return
+	if is_instance_valid(_employee_recruitment_panel) and _employee_recruitment_panel.visible:
+		_employee_recruitment_panel.hide()
 
 	if is_instance_valid(_production_station_panel) and _production_station_panel.visible:
 		_production_station_panel.close_panel()
@@ -1650,6 +1684,8 @@ func _on_upgrade_requested() -> void:
 func _on_menu_button_pressed() -> void:
 	if _offline_modal_open or _background_suspended:
 		return
+	if is_instance_valid(_employee_recruitment_panel) and _employee_recruitment_panel.visible:
+		_employee_recruitment_panel.hide()
 
 	if is_instance_valid(_production_station_panel) and _production_station_panel.visible:
 		_production_station_panel.close_panel()

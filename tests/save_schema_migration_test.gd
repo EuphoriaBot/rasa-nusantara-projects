@@ -15,6 +15,7 @@ func _ready() -> void:
 	legacy.erase("products")
 	legacy.erase("furniture")
 	legacy.erase("stations")
+	legacy["employees"].erase("station_assignments")
 	legacy["economy"]["money"] = 75000
 	legacy["economy"]["total_earnings"] = 125000
 
@@ -44,10 +45,11 @@ func _ready() -> void:
 	var version_four: Dictionary = current.duplicate(true)
 	version_four["schema_version"] = 4
 	version_four.erase("stations")
+	version_four["employees"].erase("station_assignments")
 	var migrated_v4: Dictionary = SaveData.migrate(version_four)
 	assert(migrated_v4["error"] == OK)
 	assert(migrated_v4["migrated"])
-	assert(migrated_v4["data"]["schema_version"] == 5)
+	assert(migrated_v4["data"]["schema_version"] == SaveData.SCHEMA_VERSION)
 	assert(migrated_v4["data"]["stations"]["unlocked_ids"] == ["drink_counter"])
 	assert(not version_four.has("stations"))
 	print("[PASS] Version-4 migration adds the starting production station")
@@ -55,11 +57,34 @@ func _ready() -> void:
 	# A v4 snapshot that already carries station ownership is preserved.
 	version_four = current.duplicate(true)
 	version_four["schema_version"] = 4
+	version_four["employees"].erase("station_assignments")
 	version_four["stations"] = {"unlocked_ids": ["drink_counter", "fryer"]}
 	migrated_v4 = SaveData.migrate(version_four)
 	assert(migrated_v4["error"] == OK)
 	assert(migrated_v4["data"]["stations"]["unlocked_ids"] == ["drink_counter", "fryer"])
 	print("[PASS] Version-4 migration preserves existing station ownership")
+
+	# Version-5 saves gain an employee assignment map without changing the
+	# existing hired roster or station ownership.
+	var version_five: Dictionary = current.duplicate(true)
+	version_five["schema_version"] = SaveData.PRODUCTION_STATION_SCHEMA_VERSION
+	version_five["employees"]["hired_ids"] = ["mas_joko"]
+	version_five["employees"].erase("station_assignments")
+	version_five["stations"]["unlocked_ids"] = ["drink_counter", "grill"]
+	var migrated_v5: Dictionary = SaveData.migrate(version_five)
+	assert(migrated_v5["error"] == OK)
+	assert(migrated_v5["data"]["schema_version"] == SaveData.SCHEMA_VERSION)
+	assert(migrated_v5["data"]["employees"]["hired_ids"] == ["mas_joko"])
+	assert(migrated_v5["data"]["employees"]["station_assignments"].is_empty())
+	assert(migrated_v5["data"]["stations"]["unlocked_ids"] == ["drink_counter", "grill"])
+	print("[PASS] Version-5 migration adds employee station assignments")
+
+	# An existing assignment extension is retained when a v5 save is migrated.
+	version_five["employees"]["station_assignments"] = {"mas_joko": "grill"}
+	migrated_v5 = SaveData.migrate(version_five)
+	assert(migrated_v5["error"] == OK)
+	assert(migrated_v5["data"]["employees"]["station_assignments"]["mas_joko"] == "grill")
+	print("[PASS] Version-5 migration preserves existing employee station assignment data")
 
 	# Invalid legacy data must not be normalized into a valid save.
 	var invalid_legacy: Dictionary = legacy.duplicate(true)

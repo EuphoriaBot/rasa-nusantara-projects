@@ -24,6 +24,7 @@ func _ready() -> void:
 	)
 
 	assert(data["employees"]["hired_ids"].is_empty())
+	assert(data["employees"]["station_assignments"].is_empty())
 	assert(data["stations"]["unlocked_ids"] == ["drink_counter"])
 
 	print("[PASS] Default progression values")
@@ -43,6 +44,7 @@ func _ready() -> void:
 	data["business"]["level"] = 2
 	data["upgrades"]["production_equipment"] = 4
 	data["employees"]["hired_ids"] = ["mas_joko"]
+	data["employees"]["station_assignments"] = {"mas_joko": "drink_counter"}
 	data["saved_at_unix"] = 1796450000
 
 	assert(SaveData.is_valid(data))
@@ -70,6 +72,10 @@ func _ready() -> void:
 	assert(
 		restored["employees"]["hired_ids"]
 		== ["mas_joko"]
+	)
+	assert(
+		restored["employees"]["station_assignments"]["mas_joko"]
+		== "drink_counter"
 	)
 
 	print("[PASS] JSON serialization round trip")
@@ -149,6 +155,21 @@ func _ready() -> void:
 	assert(not SaveData.is_valid(invalid))
 
 	print("[PASS] Duplicate employee rejection")
+
+	# Employee station assignments must reference hired employees and unlocked stations.
+	invalid = data.duplicate(true)
+	invalid["employees"]["station_assignments"] = {"unknown_employee": "drink_counter"}
+	assert(not SaveData.is_valid(invalid))
+
+	invalid = data.duplicate(true)
+	invalid["employees"]["station_assignments"] = {"mas_joko": "grill"}
+	assert(not SaveData.is_valid(invalid))
+
+	invalid = data.duplicate(true)
+	invalid["stations"]["unlocked_ids"] = ["drink_counter", "grill"]
+	invalid["employees"]["station_assignments"] = {"mas_joko": "Grill"}
+	assert(not SaveData.is_valid(invalid))
+	print("[PASS] Employee station assignment validation")
 
 	# Test 16: Invalid timestamp
 	invalid = data.duplicate(true)

@@ -6,7 +6,9 @@ const LEGACY_SCHEMA_VERSION: int = 1
 const PREVIOUS_SCHEMA_VERSION: int = 2
 const FURNITURE_INVENTORY_SCHEMA_VERSION: int = 3
 const FURNITURE_PLACEMENT_SCHEMA_VERSION: int = 4
-const SCHEMA_VERSION: int = 5
+const PRODUCTION_STATION_SCHEMA_VERSION: int = 5
+const EMPLOYEE_STATION_ASSIGNMENT_SCHEMA_VERSION: int = 6
+const SCHEMA_VERSION: int = EMPLOYEE_STATION_ASSIGNMENT_SCHEMA_VERSION
 
 # Maximum safe integer for JSON serialization.
 const MAX_SAFE_INTEGER: int = 9007199254740991
@@ -38,7 +40,8 @@ static func create_default() -> Dictionary:
 		},
 
 		"employees": {
-			"hired_ids": []
+			"hired_ids": [],
+			"station_assignments": {}
 		},
 
 		# Empty product arrays are intentional. Product systems
@@ -97,6 +100,12 @@ static func validate(data: Variant) -> String:
 	)
 	if not stations_error.is_empty():
 		return stations_error
+
+	var employee_assignments_error: String = (
+		_validate_employee_station_assignments(snapshot)
+	)
+	if not employee_assignments_error.is_empty():
+		return employee_assignments_error
 
 	return ""
 
@@ -258,8 +267,40 @@ static func migrate(data: Variant) -> Dictionary:
 			)
 			snapshot["stations"] = legacy_stations
 
-		snapshot["schema_version"] = SCHEMA_VERSION
-		numeric_version = SCHEMA_VERSION
+		snapshot["schema_version"] = PRODUCTION_STATION_SCHEMA_VERSION
+		numeric_version = PRODUCTION_STATION_SCHEMA_VERSION
+
+	# Version 5 -> 6: persist employee-to-station assignments. Existing saves
+	# start with an empty map and EmployeeSystem restores the configured default.
+	if numeric_version == PRODUCTION_STATION_SCHEMA_VERSION:
+		var v5_core_error: String = _validate_core(
+			snapshot,
+			PRODUCTION_STATION_SCHEMA_VERSION
+		)
+		if not v5_core_error.is_empty():
+			return _migration_result(ERR_INVALID_DATA, {}, v5_core_error, false)
+		var v5_products_error: String = _validate_products(snapshot.get("products"))
+		if not v5_products_error.is_empty():
+			return _migration_result(ERR_INVALID_DATA, {}, v5_products_error, false)
+		var v5_furniture_error: String = _validate_furniture_inventory(
+			snapshot.get("furniture")
+		)
+		if not v5_furniture_error.is_empty():
+			return _migration_result(ERR_INVALID_DATA, {}, v5_furniture_error, false)
+		var v5_stations_error: String = _validate_stations(snapshot.get("stations"))
+		if not v5_stations_error.is_empty():
+			return _migration_result(ERR_INVALID_DATA, {}, v5_stations_error, false)
+
+		var employee_data: Dictionary = snapshot["employees"]
+		if not employee_data.has("station_assignments"):
+			employee_data["station_assignments"] = {}
+		elif typeof(employee_data["station_assignments"]) != TYPE_DICTIONARY:
+			return _migration_result(
+				ERR_INVALID_DATA, {}, "Invalid legacy employee station assignments.", false
+			)
+		snapshot["employees"] = employee_data
+		snapshot["schema_version"] = EMPLOYEE_STATION_ASSIGNMENT_SCHEMA_VERSION
+		numeric_version = EMPLOYEE_STATION_ASSIGNMENT_SCHEMA_VERSION
 
 	var migrated_error: String = validate(snapshot)
 	if not migrated_error.is_empty():
@@ -356,6 +397,51 @@ static func _validate_products(value: Variant) -> String:
 	for product_id in active_ids:
 		if not unlocked_lookup.has(product_id):
 			return "Active product is not unlocked."
+
+	return ""
+
+
+static func _validate_employee_station_assignments(
+	snapshot: Dictionary
+) -> String:
+	var employees_value: Variant = snapshot.get("employees")
+	var stations_value: Variant = snapshot.get("stations")
+	if typeof(employees_value) != TYPE_DICTIONARY:
+		return "Missing or invalid employee data."
+	if typeof(stations_value) != TYPE_DICTIONARY:
+		return "Missing or invalid production-station progression."
+
+	var employees: Dictionary = employees_value
+	var stations: Dictionary = stations_value
+	var assignments_value: Variant = employees.get("station_assignments")
+	if typeof(assignments_value) != TYPE_DICTIONARY:
+		return "Invalid employee station assignments."
+	var assignments: Dictionary = assignments_value
+	if assignments.size() > MAX_STATION_IDS:
+		return "Too many employee station assignments."
+
+	var hired_lookup: Dictionary = {}
+	for employee_id_variant in employees.get("hired_ids", []):
+		hired_lookup[str(employee_id_variant)] = true
+
+	var unlocked_lookup: Dictionary = {}
+	for station_id_variant in stations.get("unlocked_ids", []):
+		unlocked_lookup[str(station_id_variant)] = true
+
+	for employee_id_variant in assignments.keys():
+		if typeof(employee_id_variant) != TYPE_STRING:
+			return "Invalid employee station assignment ID type."
+		var employee_id: String = str(employee_id_variant)
+		if not _is_valid_id(employee_id) or not hired_lookup.has(employee_id):
+			return "Employee station assignment references an unknown or unhired employee."
+		var station_id_variant: Variant = assignments[employee_id_variant]
+		if typeof(station_id_variant) != TYPE_STRING:
+			return "Invalid assigned production-station ID type."
+		var station_id: String = str(station_id_variant)
+		if not _is_valid_id(station_id):
+			return "Invalid assigned production-station ID."
+		if not unlocked_lookup.has(station_id):
+			return "Employee is assigned to a locked production station."
 
 	return ""
 

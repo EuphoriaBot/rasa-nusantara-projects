@@ -1,4 +1,3 @@
-
 [gd_scene load_steps=2 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/employee_recruitment.gd" id="1"]
@@ -33,24 +32,24 @@ layout_mode = 0
 anchor_top = 0.5
 anchor_bottom = 0.5
 offset_left = 20.0
-offset_top = -240.0
-offset_right = 400.0
-offset_bottom = 230.0
+offset_top = -310.0
+offset_right = 500.0
+offset_bottom = 310.0
 grow_vertical = 2
 mouse_filter = 0
 
 [node name="MarginContainer" type="MarginContainer" parent="Panel"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/margin_left = 20
-theme_override_constants/margin_top = 20
-theme_override_constants/margin_right = 20
-theme_override_constants/margin_bottom = 20
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 14
 
 [node name="Content" type="VBoxContainer" parent="Panel/MarginContainer"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 8
 
 [node name="Header" type="HBoxContainer" parent="Panel/MarginContainer/Content"]
 layout_mode = 2
@@ -60,15 +59,16 @@ mouse_filter = 2
 layout_mode = 2
 size_flags_horizontal = 3
 mouse_filter = 2
-theme_override_font_sizes/font_size = 28
+theme_override_font_sizes/font_size = 24
+theme_override_colors/font_color = Color(0.27, 0.20, 0.14, 1)
 text = "Pegawai"
 
 [node name="CloseButton" type="Button" parent="Panel/MarginContainer/Content/Header"]
-custom_minimum_size = Vector2(48, 48)
+custom_minimum_size = Vector2(42, 38)
 layout_mode = 2
 focus_mode = 0
 mouse_filter = 0
-theme_override_font_sizes/font_size = 28
+theme_override_font_sizes/font_size = 20
 text = "X"
 
 [node name="Separator" type="HSeparator" parent="Panel/MarginContainer/Content"]
@@ -78,51 +78,96 @@ mouse_filter = 2
 [node name="NameLabel" type="Label" parent="Panel/MarginContainer/Content"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_font_sizes/font_size = 32
+theme_override_font_sizes/font_size = 25
+theme_override_colors/font_color = Color(0.27, 0.20, 0.14, 1)
 text = "Mas Joko"
 
 [node name="RoleLabel" type="Label" parent="Panel/MarginContainer/Content"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_font_sizes/font_size = 24
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.38, 0.29, 0.21, 1)
 text = "Juru Masak"
 
 [node name="DescriptionLabel" type="Label" parent="Panel/MarginContainer/Content"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.43, 0.36, 0.28, 1)
 text = "Memasak pesanan pelanggan secara otomatis."
 autowrap_mode = 3
 
 [node name="AutomationLabel" type="Label" parent="Panel/MarginContainer/Content"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_colors/font_color = Color(0.65, 0.87, 0.68, 1)
-theme_override_font_sizes/font_size = 22
+theme_override_colors/font_color = Color(0.32, 0.48, 0.27, 1)
+theme_override_font_sizes/font_size = 15
 text = "Auto Cooking: Terkunci"
 
-[node name="Spacer" type="Control" parent="Panel/MarginContainer/Content"]
+[node name="AssignmentSection" type="VBoxContainer" parent="Panel/MarginContainer/Content"]
+visible = false
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 5
+
+[node name="AssignmentTitleLabel" type="Label" parent="Panel/MarginContainer/Content/AssignmentSection"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_font_sizes/font_size = 16
+theme_override_colors/font_color = Color(0.27, 0.20, 0.14, 1)
+text = "PENUGASAN FASILITAS"
+
+[node name="CurrentAssignmentLabel" type="Label" parent="Panel/MarginContainer/Content/AssignmentSection"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.32, 0.48, 0.27, 1)
+text = "Tugas saat ini: Meja Minuman"
+
+[node name="AssignmentHelpLabel" type="Label" parent="Panel/MarginContainer/Content/AssignmentSection"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_font_sizes/font_size = 10
+theme_override_colors/font_color = Color(0.43, 0.36, 0.28, 1)
+text = "Pegawai hanya menerima pesanan dari fasilitas yang ditugaskan. Fasilitas terkunci harus dibeli terlebih dahulu."
+autowrap_mode = 3
+
+[node name="StationScroll" type="ScrollContainer" parent="Panel/MarginContainer/Content/AssignmentSection"]
+custom_minimum_size = Vector2(0, 245)
 layout_mode = 2
 size_flags_vertical = 3
+mouse_filter = 0
+
+[node name="StationList" type="VBoxContainer" parent="Panel/MarginContainer/Content/AssignmentSection/StationScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 5
+
+[node name="AssignmentStatusLabel" type="Label" parent="Panel/MarginContainer/Content/AssignmentSection"]
+layout_mode = 2
 mouse_filter = 2
+theme_override_font_sizes/font_size = 10
+theme_override_colors/font_color = Color(0.38, 0.29, 0.21, 1)
+text = "Pilih fasilitas untuk memindahkan tugas pegawai."
+autowrap_mode = 3
 
 [node name="BalanceLabel" type="Label" parent="Panel/MarginContainer/Content"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_font_sizes/font_size = 24
+theme_override_font_sizes/font_size = 17
 text = "Saldo: Rp 0"
 
 [node name="HireButton" type="Button" parent="Panel/MarginContainer/Content"]
-custom_minimum_size = Vector2(0, 64)
+custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
 focus_mode = 0
 mouse_filter = 0
-theme_override_font_sizes/font_size = 24
+theme_override_font_sizes/font_size = 18
 text = "Rekrut - Rp 500.000"
 
 [node name="StatusLabel" type="Label" parent="Panel/MarginContainer/Content"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_font_sizes/font_size = 20
+theme_override_font_sizes/font_size = 13
 text = "Saldo tidak mencukupi"
 horizontal_alignment = 1
