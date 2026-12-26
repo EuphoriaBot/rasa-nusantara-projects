@@ -22,6 +22,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/furniture_placement_mode_panel.tscn" id="16_placement_mode"]
 [ext_resource type="PackedScene" path="res://scenes/ui/furniture_management_panel.tscn" id="17_management"]
 [ext_resource type="PackedScene" path="res://scenes/ui/production_station_panel.tscn" id="18_station_panel"]
+[ext_resource type="PackedScene" path="res://scenes/ui/customer_analytics_panel.tscn" id="19_customer_analytics"]
 
 [node name="Main" type="Node" unique_id=989391573]
 script = ExtResource("1_6q06x")
@@ -206,6 +207,23 @@ text = "FASILITAS"
 
 [node name="ProductionStationPanel" parent="UI" unique_id=2019661352 instance=ExtResource("18_station_panel")]
 layout_mode = 3
+
+[node name="CustomerAnalyticsButton" type="Button" parent="UI"]
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -920.0
+offset_top = -52.0
+offset_right = -780.0
+offset_bottom = -16.0
+grow_horizontal = 0
+grow_vertical = 0
+focus_mode = 0
+text = "PELANGGAN"
+
+[node name="CustomerAnalyticsPanel" parent="UI" instance=ExtResource("19_customer_analytics")]
 
 [node name="CustomerSystem" parent="." unique_id=1991368676 instance=ExtResource("2_iuonh")]
 

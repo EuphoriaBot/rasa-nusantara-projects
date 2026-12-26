@@ -1,0 +1,9 @@
+[gd_scene format=3 uid="uid://2xkwgedt51rs"]
+
+[ext_resource type="Script" uid="uid://bjde4m6b2p3ib" path="res://tests/customer_analytics_panel_test.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/ui/customer_analytics_panel.tscn" id="2"]
+
+[node name="CustomerAnalyticsPanelTest" type="Node" unique_id=474278999]
+script = ExtResource("1")
+
+[node name="CustomerAnalyticsPanel" parent="." unique_id=1375050285 instance=ExtResource("2")]
