@@ -24,6 +24,7 @@ var _station_manager: ProductionStationManager
 var _coordinator
 var _sale_amounts: Array[int] = []
 var _completed_order_ids: Array[int] = []
+var _prepared_order_ids: Array[int] = []
 var _completion_failures: int = 0
 var _original_economy: Dictionary = {}
 var _money_before: int = 0
@@ -89,6 +90,7 @@ func _run_tests() -> void:
 	assert(_coordinator.setup(_customer_system, _station_manager))
 
 	_customer_system.sale_completed.connect(_on_sale_completed)
+	_coordinator.order_prepared.connect(_on_order_prepared)
 	_coordinator.order_completed.connect(_on_order_completed)
 	_coordinator.order_completion_failed.connect(_on_order_completion_failed)
 
@@ -123,6 +125,7 @@ func _run_tests() -> void:
 	assert(str(second_tracked.get("status", "")) == OrderStatus.PREPARING)
 	assert(await _wait_for_completed_count(1, 300))
 	assert(_completed_order_ids == [int(first_order["order_id"])])
+	assert(_prepared_order_ids.has(int(first_order["order_id"])))
 	assert(_sale_amounts.size() == 1)
 	assert(_sale_amounts[0] == int(first_order["sale_price"]))
 	print("[PASS] First sale completes and next queued station order starts")
@@ -140,6 +143,9 @@ func _run_tests() -> void:
 	assert(_completion_failures == 0)
 	assert(_sale_amounts.size() == 2)
 	assert(_completed_order_ids.size() == 2)
+	assert(_prepared_order_ids.has(int(first_order["order_id"])))
+	assert(_prepared_order_ids.has(int(second_order["order_id"])))
+	assert(_prepared_order_ids.size() == 2)
 	assert(_customer_system.get_tracked_order_count() == 0)
 	assert(_customer_system.get_customers_waiting_for_food() == 0)
 	assert(_customer_system.get_waiting_customers() == 0)
@@ -182,6 +188,13 @@ func _wait_for_completed_count(
 			return true
 		await get_tree().process_frame
 	return _completed_order_ids.size() >= expected_count
+
+
+func _on_order_prepared(
+	_station_id: String,
+	order: Dictionary
+) -> void:
+	_prepared_order_ids.append(int(order.get("order_id", -1)))
 
 
 func _on_sale_completed(amount: int) -> void:

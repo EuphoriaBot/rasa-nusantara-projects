@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://b15aaa75oa4wi"]
+
+[ext_resource type="Script" uid="uid://djapb7f7lxm77" path="res://tests/customer_satisfaction_system_test.gd" id="1_test"]
+
+[node name="CustomerSatisfactionSystemTest" type="Node" unique_id=2028871236]
+script = ExtResource("1_test")

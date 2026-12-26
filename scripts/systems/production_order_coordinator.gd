@@ -3,6 +3,7 @@ extends Node
 
 signal order_routed(station_id: String, order: Dictionary)
 signal order_routing_failed(station_id: String, order: Dictionary, reason: String)
+signal order_prepared(station_id: String, order: Dictionary)
 signal order_completed(station_id: String, order: Dictionary)
 signal order_completion_failed(station_id: String, order: Dictionary, reason: String)
 
@@ -237,6 +238,13 @@ func _on_station_order_completed(
 		"station_id": station_id,
 		"order": completed_order.duplicate(true)
 	})
+
+	# This event represents the food becoming ready. It intentionally precedes
+	# customer departure animation and final sale bookkeeping.
+	order_prepared.emit(
+		station_id,
+		completed_order.duplicate(true)
+	)
 
 	if not _completion_worker_active:
 		_completion_worker_active = true

@@ -137,6 +137,7 @@ var _save_dialog: AcceptDialog
 var _product_unlock_system: ProductUnlockSystem
 var _product_menu_system: ProductMenuSystem
 var _customer_order_system: CustomerOrderSystem
+var _customer_satisfaction_system: CustomerSatisfactionSystem
 var _production_station_manager: ProductionStationManager
 var _production_station_unlock_system: ProductionStationUnlockSystem
 var _production_order_coordinator
@@ -509,6 +510,14 @@ func _ready() -> void:
 		call_deferred(
 			"_show_gameplay_initialization_issue",
 			"Penghubung pesanan ke fasilitas produksi gagal diinisialisasi."
+		)
+		return
+
+	if not _initialize_customer_satisfaction_system():
+		get_tree().paused = true
+		call_deferred(
+			"_show_gameplay_initialization_issue",
+			"Sistem kepuasan pelanggan gagal diinisialisasi."
 		)
 		return
 
@@ -1478,6 +1487,50 @@ func _initialize_production_order_coordinator() -> bool:
 	)
 	print("[PRODUCTION] Customer orders connected to production stations.")
 	return true
+
+
+func _initialize_customer_satisfaction_system() -> bool:
+	if is_instance_valid(_customer_satisfaction_system):
+		return false
+	if not is_instance_valid(_customer_system):
+		return false
+	if not is_instance_valid(_production_order_coordinator):
+		return false
+
+	_customer_satisfaction_system = CustomerSatisfactionSystem.new()
+	_customer_satisfaction_system.name = "CustomerSatisfactionSystem"
+	add_child(_customer_satisfaction_system)
+
+	if not _customer_satisfaction_system.setup(
+		_customer_system,
+		_production_order_coordinator
+	):
+		push_error("Failed to initialize CustomerSatisfactionSystem.")
+		_customer_satisfaction_system.queue_free()
+		_customer_satisfaction_system = null
+		return false
+
+	_customer_satisfaction_system.satisfaction_calculated.connect(
+		_on_customer_satisfaction_calculated
+	)
+	print("[CUSTOMER] Satisfaction scoring initialized.")
+	return true
+
+
+func _on_customer_satisfaction_calculated(result: Dictionary) -> void:
+	if not OS.is_debug_build():
+		return
+
+	print(
+		"[CUSTOMER] Satisfaction | Customer %d | %s | Score %d/100 (%s) | Wait %.2fs / Expected %.2fs" % [
+			int(result.get("customer_id", -1)),
+			str(result.get("product_name", "Unknown")),
+			int(result.get("score", 0)),
+			str(result.get("rating", "unknown")),
+			float(result.get("service_wait_seconds", 0.0)),
+			float(result.get("expected_cooking_seconds", 0.0))
+		]
+	)
 
 
 func _on_production_station_availability_changed(
