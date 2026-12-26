@@ -18,6 +18,7 @@ var _product_menu_system: ProductMenuSystem
 var _furniture_inventory_system: FurnitureInventorySystem
 var _furniture_placement_system: FurniturePlacementSystem
 var _production_station_manager: ProductionStationManager
+var _restaurant_reputation_system: RestaurantReputationSystem
 
 # Runtime state
 var _save_path: String = SaveManager.SAVE_PATH
@@ -134,6 +135,65 @@ func has_furniture_inventory_system() -> bool:
 		_active
 		and is_instance_valid(_furniture_inventory_system)
 		and _furniture_inventory_system.is_initialized()
+	)
+
+
+# Attach reputation after CustomerSatisfactionSystem is initialized. The save
+# schema is already migrated by start_session, so restoration is validated
+# before the runtime service becomes authoritative.
+func attach_restaurant_reputation_system(
+	reputation_system: RestaurantReputationSystem
+) -> Error:
+	if not _active:
+		return ERR_UNCONFIGURED
+	if is_instance_valid(_restaurant_reputation_system):
+		return ERR_ALREADY_IN_USE
+	if (
+		not is_instance_valid(reputation_system)
+		or not reputation_system.is_initialized()
+	):
+		return ERR_UNCONFIGURED
+
+	var reputation_snapshot: Variant = _base_snapshot.get(
+		"restaurant_reputation",
+		{}
+	)
+	if not reputation_system.restore_snapshot(reputation_snapshot):
+		push_error("[SAVE] Restaurant reputation snapshot was rejected.")
+		return ERR_INVALID_DATA
+
+	_restaurant_reputation_system = reputation_system
+	var callback: Callable = Callable(
+		self,
+		"_on_restaurant_reputation_updated"
+	)
+	if not _restaurant_reputation_system.reputation_updated.is_connected(callback):
+		var connect_error: Error = (
+			_restaurant_reputation_system.reputation_updated.connect(callback) as Error
+		)
+		if connect_error != OK:
+			_restaurant_reputation_system = null
+			return connect_error
+
+	# Persist the migrated schema and restored reputation state immediately, just
+	# as other late-attached progression systems do. Roll back the attachment if
+	# the authoritative snapshot cannot be committed.
+	var save_error: Error = save_now()
+	if save_error != OK:
+		if _restaurant_reputation_system.reputation_updated.is_connected(callback):
+			_restaurant_reputation_system.reputation_updated.disconnect(callback)
+		_restaurant_reputation_system = null
+		return save_error
+
+	print("[SAVE] Restaurant reputation attached to the active session.")
+	return OK
+
+
+func has_restaurant_reputation_system() -> bool:
+	return (
+		_active
+		and is_instance_valid(_restaurant_reputation_system)
+		and _restaurant_reputation_system.is_initialized()
 	)
 
 
@@ -488,6 +548,10 @@ func capture_progress() -> Dictionary:
 	)
 
 	if snapshot.is_empty():
+		push_error(
+			"[SAVE][CAPTURE] GameState returned an empty economy snapshot. "
+			+ SaveData.validate(_base_snapshot)
+		)
 		return {}
 
 	# Refresh station ownership before employee capture. Employee assignment
@@ -502,18 +566,28 @@ func capture_progress() -> Dictionary:
 		station_snapshot["unlocked_ids"] = ["drink_counter"]
 	snapshot["stations"] = station_snapshot
 
+	var employee_base_error: String = SaveData.validate(snapshot)
 	snapshot = _employee_system.capture_employee_progress(
 		snapshot
 	)
 
 	if snapshot.is_empty():
+		push_error(
+			"[SAVE][CAPTURE] EmployeeSystem returned an empty snapshot. "
+			+ "Input validation: " + employee_base_error
+		)
 		return {}
 
+	var upgrade_base_error: String = SaveData.validate(snapshot)
 	snapshot = _upgrade_system.capture_upgrade_progress(
 		snapshot
 	)
 
 	if snapshot.is_empty():
+		push_error(
+			"[SAVE][CAPTURE] UpgradeSystem returned an empty snapshot. "
+			+ "Input validation: " + upgrade_base_error
+		)
 		return {}
 
 	if _product_unlock_system != null:
@@ -548,7 +622,35 @@ func capture_progress() -> Dictionary:
 		furniture_snapshot["placements"] = []
 	snapshot["furniture"] = furniture_snapshot
 
-	if not SaveData.is_valid(snapshot):
+	if is_instance_valid(_restaurant_reputation_system):
+		snapshot["restaurant_reputation"] = (
+			_restaurant_reputation_system.get_snapshot()
+		)
+	else:
+		# SaveSession starts before CustomerSatisfactionSystem and
+		# RestaurantReputationSystem are attached in Main. Keep the persisted
+		# schema-v7 section intact during this bootstrap window instead of
+		# producing an invalid snapshot. Never replace an existing save record
+		# with a fresh default when a valid authoritative record is available.
+		var base_reputation: Variant = _base_snapshot.get(
+			"restaurant_reputation"
+		)
+		if typeof(base_reputation) != TYPE_DICTIONARY:
+			var default_snapshot: Dictionary = SaveData.create_default()
+			base_reputation = default_snapshot.get(
+				"restaurant_reputation",
+				{}
+			)
+		snapshot["restaurant_reputation"] = (
+			base_reputation.duplicate(true)
+		)
+
+	var snapshot_validation_error: String = SaveData.validate(snapshot)
+	if not snapshot_validation_error.is_empty():
+		push_error(
+			"[SAVE][CAPTURE] Snapshot validation failed: "
+			+ snapshot_validation_error
+		)
 		return {}
 
 	# Preserve authoritative offline reward data.
@@ -560,6 +662,10 @@ func capture_progress() -> Dictionary:
 	)
 
 	if combined["error"] != OK:
+		push_error(
+			"[SAVE][CAPTURE] Offline reward carry-forward failed: "
+			+ error_string(int(combined["error"]))
+		)
 		return {}
 
 	return combined["snapshot"]
@@ -745,7 +851,12 @@ func _commit_snapshot(
 	if not _active:
 		return ERR_UNCONFIGURED
 
-	if not SaveData.is_valid(candidate):
+	var candidate_validation_error: String = SaveData.validate(candidate)
+	if not candidate_validation_error.is_empty():
+		push_error(
+			"[SAVE][COMMIT] Candidate validation failed: "
+			+ candidate_validation_error
+		)
 		return ERR_INVALID_DATA
 
 	var snapshot: Dictionary = (
@@ -772,6 +883,10 @@ func _commit_snapshot(
 	)
 
 	if validated["error"] != OK:
+		push_error(
+			"[SAVE][COMMIT] Offline reward snapshot validation failed: "
+			+ error_string(int(validated["error"]))
+		)
 		return validated["error"]
 
 	var save_error: Error = SaveManager.save_game(
@@ -781,6 +896,10 @@ func _commit_snapshot(
 	)
 
 	if save_error != OK:
+		push_error(
+			"[SAVE][COMMIT] SaveManager rejected the validated snapshot: "
+			+ error_string(save_error)
+		)
 		return save_error
 
 	# Replace the authoritative snapshot only
@@ -1116,6 +1235,13 @@ func _on_furniture_placement_moved(
 func _on_furniture_placement_removed(
 	_placement_id: String,
 	_furniture_id: String
+) -> void:
+	_queue_important_save()
+
+
+func _on_restaurant_reputation_updated(
+	_reputation_snapshot: Dictionary,
+	_latest_review: Dictionary
 ) -> void:
 	_queue_important_save()
 

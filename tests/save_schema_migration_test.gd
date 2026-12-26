@@ -15,6 +15,7 @@ func _ready() -> void:
 	legacy.erase("products")
 	legacy.erase("furniture")
 	legacy.erase("stations")
+	legacy.erase("restaurant_reputation")
 	legacy["employees"].erase("station_assignments")
 	legacy["economy"]["money"] = 75000
 	legacy["economy"]["total_earnings"] = 125000
@@ -45,6 +46,7 @@ func _ready() -> void:
 	var version_four: Dictionary = current.duplicate(true)
 	version_four["schema_version"] = 4
 	version_four.erase("stations")
+	version_four.erase("restaurant_reputation")
 	version_four["employees"].erase("station_assignments")
 	var migrated_v4: Dictionary = SaveData.migrate(version_four)
 	assert(migrated_v4["error"] == OK)
@@ -70,6 +72,7 @@ func _ready() -> void:
 	version_five["schema_version"] = SaveData.PRODUCTION_STATION_SCHEMA_VERSION
 	version_five["employees"]["hired_ids"] = ["mas_joko"]
 	version_five["employees"].erase("station_assignments")
+	version_five.erase("restaurant_reputation")
 	version_five["stations"]["unlocked_ids"] = ["drink_counter", "grill"]
 	var migrated_v5: Dictionary = SaveData.migrate(version_five)
 	assert(migrated_v5["error"] == OK)
@@ -85,6 +88,42 @@ func _ready() -> void:
 	assert(migrated_v5["error"] == OK)
 	assert(migrated_v5["data"]["employees"]["station_assignments"]["mas_joko"] == "grill")
 	print("[PASS] Version-5 migration preserves existing employee station assignment data")
+
+	# Version-6 saves gain an unrated reputation section without losing progression.
+	var version_six: Dictionary = current.duplicate(true)
+	version_six["schema_version"] = SaveData.EMPLOYEE_STATION_ASSIGNMENT_SCHEMA_VERSION
+	version_six.erase("restaurant_reputation")
+	version_six["economy"]["money"] = 42000
+	version_six["employees"]["hired_ids"] = ["mas_joko"]
+	version_six["employees"]["station_assignments"] = {"mas_joko": "drink_counter"}
+	var migrated_v6: Dictionary = SaveData.migrate(version_six)
+	assert(migrated_v6["error"] == OK)
+	assert(migrated_v6["migrated"])
+	assert(migrated_v6["data"]["schema_version"] == SaveData.SCHEMA_VERSION)
+	assert(migrated_v6["data"]["economy"]["money"] == 42000)
+	assert(migrated_v6["data"]["employees"]["hired_ids"] == ["mas_joko"])
+	assert(migrated_v6["data"]["employees"]["station_assignments"]["mas_joko"] == "drink_counter")
+	assert(migrated_v6["data"]["restaurant_reputation"]["recent_scores"].is_empty())
+	assert(migrated_v6["data"]["restaurant_reputation"]["total_reviews"] == 0)
+	assert(migrated_v6["data"]["restaurant_reputation"]["processed_order_keys"].is_empty())
+	assert(not version_six.has("restaurant_reputation"))
+	print("[PASS] Version-6 migration adds an unrated reputation record and preserves player progress")
+
+	# Invalid reputation data is rejected rather than silently normalized.
+	var invalid_reputation: Dictionary = current.duplicate(true)
+	invalid_reputation["restaurant_reputation"]["recent_scores"] = [101]
+	invalid_reputation["restaurant_reputation"]["total_reviews"] = 1
+	invalid_reputation["restaurant_reputation"]["processed_order_keys"] = ["session:1"]
+	assert(not SaveData.is_valid(invalid_reputation))
+	invalid_reputation = current.duplicate(true)
+	invalid_reputation["restaurant_reputation"]["total_reviews"] = -1
+	assert(not SaveData.is_valid(invalid_reputation))
+	invalid_reputation = current.duplicate(true)
+	invalid_reputation["restaurant_reputation"]["recent_scores"] = [88, 90]
+	invalid_reputation["restaurant_reputation"]["total_reviews"] = 2
+	invalid_reputation["restaurant_reputation"]["processed_order_keys"] = ["session:1", "session:1"]
+	assert(not SaveData.is_valid(invalid_reputation))
+	print("[PASS] Restaurant reputation save validation rejects invalid scores, counts, and duplicate order identities")
 
 	# Invalid legacy data must not be normalized into a valid save.
 	var invalid_legacy: Dictionary = legacy.duplicate(true)

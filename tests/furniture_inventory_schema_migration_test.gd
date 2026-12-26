@@ -14,7 +14,8 @@ func _run_tests() -> void:
 	assert(current["furniture"]["owned_counts"].is_empty())
 	assert(current["furniture"]["placements"].is_empty())
 	assert(current["employees"]["station_assignments"].is_empty())
-	_pass("Version 6 defaults include furniture, placements, stations, and employee assignment data")
+	assert(current["restaurant_reputation"]["total_reviews"] == 0)
+	_pass("Version 7 defaults include furniture, placements, stations, employee assignments, and restaurant reputation")
 
 	# Version 3 already stores inventory ownership but not physical placements.
 	var version_three: Dictionary = current.duplicate(true)

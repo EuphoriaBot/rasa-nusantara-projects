@@ -18,6 +18,8 @@ var _employee: EmployeeSystem
 var _cooking: CookingSystem
 
 var _session: SaveSession
+var _reputation_satisfaction: CustomerSatisfactionSystem
+var _reputation_system: RestaurantReputationSystem
 var _test_path: String
 
 func _ready() -> void:
@@ -52,6 +54,46 @@ func _ready() -> void:
 	assert(error == OK)
 	assert(_session.is_active())
 	assert(SaveManager.has_save(_test_path))
+
+	# Reputation is attached after SaveSession has migrated and restored its
+	# authoritative schema-v7 snapshot. A review must request an important save.
+	_reputation_satisfaction = CustomerSatisfactionSystem.new()
+	add_child(_reputation_satisfaction)
+	_reputation_system = RestaurantReputationSystem.new()
+	add_child(_reputation_system)
+	assert(_reputation_system.setup(_reputation_satisfaction))
+	assert(_session.attach_restaurant_reputation_system(_reputation_system) == OK)
+	assert(_session.has_restaurant_reputation_system())
+	_reputation_satisfaction.satisfaction_calculated.emit({
+		"session_id": "save-session-reputation-test",
+		"order_id": 1,
+		"customer_id": 1,
+		"score": 88,
+		"rating": "good"
+	})
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var reputation_disk_result: Dictionary = SaveManager.load_game(_test_path)
+	assert(reputation_disk_result["error"] == OK)
+	var persisted_reputation: Variant = reputation_disk_result["data"].get(
+		"restaurant_reputation"
+	)
+	assert(typeof(persisted_reputation) == TYPE_DICTIONARY)
+	assert(int(persisted_reputation.get("total_reviews", -1)) == 1)
+
+	var persisted_scores: Variant = persisted_reputation.get("recent_scores")
+	assert(typeof(persisted_scores) == TYPE_ARRAY)
+	assert(persisted_scores.size() == 1)
+	print(
+		"[DEBUG] Persisted reputation score: %s (%s)" % [
+			var_to_str(persisted_scores[0]),
+			type_string(typeof(persisted_scores[0]))
+		]
+	)
+	# JSON may materialize an integral score as either int or float. Validate
+	# its numeric value instead of requiring identical Variant element types.
+	assert(SaveData.is_valid_json_integer(persisted_scores[0], 88, 88))
+	print("[PASS] Restaurant reputation changes are persisted by SaveSession")
 
 	print("[PASS] New game initialization")
 
@@ -204,6 +246,17 @@ func _ready() -> void:
 	assert(_employee.is_hired())
 	assert(_employee.is_auto_cooking_unlocked())
 
+	var restored_satisfaction: CustomerSatisfactionSystem = CustomerSatisfactionSystem.new()
+	add_child(restored_satisfaction)
+	var restored_reputation: RestaurantReputationSystem = RestaurantReputationSystem.new()
+	add_child(restored_reputation)
+	assert(restored_reputation.setup(restored_satisfaction))
+	assert(_session.attach_restaurant_reputation_system(restored_reputation) == OK)
+	assert(restored_reputation.get_total_reviews() == 1)
+	assert(restored_reputation.get_reputation_score() == 88)
+	assert(restored_reputation.get_reputation_tier() == "good")
+	print("[PASS] Restaurant reputation is restored by a fresh SaveSession")
+
 	print("[PASS] Automatic startup restoration")
 
 	# Test 7: Periodic autosave.
@@ -233,7 +286,7 @@ func _ready() -> void:
 
 	await get_tree().process_frame
 
-	
+
 	# Test 9: Corrupted save protection.
 	var corrupt_text: String = "{invalid json"
 
@@ -389,6 +442,10 @@ func _ready() -> void:
 
 	print("[PASS] Isolated session cleanup")
 
+	if is_instance_valid(_reputation_system):
+		_reputation_system.queue_free()
+	if is_instance_valid(_reputation_satisfaction):
+		_reputation_satisfaction.queue_free()
 	print("[SUCCESS] All SaveSession tests passed!")
 
 

@@ -138,6 +138,7 @@ var _product_unlock_system: ProductUnlockSystem
 var _product_menu_system: ProductMenuSystem
 var _customer_order_system: CustomerOrderSystem
 var _customer_satisfaction_system: CustomerSatisfactionSystem
+var _restaurant_reputation_system: RestaurantReputationSystem
 var _production_station_manager: ProductionStationManager
 var _production_station_unlock_system: ProductionStationUnlockSystem
 var _production_order_coordinator
@@ -518,6 +519,14 @@ func _ready() -> void:
 		call_deferred(
 			"_show_gameplay_initialization_issue",
 			"Sistem kepuasan pelanggan gagal diinisialisasi."
+		)
+		return
+
+	if not _initialize_restaurant_reputation_system():
+		get_tree().paused = true
+		call_deferred(
+			"_show_gameplay_initialization_issue",
+			"Sistem reputasi restoran gagal diinisialisasi."
 		)
 		return
 
@@ -1517,6 +1526,49 @@ func _initialize_customer_satisfaction_system() -> bool:
 	return true
 
 
+func _initialize_restaurant_reputation_system() -> bool:
+	if is_instance_valid(_restaurant_reputation_system):
+		return false
+	if not is_instance_valid(_customer_satisfaction_system):
+		return false
+	if not is_instance_valid(_save_session) or not _save_session.is_active():
+		return false
+
+	_restaurant_reputation_system = RestaurantReputationSystem.new()
+	_restaurant_reputation_system.name = "RestaurantReputationSystem"
+	add_child(_restaurant_reputation_system)
+
+	if not _restaurant_reputation_system.setup(_customer_satisfaction_system):
+		push_error("Failed to initialize RestaurantReputationSystem.")
+		_restaurant_reputation_system.queue_free()
+		_restaurant_reputation_system = null
+		return false
+
+	var attach_error: Error = _save_session.attach_restaurant_reputation_system(
+		_restaurant_reputation_system
+	)
+	if attach_error != OK:
+		push_error(
+			"Failed to attach RestaurantReputationSystem to SaveSession: "
+			+ error_string(attach_error)
+		)
+		_restaurant_reputation_system.queue_free()
+		_restaurant_reputation_system = null
+		return false
+
+	_restaurant_reputation_system.reputation_updated.connect(
+		_on_restaurant_reputation_updated
+	)
+	print(
+		"[REPUTATION] Restaurant reputation initialized. Current state: ",
+		_restaurant_reputation_system.get_reputation_tier(),
+		" (",
+		_restaurant_reputation_system.get_reputation_score(),
+		"/100)."
+	)
+	return true
+
+
 func _on_customer_satisfaction_calculated(result: Dictionary) -> void:
 	if not OS.is_debug_build():
 		return
@@ -1529,6 +1581,23 @@ func _on_customer_satisfaction_calculated(result: Dictionary) -> void:
 			str(result.get("rating", "unknown")),
 			float(result.get("service_wait_seconds", 0.0)),
 			float(result.get("expected_cooking_seconds", 0.0))
+		]
+	)
+
+
+func _on_restaurant_reputation_updated(
+	_snapshot: Dictionary,
+	latest_review: Dictionary
+) -> void:
+	if not OS.is_debug_build():
+		return
+
+	print(
+		"[REPUTATION] Review %d | Score %d/100 (%s) | Total reviews: %d" % [
+			int(latest_review.get("order_id", -1)),
+			int(latest_review.get("reputation_score", 0)),
+			str(latest_review.get("reputation_tier", "unrated")),
+			int(latest_review.get("total_reviews", 0))
 		]
 	)
 

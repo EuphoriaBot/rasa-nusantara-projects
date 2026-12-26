@@ -24,8 +24,14 @@ static func save_game(
 	preserve_timestamp: bool = false
 ) -> Error:
 
-	# Reject invalid data before touching any file.
-	if not SaveData.is_valid(data):
+	# Reject invalid data before touching any file. Keep the validator's
+	# concrete reason in the log so a failed bootstrap save is diagnosable.
+	var input_validation_error: String = SaveData.validate(data)
+	if not input_validation_error.is_empty():
+		push_error(
+			"[SAVE][MANAGER][INPUT] Rejected save data: "
+			+ input_validation_error
+		)
 		return ERR_INVALID_DATA
 
 	var temp_path: String = path + TEMP_SUFFIX
@@ -50,6 +56,10 @@ static func save_game(
 		var current: Dictionary = load_game(path)
 
 		if current["error"] != OK:
+			push_error(
+				"[SAVE][MANAGER][EXISTING] Existing save could not be loaded: "
+				+ str(current.get("message", "Unknown load error."))
+			)
 			return current["error"]
 
 	elif (
@@ -67,7 +77,12 @@ static func save_game(
 			Time.get_unix_time_from_system()
 		)
 
-	if not SaveData.is_valid(snapshot):
+	var snapshot_validation_error: String = SaveData.validate(snapshot)
+	if not snapshot_validation_error.is_empty():
+		push_error(
+			"[SAVE][MANAGER][SNAPSHOT] Rejected copied save snapshot: "
+			+ snapshot_validation_error
+		)
 		return ERR_INVALID_DATA
 
 	# Serialize with full numeric precision.
@@ -105,10 +120,17 @@ static func save_game(
 	var verification: Dictionary = load_game(temp_path)
 
 	if verification["error"] != OK:
+		push_error(
+			"[SAVE][MANAGER][VERIFY] Temporary save failed to reload: "
+			+ str(verification.get("message", "Unknown verification error."))
+		)
 		return verification["error"]
 
 	# Ensure the complete file was written.
 	if FileAccess.get_file_as_string(temp_path) != json_text:
+		push_error(
+			"[SAVE][MANAGER][VERIFY] Temporary save content differs from the serialized snapshot."
+		)
 		return ERR_FILE_CORRUPT
 
 	# Preserve the previous valid save.

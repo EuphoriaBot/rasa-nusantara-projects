@@ -8,7 +8,8 @@ const FURNITURE_INVENTORY_SCHEMA_VERSION: int = 3
 const FURNITURE_PLACEMENT_SCHEMA_VERSION: int = 4
 const PRODUCTION_STATION_SCHEMA_VERSION: int = 5
 const EMPLOYEE_STATION_ASSIGNMENT_SCHEMA_VERSION: int = 6
-const SCHEMA_VERSION: int = EMPLOYEE_STATION_ASSIGNMENT_SCHEMA_VERSION
+const RESTAURANT_REPUTATION_SCHEMA_VERSION: int = 7
+const SCHEMA_VERSION: int = RESTAURANT_REPUTATION_SCHEMA_VERSION
 
 # Maximum safe integer for JSON serialization.
 const MAX_SAFE_INTEGER: int = 9007199254740991
@@ -18,6 +19,8 @@ const MAX_FURNITURE_OWNED_COUNT: int = 1000
 const MAX_FURNITURE_PLACEMENTS: int = 10000
 const MAX_FURNITURE_GRID_COORDINATE: int = 100000
 const MAX_STATION_IDS: int = 1000
+const MAX_REPUTATION_RECENT_SCORES: int = 20
+const MAX_REPUTATION_PROCESSED_ORDERS: int = 100
 
 
 # Create a new game save structure.
@@ -60,6 +63,14 @@ static func create_default() -> Dictionary:
 		# Drink Counter is the only facility available from a new game.
 		"stations": {
 			"unlocked_ids": ["drink_counter"]
+		},
+
+		# Reputation is based on the most recent successful service reviews.
+		# Derived score and tier are calculated by RestaurantReputationSystem.
+		"restaurant_reputation": {
+			"recent_scores": [],
+			"total_reviews": 0,
+			"processed_order_keys": []
 		}
 	}
 
@@ -106,6 +117,12 @@ static func validate(data: Variant) -> String:
 	)
 	if not employee_assignments_error.is_empty():
 		return employee_assignments_error
+
+	var reputation_error: String = _validate_restaurant_reputation(
+		snapshot.get("restaurant_reputation")
+	)
+	if not reputation_error.is_empty():
+		return reputation_error
 
 	return ""
 
@@ -302,6 +319,44 @@ static func migrate(data: Variant) -> Dictionary:
 		snapshot["schema_version"] = EMPLOYEE_STATION_ASSIGNMENT_SCHEMA_VERSION
 		numeric_version = EMPLOYEE_STATION_ASSIGNMENT_SCHEMA_VERSION
 
+	# Version 6 -> 7: add persistent rolling restaurant reputation. The new
+	# section starts unrated for legacy saves; existing progression is untouched.
+	if numeric_version == EMPLOYEE_STATION_ASSIGNMENT_SCHEMA_VERSION:
+		var v6_core_error: String = _validate_core(
+			snapshot,
+			EMPLOYEE_STATION_ASSIGNMENT_SCHEMA_VERSION
+		)
+		if not v6_core_error.is_empty():
+			return _migration_result(ERR_INVALID_DATA, {}, v6_core_error, false)
+		var v6_products_error: String = _validate_products(snapshot.get("products"))
+		if not v6_products_error.is_empty():
+			return _migration_result(ERR_INVALID_DATA, {}, v6_products_error, false)
+		var v6_furniture_error: String = _validate_furniture_inventory(
+			snapshot.get("furniture")
+		)
+		if not v6_furniture_error.is_empty():
+			return _migration_result(ERR_INVALID_DATA, {}, v6_furniture_error, false)
+		var v6_stations_error: String = _validate_stations(snapshot.get("stations"))
+		if not v6_stations_error.is_empty():
+			return _migration_result(ERR_INVALID_DATA, {}, v6_stations_error, false)
+		var v6_assignments_error: String = _validate_employee_station_assignments(snapshot)
+		if not v6_assignments_error.is_empty():
+			return _migration_result(ERR_INVALID_DATA, {}, v6_assignments_error, false)
+
+		if not snapshot.has("restaurant_reputation"):
+			snapshot["restaurant_reputation"] = _create_default_restaurant_reputation()
+		else:
+			var existing_reputation_error: String = _validate_restaurant_reputation(
+				snapshot["restaurant_reputation"]
+			)
+			if not existing_reputation_error.is_empty():
+				return _migration_result(
+					ERR_INVALID_DATA, {}, existing_reputation_error, false
+				)
+
+		snapshot["schema_version"] = RESTAURANT_REPUTATION_SCHEMA_VERSION
+		numeric_version = RESTAURANT_REPUTATION_SCHEMA_VERSION
+
 	var migrated_error: String = validate(snapshot)
 	if not migrated_error.is_empty():
 		return _migration_result(ERR_INVALID_DATA, {}, migrated_error, false)
@@ -442,6 +497,67 @@ static func _validate_employee_station_assignments(
 			return "Invalid assigned production-station ID."
 		if not unlocked_lookup.has(station_id):
 			return "Employee is assigned to a locked production station."
+
+	return ""
+
+
+static func _create_default_restaurant_reputation() -> Dictionary:
+	return {
+		"recent_scores": [],
+		"total_reviews": 0,
+		"processed_order_keys": []
+	}
+
+
+static func _validate_restaurant_reputation(value: Variant) -> String:
+	if typeof(value) != TYPE_DICTIONARY:
+		return "Missing or invalid restaurant reputation data."
+
+	var reputation: Dictionary = value
+	var recent_scores_value: Variant = reputation.get("recent_scores")
+	if typeof(recent_scores_value) != TYPE_ARRAY:
+		return "Invalid recent restaurant reputation scores."
+	var recent_scores: Array = recent_scores_value
+	if recent_scores.size() > MAX_REPUTATION_RECENT_SCORES:
+		return "Too many recent restaurant reputation scores."
+
+	var total_reviews: Variant = reputation.get("total_reviews")
+	if not is_valid_json_integer(total_reviews, 0):
+		return "Invalid restaurant reputation review count."
+	if int(total_reviews) < recent_scores.size():
+		return "Restaurant reputation review count is below its retained sample size."
+	if recent_scores.size() != mini(
+		int(total_reviews),
+		MAX_REPUTATION_RECENT_SCORES
+	):
+		return "Restaurant reputation score window does not match its review count."
+
+	for score_variant in recent_scores:
+		if not is_valid_json_integer(score_variant, 20, 100):
+			return "Invalid restaurant reputation score type or range."
+
+	var processed_keys_value: Variant = reputation.get("processed_order_keys")
+	if typeof(processed_keys_value) != TYPE_ARRAY:
+		return "Invalid processed restaurant order identities."
+	var processed_keys: Array = processed_keys_value
+	if processed_keys.size() > MAX_REPUTATION_PROCESSED_ORDERS:
+		return "Too many processed restaurant order identities."
+	if processed_keys.size() != mini(
+		int(total_reviews),
+		MAX_REPUTATION_PROCESSED_ORDERS
+	):
+		return "Processed restaurant order identities do not match the review count."
+
+	var registered_keys: Dictionary = {}
+	for key_variant in processed_keys:
+		if typeof(key_variant) != TYPE_STRING:
+			return "Invalid processed restaurant order identity type."
+		var order_key: String = str(key_variant)
+		if order_key.strip_edges().is_empty() or order_key.length() > 320:
+			return "Malformed processed restaurant order identity."
+		if registered_keys.has(order_key):
+			return "Duplicate processed restaurant order identity."
+		registered_keys[order_key] = true
 
 	return ""
 
@@ -599,21 +715,32 @@ static func _migration_result(
 	}
 
 
-# JSON-compatible integer validation.
-static func _is_valid_integer(
+# JSON-compatible integer validation. JSON.parse_string() may represent an
+# integer-valued JSON number as TYPE_FLOAT, so persisted counters and scores
+# must accept finite whole-number floats as well as native integers.
+static func is_valid_json_integer(
 	value: Variant,
-	minimum: int
+	minimum: int,
+	maximum: int = MAX_SAFE_INTEGER
 ) -> bool:
 	if typeof(value) == TYPE_INT:
-		return value >= minimum and value <= MAX_SAFE_INTEGER
+		return value >= minimum and value <= maximum
 
 	if typeof(value) == TYPE_FLOAT:
 		var number: float = value
 		return (
 			is_finite(number)
 			and number >= float(minimum)
-			and number <= float(MAX_SAFE_INTEGER)
+			and number <= float(maximum)
 			and floorf(number) == number
 		)
 
 	return false
+
+
+# Keep existing schema validators on the shared JSON-compatible rule.
+static func _is_valid_integer(
+	value: Variant,
+	minimum: int
+) -> bool:
+	return is_valid_json_integer(value, minimum)

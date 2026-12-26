@@ -26,6 +26,9 @@ func _ready() -> void:
 	assert(data["employees"]["hired_ids"].is_empty())
 	assert(data["employees"]["station_assignments"].is_empty())
 	assert(data["stations"]["unlocked_ids"] == ["drink_counter"])
+	assert(data["restaurant_reputation"]["recent_scores"].is_empty())
+	assert(data["restaurant_reputation"]["total_reviews"] == 0)
+	assert(data["restaurant_reputation"]["processed_order_keys"].is_empty())
 
 	print("[PASS] Default progression values")
 
@@ -224,5 +227,34 @@ func _ready() -> void:
 	assert(not SaveData.is_valid(station_save))
 
 	print("[PASS] Production station ownership validation")
+
+	var reputation_save: Dictionary = data.duplicate(true)
+	reputation_save["restaurant_reputation"]["recent_scores"] = [88, 92]
+	reputation_save["restaurant_reputation"]["total_reviews"] = 2
+	reputation_save["restaurant_reputation"]["processed_order_keys"] = ["session:1", "session:2"]
+	assert(SaveData.is_valid(reputation_save))
+
+	# JSON parsers can return integer-valued JSON numbers as floats. A persisted
+	# reputation record must remain valid after a real serialization round trip.
+	var reputation_json: String = JSON.stringify(reputation_save)
+	var reputation_round_trip: Variant = JSON.parse_string(reputation_json)
+	assert(typeof(reputation_round_trip) == TYPE_DICTIONARY)
+	assert(SaveData.is_valid(reputation_round_trip))
+	assert(
+		SaveData.is_valid_json_integer(
+			reputation_round_trip["restaurant_reputation"]["total_reviews"],
+			0
+		)
+	)
+	print("[PASS] Restaurant reputation validates after JSON serialization round trip")
+
+	reputation_save["restaurant_reputation"]["recent_scores"] = [101, 92]
+	assert(not SaveData.is_valid(reputation_save))
+	reputation_save = data.duplicate(true)
+	reputation_save["restaurant_reputation"]["recent_scores"] = [88, 92]
+	reputation_save["restaurant_reputation"]["total_reviews"] = 2
+	reputation_save["restaurant_reputation"]["processed_order_keys"] = ["session:1", "session:1"]
+	assert(not SaveData.is_valid(reputation_save))
+	print("[PASS] Restaurant reputation persistence validation")
 
 	print("[SUCCESS] All SaveData tests passed!")

@@ -225,7 +225,7 @@ func _run_tests() -> void:
 	assert(saved_station_ids.has("grill"))
 	assert(saved["data"]["business"]["level"] == 3)
 	assert(saved["data"]["economy"]["money"] == 50000)
-	print("[PASS] All purchased production stations are written to SaveData schema v6")
+	print("[PASS] All purchased production stations are written to the current SaveData schema")
 
 	_panel.close_panel()
 	_panel.queue_free()
