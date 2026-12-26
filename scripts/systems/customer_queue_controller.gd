@@ -4,12 +4,37 @@ extends Node2D
 
 signal queue_changed(customer_count: int)
 signal queue_idle
+signal customer_spawned(customer_id: int, behavior_id: String, patience_seconds: float)
+signal customer_abandoned(customer_id: int, behavior_id: String)
 
 const CUSTOMER_NPC_SCENE = preload(
 	"res://scenes/customers/customer_npc.tscn"
 )
 
 const MAX_CAPACITY: int = 5
+const REQUIRED_MARKER_PATHS: Array[String] = [
+	"SpawnPoint",
+	"RoadJunction",
+	"EntrancePoint",
+	"InteriorJunction",
+	"QueueApproach",
+	"ExitTurn1",
+	"ExitTurn2",
+	"ExitPoint",
+	"QueueSlots/QueueSlot1",
+	"QueueSlots/QueueSlot2",
+	"QueueSlots/QueueSlot3",
+	"QueueSlots/QueueSlot4",
+	"QueueSlots/QueueSlot5",
+	"WaitingSlots/WaitingSlot1",
+	"WaitingSlots/WaitingSlot2",
+	"WaitingSlots/WaitingSlot3",
+	"WaitingSlots/WaitingSlot4",
+	"WaitingSlots/WaitingSlot5"
+]
+const DEFAULT_BEHAVIOR_CATALOG: CustomerBehaviorCatalog = preload(
+	"res://data/customer_behaviors/customer_behavior_catalog.tres"
+)
 
 @export var customer_move_speed: float = 240.0
 
@@ -21,25 +46,59 @@ var _waiting_customer_ids: Array[int] = []
 var _waiting_customers_by_id: Dictionary = {}
 var _next_customer_id: int = 1
 var _busy: bool = false
+var _behavior_catalog: CustomerBehaviorCatalog = DEFAULT_BEHAVIOR_CATALOG
+var _behavior_rng := RandomNumberGenerator.new()
+var _pending_abandonments: Dictionary = {}
+var _processing_abandonments: bool = false
 
 
 func _ready() -> void:
 	y_sort_enabled = true
+	_behavior_rng.randomize()
+	queue_idle.connect(_on_queue_idle)
 
 
 # Configuration
-func setup(customer_path: Node2D) -> bool:
+func setup(customer_path: Node2D, report_errors: bool = true) -> bool:
 	if not is_instance_valid(customer_path):
 		return false
+	if _behavior_catalog == null or not _behavior_catalog.is_valid():
+		push_error("Customer behavior catalog is invalid.")
+		return false
 
-	for slot in range(1, MAX_CAPACITY + 1):
-		var marker_path: String = "WaitingSlots/WaitingSlot%d" % slot
-		if customer_path.get_node_or_null(marker_path) == null:
-			push_error("Missing customer waiting marker: %s" % marker_path)
+	for marker_path in REQUIRED_MARKER_PATHS:
+		var marker: Marker2D = (
+			customer_path.get_node_or_null(marker_path)
+			as Marker2D
+		)
+		if marker == null:
+			if report_errors:
+				push_error("Missing or invalid customer path marker: %s" % marker_path)
 			return false
 
 	_customer_path = customer_path
 	return true
+
+
+func setup_behavior_catalog(
+	catalog: CustomerBehaviorCatalog,
+	seed_value: int = 0
+) -> bool:
+	if catalog == null or not catalog.is_valid():
+		return false
+	if _busy or not _customers.is_empty() or not _waiting_customer_ids.is_empty():
+		return false
+
+	_behavior_catalog = catalog
+	if seed_value == 0:
+		_behavior_rng.randomize()
+	else:
+		_behavior_rng.seed = seed_value
+	return true
+
+
+func get_behavior_catalog() -> CustomerBehaviorCatalog:
+	return _behavior_catalog
 
 
 # Public queries
@@ -126,6 +185,18 @@ func add_customer() -> bool:
 	customer.initialize(_next_customer_id)
 	customer.move_speed = customer_move_speed
 
+	var selected_profile: CustomerBehaviorProfile = (
+		_behavior_catalog.choose_profile(_behavior_rng)
+	)
+	if selected_profile == null or not customer.configure_behavior_profile(selected_profile):
+		customer.queue_free()
+		_busy = false
+		queue_changed.emit(get_customer_count())
+		queue_idle.emit()
+		push_error("Customer behavior catalog could not assign a valid profile.")
+		return false
+
+	customer.patience_expired.connect(_on_customer_patience_expired)
 	add_child(customer)
 
 	customer.global_position = _get_marker_position(
@@ -147,6 +218,11 @@ func add_customer() -> bool:
 	_customers.append(customer)
 	_next_customer_id += 1
 
+	customer_spawned.emit(
+		customer.get_customer_id(),
+		customer.get_behavior_id(),
+		customer.get_patience_seconds()
+	)
 	queue_changed.emit(get_customer_count())
 
 	await customer.route_completed
@@ -379,6 +455,113 @@ func _reposition_waiting_customers() -> void:
 	for customer in moving_customers:
 		if customer.is_walking():
 			await customer.route_completed
+
+
+# --------------------------------------------------
+# Customer patience and queue abandonment
+# --------------------------------------------------
+
+func _on_customer_patience_expired(customer_id: int) -> void:
+	if customer_id <= 0:
+		return
+	_pending_abandonments[customer_id] = true
+	if not _busy and not _processing_abandonments:
+		call_deferred("_process_pending_abandonments")
+
+
+func _on_queue_idle() -> void:
+	if _pending_abandonments.is_empty():
+		return
+	if _busy or _processing_abandonments:
+		return
+	call_deferred("_process_pending_abandonments")
+
+
+func _process_pending_abandonments() -> void:
+	if _busy or _processing_abandonments:
+		return
+
+	# Keep the queue lock for the entire batch. Other queue operations wait
+	# until every already-expired customer has left and queue positions settle.
+	_processing_abandonments = true
+	_busy = true
+	var queue_changed_during_batch: bool = false
+	var abandoned_notifications: Array[Dictionary] = []
+
+	while not _pending_abandonments.is_empty():
+		var customer_id: int = int(_pending_abandonments.keys()[0])
+		_pending_abandonments.erase(customer_id)
+
+		var customer_index: int = _find_queue_customer_index(customer_id)
+		if customer_index < 0:
+			continue
+
+		var abandoning_customer: CustomerNPC = _customers[customer_index]
+		if not is_instance_valid(abandoning_customer):
+			_customers.remove_at(customer_index)
+			queue_changed_during_batch = true
+			continue
+		if abandoning_customer.get_state() != CustomerNPC.State.QUEUEING:
+			continue
+
+		var exit_route: PackedVector2Array = _build_exit_route()
+		if exit_route.is_empty():
+			push_error("Customer abandonment could not build an exit route.")
+			continue
+
+		var behavior_id: String = abandoning_customer.get_behavior_id()
+		if not abandoning_customer.abandon_queue(exit_route):
+			continue
+
+		_customers.remove_at(customer_index)
+		queue_changed_during_batch = true
+
+		var repositioning_customers: Array[CustomerNPC] = []
+		for index in range(customer_index, _customers.size()):
+			var following_customer: CustomerNPC = _customers[index]
+			if not is_instance_valid(following_customer):
+				continue
+			var target_position: Vector2 = _get_queue_slot_position(index + 1)
+			if following_customer.global_position.distance_to(target_position) < 0.1:
+				continue
+			var reposition_route := PackedVector2Array([target_position])
+			if following_customer.walk_to_queue(reposition_route):
+				repositioning_customers.append(following_customer)
+			else:
+				push_error("Queue could not reposition a customer after abandonment.")
+
+		queue_changed.emit(get_customer_count())
+		if abandoning_customer.is_walking():
+			await abandoning_customer.route_completed
+		for following_customer in repositioning_customers:
+			if is_instance_valid(following_customer) and following_customer.is_walking():
+				await following_customer.route_completed
+
+		abandoning_customer.hide()
+		abandoning_customer.queue_free()
+		abandoned_notifications.append({
+			"customer_id": customer_id,
+			"behavior_id": behavior_id
+		})
+
+	_processing_abandonments = false
+	_busy = false
+	if queue_changed_during_batch:
+		queue_changed.emit(get_customer_count())
+	for abandoned_event in abandoned_notifications:
+		customer_abandoned.emit(
+			int(abandoned_event["customer_id"]),
+			str(abandoned_event["behavior_id"])
+		)
+	queue_idle.emit()
+
+
+func _find_queue_customer_index(customer_id: int) -> int:
+	for index in range(_customers.size()):
+		var customer: CustomerNPC = _customers[index]
+		if is_instance_valid(customer) and customer.get_customer_id() == customer_id:
+			return index
+	return -1
 
 
 # --------------------------------------------------

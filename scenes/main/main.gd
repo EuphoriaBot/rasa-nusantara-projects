@@ -486,6 +486,12 @@ func _ready() -> void:
 	_customer_system.sale_completed.connect(
 		_on_sale_completed
 	)
+	_customer_system.customer_spawned.connect(
+		_on_customer_spawned
+	)
+	_customer_system.customer_abandoned.connect(
+		_on_customer_abandoned
+	)
 
 	# Initialize visual customer queue
 	var queue_configured: bool = (
@@ -1569,6 +1575,27 @@ func _initialize_restaurant_reputation_system() -> bool:
 	return true
 
 
+func _on_customer_spawned(
+	customer_id: int,
+	behavior_id: String,
+	patience_seconds: float
+) -> void:
+	if OS.is_debug_build():
+		print(
+			"[CUSTOMER] Spawned | Customer ", customer_id,
+			" | Behavior ", behavior_id,
+			" | Patience ", snappedf(patience_seconds, 0.1), "s"
+		)
+
+
+func _on_customer_abandoned(customer_id: int, behavior_id: String) -> void:
+	if OS.is_debug_build():
+		print(
+			"[CUSTOMER] Abandoned queue | Customer ", customer_id,
+			" | Behavior ", behavior_id
+		)
+
+
 func _on_customer_satisfaction_calculated(result: Dictionary) -> void:
 	if not OS.is_debug_build():
 		return
@@ -1820,11 +1847,13 @@ func _initialize_customer_order_flow() -> bool:
 
 func _on_customer_order_generated(order: Dictionary) -> void:
 	print(
-		"[ORDER] Customer %d ordered %s | Rp %d | %.2f seconds" % [
+		"[ORDER] Customer %d (%s) ordered %s | Rp %d | %.2f seconds | preference applied: %s" % [
 			int(order.get("customer_id", -1)),
+			str(order.get("customer_behavior_id", "normal")),
 			str(order.get("product_name", "Unknown")),
 			int(order.get("sale_price", 0)),
-			float(order.get("cooking_duration", 0.0))
+			float(order.get("cooking_duration", 0.0)),
+			"yes" if bool(order.get("preference_applied", false)) else "no"
 		]
 	)
 

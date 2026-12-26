@@ -4,6 +4,7 @@ extends Node2D
 
 # Signals
 signal route_completed
+signal patience_expired(customer_id: int)
 
 # Customer states
 enum State {
@@ -34,6 +35,7 @@ var move_speed: float = 240.0
 # Runtime state
 var _customer_id: int = 1
 var _current_state: State = State.SPAWNING
+var _behavior_profile: CustomerBehaviorProfile
 
 # Movement state
 var _waypoints: PackedVector2Array = PackedVector2Array()
@@ -43,9 +45,12 @@ var _waypoint_index: int = 0
 @onready var _shirt: Polygon2D = $Visual/Shirt
 @onready var _motion_visual: CustomerMotionVisual = $Visual
 @onready var _order_feedback: CustomerOrderFeedback = $OrderFeedback
+@onready var _patience_timer: Timer = $PatienceTimer
 
 
 func _ready() -> void:
+	_patience_timer.one_shot = true
+	_patience_timer.timeout.connect(_on_patience_timer_timeout)
 	_apply_appearance()
 	set_process(false)
 
@@ -68,6 +73,47 @@ func initialize(customer_id: int) -> void:
 
 func get_customer_id() -> int:
 	return _customer_id
+
+
+func configure_behavior_profile(profile: CustomerBehaviorProfile) -> bool:
+	if profile == null or not profile.is_valid():
+		return false
+	if _current_state != State.SPAWNING:
+		return false
+	_behavior_profile = profile
+	if is_node_ready():
+		_apply_appearance()
+	return true
+
+
+func get_behavior_id() -> String:
+	if _behavior_profile == null:
+		return "normal"
+	return _behavior_profile.behavior_id
+
+
+func get_behavior_display_name() -> String:
+	if _behavior_profile == null:
+		return "Pelanggan Normal"
+	return _behavior_profile.display_name
+
+
+func get_patience_seconds() -> float:
+	if _behavior_profile == null:
+		return 45.0
+	return _behavior_profile.patience_seconds
+
+
+func get_patience_time_left() -> float:
+	if not is_instance_valid(_patience_timer) or _patience_timer.is_stopped():
+		return 0.0
+	return _patience_timer.time_left
+
+
+func get_order_preferences() -> Dictionary:
+	if _behavior_profile == null:
+		return {}
+	return _behavior_profile.get_order_preferences()
 
 
 func set_order_icon(icon: Texture2D) -> void:
@@ -113,12 +159,26 @@ func walk_to_queue(points: PackedVector2Array) -> bool:
 
 # Internal operations
 func _apply_appearance() -> void:
+	if _behavior_profile != null:
+		_shirt.color = _behavior_profile.shirt_color
+		return
+
 	var color_index: int = (
 		(_customer_id - 1) % SHIRT_COLORS.size()
 	)
-
 	_shirt.color = SHIRT_COLORS[color_index]
 
+
+
+func _start_patience_timer_if_needed() -> void:
+	if _behavior_profile == null or not _patience_timer.is_stopped():
+		return
+	_patience_timer.start(_behavior_profile.patience_seconds)
+
+
+func _on_patience_timer_timeout() -> void:
+	if _current_state in [State.QUEUEING, State.WALKING_TO_QUEUE]:
+		patience_expired.emit(_customer_id)
 
 
 func _update_movement(delta: float) -> void:
@@ -190,6 +250,7 @@ func _finish_route() -> void:
 		)
 	else:
 		_current_state = State.QUEUEING
+		_start_patience_timer_if_needed()
 
 		_order_feedback.set_feedback(
 			CustomerOrderFeedback.Feedback.WAITING
@@ -208,6 +269,8 @@ func begin_order() -> bool:
 		return false
 
 	_current_state = State.ORDERING
+	if not _patience_timer.is_stopped():
+		_patience_timer.paused = true
 
 	_order_feedback.set_feedback(
 		CustomerOrderFeedback.Feedback.ORDER
@@ -221,6 +284,8 @@ func cancel_order() -> bool:
 		return false
 
 	_current_state = State.QUEUEING
+	if not _patience_timer.is_stopped():
+		_patience_timer.paused = false
 	_order_feedback.set_product_icon(null)
 
 	_order_feedback.set_feedback(
@@ -244,6 +309,7 @@ func move_to_waiting_area(points: PackedVector2Array) -> bool:
 	]:
 		return false
 
+	_patience_timer.stop()
 	_waypoints = points.duplicate()
 	_waypoint_index = 0
 	_current_state = State.WALKING_TO_WAITING_AREA
@@ -258,12 +324,28 @@ func mark_served() -> bool:
 	if _current_state not in [State.ORDERING, State.WAITING_FOR_FOOD]:
 		return false
 
+	_patience_timer.stop()
 	_current_state = State.SERVED
 
 	_order_feedback.set_feedback(
 		CustomerOrderFeedback.Feedback.SUCCESS
 	)
 
+	return true
+
+
+func abandon_queue(points: PackedVector2Array) -> bool:
+	if not is_node_ready() or points.is_empty():
+		return false
+	if _current_state != State.QUEUEING:
+		return false
+
+	_patience_timer.stop()
+	_waypoints = points.duplicate()
+	_waypoint_index = 0
+	_current_state = State.LEAVING
+	_order_feedback.set_feedback(CustomerOrderFeedback.Feedback.NONE)
+	set_process(true)
 	return true
 
 
@@ -277,6 +359,7 @@ func walk_to_exit(points: PackedVector2Array) -> bool:
 	if _current_state != State.SERVED:
 		return false
 
+	_patience_timer.stop()
 	_waypoints = points.duplicate()
 	_waypoint_index = 0
 

@@ -108,7 +108,8 @@ func get_available_product_ids(
 
 func generate_order(
 	customer_id: int = -1,
-	allowed_station_ids: Array[String] = []
+	allowed_station_ids: Array[String] = [],
+	preferences: Dictionary = {}
 ) -> Dictionary:
 
 	if not _initialized:
@@ -127,12 +128,24 @@ func generate_order(
 		)
 		return {}
 
+	var preferred_candidates: Array[ProductData] = (
+		_get_preferred_products(candidates, preferences)
+	)
+	var preference_strength: float = _get_preference_strength(preferences)
+	var preference_applied: bool = (
+		not preferred_candidates.is_empty()
+		and preference_strength > 0.0
+		and _rng.randf() <= preference_strength
+	)
+	var selection_pool: Array[ProductData] = (
+		preferred_candidates if preference_applied else candidates
+	)
 	var selected_index: int = _rng.randi_range(
 		0,
-		candidates.size() - 1
+		selection_pool.size() - 1
 	)
 
-	var product: ProductData = candidates[selected_index]
+	var product: ProductData = selection_pool[selected_index]
 	if product == null:
 		order_generation_failed.emit(
 			REASON_NO_AVAILABLE_PRODUCTS
@@ -151,6 +164,8 @@ func generate_order(
 		"cooking_duration": product.base_cooking_duration,
 		"production_station_id": product.production_station_id,
 		"product_icon": product.icon,
+		"customer_behavior_id": str(preferences.get("customer_behavior_id", "normal")),
+		"preference_applied": preference_applied,
 		"status": OrderStatus.WAITING
 	}
 
@@ -160,6 +175,54 @@ func generate_order(
 	return order
 
 
+
+
+func _get_preference_strength(preferences: Dictionary) -> float:
+	var value: Variant = preferences.get("preference_strength", 0.0)
+	if typeof(value) not in [TYPE_INT, TYPE_FLOAT]:
+		return 0.0
+	var strength: float = float(value)
+	if not is_finite(strength):
+		return 0.0
+	return clampf(strength, 0.0, 1.0)
+
+
+func _get_preferred_products(
+	candidates: Array[ProductData],
+	preferences: Dictionary
+) -> Array[ProductData]:
+	var result: Array[ProductData] = []
+	if preferences.is_empty():
+		return result
+
+	var categories_value: Variant = preferences.get("preferred_categories", [])
+	var dish_types_value: Variant = preferences.get("preferred_dish_types", [])
+	var regions_value: Variant = preferences.get("preferred_regions", [])
+	if typeof(categories_value) != TYPE_ARRAY:
+		return result
+	if typeof(dish_types_value) != TYPE_ARRAY:
+		return result
+	if typeof(regions_value) != TYPE_ARRAY:
+		return result
+
+	var categories: Array = categories_value
+	var dish_types: Array = dish_types_value
+	var regions: Array = regions_value
+	if categories.is_empty() and dish_types.is_empty() and regions.is_empty():
+		return result
+
+	for product in candidates:
+		if product == null:
+			continue
+		if not categories.is_empty() and not categories.has(product.category):
+			continue
+		if not dish_types.is_empty() and not dish_types.has(product.dish_type):
+			continue
+		if not regions.is_empty() and not regions.has(product.region):
+			continue
+		result.append(product)
+
+	return result
 
 
 func _get_orderable_products_for_stations(

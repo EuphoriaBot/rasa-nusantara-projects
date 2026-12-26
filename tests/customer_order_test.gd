@@ -218,6 +218,43 @@ func _ready() -> void:
 
 	print("[PASS] Customer ID preservation")
 
+	# Test: a 100% food preference must choose an eligible food product.
+	var unrestricted_stations: Array[String] = []
+	var food_preference: Dictionary = {
+		"customer_behavior_id": "food_enthusiast",
+		"preferred_categories": ["food"],
+		"preferred_dish_types": ["main_course", "soup", "snack"],
+		"preferred_regions": [],
+		"preference_strength": 1.0
+	}
+	var preferred_order: Dictionary = order_system.generate_order(
+		5555,
+		unrestricted_stations,
+		food_preference
+	)
+	assert(not preferred_order.is_empty())
+	assert(str(preferred_order["product_id"]) == "nasi_goreng")
+	assert(bool(preferred_order["preference_applied"]))
+	assert(str(preferred_order["customer_behavior_id"]) == "food_enthusiast")
+	print("[PASS] Food preference selects a matching active menu product")
+
+	# An unmatched preference must safely fall back to the eligible menu.
+	var unmatched_preference: Dictionary = {
+		"preferred_categories": ["food"],
+		"preferred_dish_types": ["snack"],
+		"preferred_regions": ["Region-That-Does-Not-Exist"],
+		"preference_strength": 1.0
+	}
+	var fallback_order: Dictionary = order_system.generate_order(
+		5556,
+		unrestricted_stations,
+		unmatched_preference
+	)
+	assert(not fallback_order.is_empty())
+	assert(available_ids.has(str(fallback_order["product_id"])))
+	assert(not bool(fallback_order["preference_applied"]))
+	print("[PASS] Unmatched food preferences fall back to the active menu")
+
 	# Test 12: Deactivated product exclusion.
 	assert(menu_system.deactivate_product("es_jeruk"))
 

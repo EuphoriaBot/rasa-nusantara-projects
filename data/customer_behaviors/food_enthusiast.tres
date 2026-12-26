@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CustomerBehaviorProfile" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/customer_behavior_profile.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+behavior_id = "food_enthusiast"
+display_name = "Pecinta Kuliner"
+patience_seconds = 40.0
+spawn_weight = 15
+preferred_categories = Array[String](["food"])
+preferred_dish_types = Array[String](["main_course", "soup", "snack"])
+preferred_regions = Array[String]([])
+preference_strength = 0.85
+shirt_color = Color(0.7490196078, 0.6431372549, 0.3725490196, 1.0)

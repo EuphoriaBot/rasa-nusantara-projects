@@ -9,6 +9,8 @@ signal customer_order_registered(customer_id: int, order: Dictionary)
 signal customer_order_status_changed(customer_id: int, order: Dictionary)
 signal customer_order_removed(customer_id: int, session_id: String, order_id: int)
 signal customer_order_accepted(customer_id: int, order: Dictionary)
+signal customer_spawned(customer_id: int, behavior_id: String, patience_seconds: float)
+signal customer_abandoned(customer_id: int, behavior_id: String)
 
 # Dependencies
 const SalesSystem = preload(
@@ -370,6 +372,11 @@ func setup_visual_queue(
 
 	_visual_queue = queue_controller
 
+	if not _visual_queue.customer_spawned.is_connected(_on_visual_customer_spawned):
+		_visual_queue.customer_spawned.connect(_on_visual_customer_spawned)
+	if not _visual_queue.customer_abandoned.is_connected(_on_visual_customer_abandoned):
+		_visual_queue.customer_abandoned.connect(_on_visual_customer_abandoned)
+
 	_visual_queue.queue_changed.connect(
 		_on_visual_queue_changed
 	)
@@ -379,6 +386,10 @@ func setup_visual_queue(
 		_visual_queue.queue_changed.disconnect(
 			_on_visual_queue_changed
 		)
+		if _visual_queue.customer_spawned.is_connected(_on_visual_customer_spawned):
+			_visual_queue.customer_spawned.disconnect(_on_visual_customer_spawned)
+		if _visual_queue.customer_abandoned.is_connected(_on_visual_customer_abandoned):
+			_visual_queue.customer_abandoned.disconnect(_on_visual_customer_abandoned)
 		_visual_queue = null
 		return false
 
@@ -500,8 +511,11 @@ func try_begin_service() -> bool:
 	if customer_id <= 0:
 		customer_id = _next_virtual_customer_id
 
-	var generated_order: Dictionary = (
-		_order_system.generate_order(customer_id)
+	var unrestricted_station_ids: Array[String] = []
+	var generated_order: Dictionary = _order_system.generate_order(
+		customer_id,
+		unrestricted_station_ids,
+		_get_customer_order_preferences(customer_id)
 	)
 
 	if generated_order.is_empty():
@@ -576,7 +590,8 @@ func try_accept_next_customer_order(
 
 	var generated_order: Dictionary = _order_system.generate_order(
 		customer_id,
-		allowed_station_ids
+		allowed_station_ids,
+		customer.get_order_preferences()
 	)
 	if generated_order.is_empty():
 		_visual_queue.cancel_service()
@@ -811,6 +826,35 @@ func _complete_visual_service() -> void:
 # --------------------------------------------------
 # Signal handlers
 # --------------------------------------------------
+
+func _get_customer_order_preferences(customer_id: int) -> Dictionary:
+	if not is_visual_mode() or customer_id <= 0:
+		return {}
+
+	var front_customer: CustomerNPC = _visual_queue.get_front_customer()
+	if is_instance_valid(front_customer) and front_customer.get_customer_id() == customer_id:
+		return front_customer.get_order_preferences()
+
+	var waiting_customer: CustomerNPC = _visual_queue.get_waiting_customer(customer_id)
+	if is_instance_valid(waiting_customer):
+		return waiting_customer.get_order_preferences()
+	return {}
+
+
+func _on_visual_customer_spawned(
+	customer_id: int,
+	behavior_id: String,
+	patience_seconds: float
+) -> void:
+	customer_spawned.emit(customer_id, behavior_id, patience_seconds)
+
+
+func _on_visual_customer_abandoned(
+	customer_id: int,
+	behavior_id: String
+) -> void:
+	customer_abandoned.emit(customer_id, behavior_id)
+
 
 func _on_arrival_timer_timeout() -> void:
 	try_add_customer()

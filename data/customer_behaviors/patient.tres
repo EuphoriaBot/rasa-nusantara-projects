@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CustomerBehaviorProfile" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/customer_behavior_profile.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+behavior_id = "patient"
+display_name = "Pelanggan Sabar"
+patience_seconds = 75.0
+spawn_weight = 20
+preferred_categories = Array[String]([])
+preferred_dish_types = Array[String]([])
+preferred_regions = Array[String]([])
+preference_strength = 0.0
+shirt_color = Color(0.5176470588, 0.6627450980, 0.5490196078, 1.0)

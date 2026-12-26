@@ -67,3 +67,6 @@ polygon = PackedVector2Array(-4, -57, 4, -57, 4, -54, -4, -54)
 [node name="OrderFeedback" type="Node2D" parent="." unique_id=348584554]
 position = Vector2(0, -105)
 script = ExtResource("3_8c3us")
+
+[node name="PatienceTimer" type="Timer" parent="."]
+one_shot = true

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CustomerBehaviorProfile" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/customer_behavior_profile.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+behavior_id = "impatient"
+display_name = "Pelanggan Tidak Sabar"
+patience_seconds = 30.0
+spawn_weight = 15
+preferred_categories = Array[String]([])
+preferred_dish_types = Array[String]([])
+preferred_regions = Array[String]([])
+preference_strength = 0.0
+shirt_color = Color(0.7607843137, 0.4901960784, 0.3450980392, 1.0)
