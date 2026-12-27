@@ -76,6 +76,11 @@ const GRILL_STATION_VISUAL_SCENE: PackedScene = preload(
 # Gameplay dependencies
 @onready var _business_environment_root: Node2D = $World/Environment
 @onready var _restaurant_expansion_root: Node2D = $World/ExpansionRoot
+@onready var _expansion_grid_renderer: RestaurantExpansionGridRenderer = (
+	$World/ExpansionRoot/ExpansionGridRenderer
+)
+@onready var _camera_controller: RestaurantCameraController = $World/Camera2D
+@onready var _expansion_button: Button = $UI/ExpansionButton
 @onready var _food_cart: FoodCart = $World/CartSpawn/FoodCart
 @onready var _cooking_system: CookingSystem = $CookingSystem
 @onready var _upgrade_system: UpgradeSystem = $UpgradeSystem
@@ -132,7 +137,7 @@ var _business_visual_stage_controller
 var _restaurant_layout_system
 var _restaurant_layout_occupancy_system
 var _restaurant_layout_synchronization_system
-var _restaurant_expansion_system: Node
+var _restaurant_expansion_system: RestaurantExpansionSystem
 var _furniture_placement_system: FurniturePlacementSystem
 var _furniture_inventory_system: FurnitureInventorySystem
 var _furniture_purchase_system: FurniturePurchaseSystem
@@ -574,6 +579,9 @@ func _ready() -> void:
 		_on_offline_claim_requested
 	)
 
+	_expansion_button.pressed.connect(_on_expansion_button_pressed)
+	_configure_expansion_button_style()
+
 	_connect_furniture_input_gate_signals()
 	_refresh_furniture_placement_input_state()
 	_show_pending_offline_reward()
@@ -946,7 +954,7 @@ func _initialize_restaurant_expansion_system() -> bool:
 	if not is_instance_valid(_restaurant_expansion_root):
 		return false
 
-	_restaurant_expansion_system = RESTAURANT_EXPANSION_SYSTEM_SCRIPT.new()
+	_restaurant_expansion_system = RESTAURANT_EXPANSION_SYSTEM_SCRIPT.new() as RestaurantExpansionSystem
 	_restaurant_expansion_system.name = "RestaurantExpansionSystem"
 	add_child(_restaurant_expansion_system)
 
@@ -961,6 +969,13 @@ func _initialize_restaurant_expansion_system() -> bool:
 		push_error("Failed to initialize RestaurantExpansionSystem.")
 		_restaurant_expansion_system.queue_free()
 		_restaurant_expansion_system = null
+		return false
+
+	if not _expansion_grid_renderer.setup(_restaurant_expansion_system):
+		push_error("Failed to initialize RestaurantExpansionGridRenderer.")
+		return false
+	if not _camera_controller.setup(_restaurant_expansion_system):
+		push_error("Failed to initialize RestaurantCameraController.")
 		return false
 
 	var chunk_size: Vector2i = _restaurant_expansion_system.call(
@@ -1278,6 +1293,10 @@ func _is_furniture_placement_blocked_by_ui() -> bool:
 
 
 func _refresh_furniture_placement_input_state() -> void:
+	if is_instance_valid(_camera_controller):
+		_camera_controller.set_navigation_enabled(
+			not _is_furniture_placement_blocked_by_ui()
+		)
 	if not is_instance_valid(_furniture_placement_interaction):
 		return
 	var input_enabled: bool = (
@@ -1710,6 +1729,76 @@ func _initialize_customer_analytics_panel() -> bool:
 	_configure_customer_analytics_button_style()
 	print("[UI] Customer experience and analytics panel initialized.")
 	return true
+
+
+func _on_expansion_button_pressed() -> void:
+	if _is_furniture_gameplay_suspended():
+		return
+	if not is_instance_valid(_expansion_grid_renderer):
+		return
+
+	var enable_grid: bool = not _expansion_grid_renderer.is_grid_visible()
+	if enable_grid:
+		if is_instance_valid(_employee_recruitment_panel) and _employee_recruitment_panel.visible:
+			_employee_recruitment_panel.hide()
+		if is_instance_valid(_production_station_panel) and _production_station_panel.visible:
+			_production_station_panel.close_panel()
+		if is_instance_valid(_menu_management_panel) and _menu_management_panel.visible:
+			_menu_management_panel.close_panel()
+		if is_instance_valid(_business_upgrade_panel) and _business_upgrade_panel.visible:
+			_business_upgrade_panel.close_panel()
+		if is_instance_valid(_furniture_store_panel) and _furniture_store_panel.visible:
+			_furniture_store_panel.close_panel()
+		if is_instance_valid(_furniture_management_panel) and _furniture_management_panel.visible:
+			_furniture_management_panel.close_panel()
+		if is_instance_valid(_customer_analytics_panel) and _customer_analytics_panel.visible:
+			_customer_analytics_panel.close_panel()
+		if is_instance_valid(_upgrade_panel) and _upgrade_panel.visible:
+			_upgrade_panel.hide()
+		cancel_furniture_placement()
+
+	_expansion_grid_renderer.set_grid_visible(enable_grid)
+	_camera_controller.set_expansion_navigation_mode(enable_grid)
+	_expansion_button.text = "TUTUP LAHAN" if enable_grid else "LAHAN"
+	_refresh_furniture_placement_input_state()
+	print(
+		"[EXPANSION] Grid visualization ",
+		"enabled." if enable_grid else "disabled.",
+		" Camera controls: middle mouse drag / mouse wheel zoom."
+	)
+
+
+func _configure_expansion_button_style() -> void:
+	_expansion_button.custom_minimum_size = Vector2(140.0, 36.0)
+	_expansion_button.focus_mode = Control.FOCUS_NONE
+	_expansion_button.text = "LAHAN"
+	_expansion_button.tooltip_text = (
+		"Tampilkan grid properti. Middle mouse: geser kamera. "
+		+ "Scroll wheel: zoom."
+	)
+	_expansion_button.add_theme_font_size_override("font_size", 12)
+
+	var normal_style := StyleBoxFlat.new()
+	normal_style.bg_color = Color("#667B4D")
+	normal_style.border_color = Color("#D6B477")
+	normal_style.set_border_width_all(2)
+	normal_style.set_corner_radius_all(0)
+	normal_style.content_margin_left = 8.0
+	normal_style.content_margin_right = 8.0
+	normal_style.content_margin_top = 5.0
+	normal_style.content_margin_bottom = 5.0
+
+	var hover_style := normal_style.duplicate() as StyleBoxFlat
+	hover_style.bg_color = Color("#788D5C")
+	hover_style.border_color = Color("#E8CB8D")
+	var pressed_style := normal_style.duplicate() as StyleBoxFlat
+	pressed_style.bg_color = Color("#493023")
+
+	_expansion_button.add_theme_stylebox_override("normal", normal_style)
+	_expansion_button.add_theme_stylebox_override("hover", hover_style)
+	_expansion_button.add_theme_stylebox_override("pressed", pressed_style)
+	_expansion_button.add_theme_color_override("font_color", Color("#F1E2BF"))
+	_expansion_button.add_theme_color_override("font_hover_color", Color("#FFF1CD"))
 
 
 func _on_customer_analytics_button_pressed() -> void:

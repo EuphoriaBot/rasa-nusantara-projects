@@ -92,6 +92,54 @@ func get_core_bounds_local() -> Rect2:
 	return _grid_data.get_core_bounds_local()
 
 
+func get_property_world_bounds(preview_margin_chunks: int = 0) -> Rect2:
+	if not _initialized or _grid_data == null or not is_instance_valid(_property_root):
+		return Rect2()
+	if preview_margin_chunks < 0 or preview_margin_chunks > 4:
+		return Rect2()
+
+	var core_rect: Rect2i = _grid_data.get_core_chunk_rect()
+	var min_x: int = core_rect.position.x
+	var min_y: int = core_rect.position.y
+	var max_x: int = core_rect.position.x + core_rect.size.x - 1
+	var max_y: int = core_rect.position.y + core_rect.size.y - 1
+
+	for record in get_owned_expansion_chunks():
+		var coordinate := Vector2i(
+			int(record.get("chunk_x", 0)),
+			int(record.get("chunk_y", 0))
+		)
+		min_x = mini(min_x, coordinate.x)
+		min_y = mini(min_y, coordinate.y)
+		max_x = maxi(max_x, coordinate.x)
+		max_y = maxi(max_y, coordinate.y)
+
+	min_x -= preview_margin_chunks
+	min_y -= preview_margin_chunks
+	max_x += preview_margin_chunks
+	max_y += preview_margin_chunks
+
+	var first_local: Vector2 = _grid_data.get_chunk_local_origin(Vector2i(min_x, min_y))
+	var last_rect: Rect2 = _grid_data.get_chunk_local_rect(Vector2i(max_x, max_y))
+	var local_rect := Rect2(first_local, last_rect.end - first_local)
+	var local_corners: Array[Vector2] = [
+		local_rect.position,
+		Vector2(local_rect.end.x, local_rect.position.y),
+		local_rect.end,
+		Vector2(local_rect.position.x, local_rect.end.y)
+	]
+	var first_world: Vector2 = _property_root.to_global(local_corners[0])
+	var min_world: Vector2 = first_world
+	var max_world: Vector2 = first_world
+	for index in range(1, local_corners.size()):
+		var world_corner: Vector2 = _property_root.to_global(local_corners[index])
+		min_world.x = minf(min_world.x, world_corner.x)
+		min_world.y = minf(min_world.y, world_corner.y)
+		max_world.x = maxf(max_world.x, world_corner.x)
+		max_world.y = maxf(max_world.y, world_corner.y)
+	return Rect2(min_world, max_world - min_world)
+
+
 func is_core_chunk(chunk_coordinate: Vector2i) -> bool:
 	if not _initialized:
 		return false
