@@ -29,6 +29,8 @@ func _ready() -> void:
 	assert(data["restaurant_reputation"]["recent_scores"].is_empty())
 	assert(data["restaurant_reputation"]["total_reviews"] == 0)
 	assert(data["restaurant_reputation"]["processed_order_keys"].is_empty())
+	assert(data["restaurant_expansion"]["version"] == 1)
+	assert(data["restaurant_expansion"]["records"].is_empty())
 
 	print("[PASS] Default progression values")
 
@@ -256,5 +258,19 @@ func _ready() -> void:
 	reputation_save["restaurant_reputation"]["processed_order_keys"] = ["session:1", "session:1"]
 	assert(not SaveData.is_valid(reputation_save))
 	print("[PASS] Restaurant reputation persistence validation")
+
+	var expansion_save: Dictionary = SaveData.create_default()
+	expansion_save["restaurant_expansion"]["records"] = [{
+		"chunk_id": "expansion_p4_p0",
+		"chunk_x": 4,
+		"chunk_y": 0,
+		"chunk_type": "garden",
+		"purchase_cost": 200000
+	}]
+	var expansion_json: String = JSON.stringify(expansion_save)
+	var expansion_round_trip: Variant = JSON.parse_string(expansion_json)
+	assert(SaveData.is_valid(expansion_round_trip))
+	assert(int(expansion_round_trip["restaurant_expansion"]["records"][0]["purchase_cost"]) == 200000)
+	print("[PASS] Restaurant expansion ownership validates after JSON serialization round trip")
 
 	print("[SUCCESS] All SaveData tests passed!")

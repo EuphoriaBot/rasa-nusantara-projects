@@ -9,7 +9,8 @@ const FURNITURE_PLACEMENT_SCHEMA_VERSION: int = 4
 const PRODUCTION_STATION_SCHEMA_VERSION: int = 5
 const EMPLOYEE_STATION_ASSIGNMENT_SCHEMA_VERSION: int = 6
 const RESTAURANT_REPUTATION_SCHEMA_VERSION: int = 7
-const SCHEMA_VERSION: int = RESTAURANT_REPUTATION_SCHEMA_VERSION
+const RESTAURANT_EXPANSION_SCHEMA_VERSION: int = 8
+const SCHEMA_VERSION: int = RESTAURANT_EXPANSION_SCHEMA_VERSION
 
 # Maximum safe integer for JSON serialization.
 const MAX_SAFE_INTEGER: int = 9007199254740991
@@ -21,6 +22,15 @@ const MAX_FURNITURE_GRID_COORDINATE: int = 100000
 const MAX_STATION_IDS: int = 1000
 const MAX_REPUTATION_RECENT_SCORES: int = 20
 const MAX_REPUTATION_PROCESSED_ORDERS: int = 100
+const MAX_RESTAURANT_EXPANSION_CHUNKS: int = 128
+const MAX_EXPANSION_CHUNK_COORDINATE: int = 1024
+const EXPANSION_CORE_ORIGIN: Vector2i = Vector2i.ZERO
+const EXPANSION_CORE_DIMENSIONS: Vector2i = Vector2i(4, 2)
+const EXPANSION_SNAPSHOT_VERSION: int = 1
+const SUPPORTED_EXPANSION_CHUNK_TYPES: Array[String] = [
+	"dining_area", "kitchen", "regional_pavilion", "garden",
+	"warehouse", "parking", "service_area", "decorative_area"
+]
 
 
 # Create a new game save structure.
@@ -71,6 +81,13 @@ static func create_default() -> Dictionary:
 			"recent_scores": [],
 			"total_reviews": 0,
 			"processed_order_keys": []
+		},
+
+		# Purchased property chunks are persisted independently from the replaceable
+		# Level 1-5 visual stage. A new property starts with its 4x2 core only.
+		"restaurant_expansion": {
+			"version": EXPANSION_SNAPSHOT_VERSION,
+			"records": []
 		}
 	}
 
@@ -123,6 +140,12 @@ static func validate(data: Variant) -> String:
 	)
 	if not reputation_error.is_empty():
 		return reputation_error
+
+	var expansion_error: String = _validate_restaurant_expansion(
+		snapshot.get("restaurant_expansion")
+	)
+	if not expansion_error.is_empty():
+		return expansion_error
 
 	return ""
 
@@ -357,6 +380,46 @@ static func migrate(data: Variant) -> Dictionary:
 		snapshot["schema_version"] = RESTAURANT_REPUTATION_SCHEMA_VERSION
 		numeric_version = RESTAURANT_REPUTATION_SCHEMA_VERSION
 
+	# Version 7 -> 8: add persistent ownership for purchased property chunks.
+	# Existing properties keep their original 4x2 core and receive no free land.
+	if numeric_version == RESTAURANT_REPUTATION_SCHEMA_VERSION:
+		var v7_core_error: String = _validate_core(
+			snapshot,
+			RESTAURANT_REPUTATION_SCHEMA_VERSION
+		)
+		if not v7_core_error.is_empty():
+			return _migration_result(ERR_INVALID_DATA, {}, v7_core_error, false)
+		var v7_products_error: String = _validate_products(snapshot.get("products"))
+		if not v7_products_error.is_empty():
+			return _migration_result(ERR_INVALID_DATA, {}, v7_products_error, false)
+		var v7_furniture_error: String = _validate_furniture_inventory(snapshot.get("furniture"))
+		if not v7_furniture_error.is_empty():
+			return _migration_result(ERR_INVALID_DATA, {}, v7_furniture_error, false)
+		var v7_stations_error: String = _validate_stations(snapshot.get("stations"))
+		if not v7_stations_error.is_empty():
+			return _migration_result(ERR_INVALID_DATA, {}, v7_stations_error, false)
+		var v7_assignments_error: String = _validate_employee_station_assignments(snapshot)
+		if not v7_assignments_error.is_empty():
+			return _migration_result(ERR_INVALID_DATA, {}, v7_assignments_error, false)
+		var v7_reputation_error: String = _validate_restaurant_reputation(
+			snapshot.get("restaurant_reputation")
+		)
+		if not v7_reputation_error.is_empty():
+			return _migration_result(ERR_INVALID_DATA, {}, v7_reputation_error, false)
+
+		if not snapshot.has("restaurant_expansion"):
+			snapshot["restaurant_expansion"] = _create_default_restaurant_expansion()
+		else:
+			var existing_expansion_error: String = _validate_restaurant_expansion(
+				snapshot["restaurant_expansion"]
+			)
+			if not existing_expansion_error.is_empty():
+				return _migration_result(
+					ERR_INVALID_DATA, {}, existing_expansion_error, false
+				)
+		snapshot["schema_version"] = RESTAURANT_EXPANSION_SCHEMA_VERSION
+		numeric_version = RESTAURANT_EXPANSION_SCHEMA_VERSION
+
 	var migrated_error: String = validate(snapshot)
 	if not migrated_error.is_empty():
 		return _migration_result(ERR_INVALID_DATA, {}, migrated_error, false)
@@ -560,6 +623,130 @@ static func _validate_restaurant_reputation(value: Variant) -> String:
 		registered_keys[order_key] = true
 
 	return ""
+
+
+static func _create_default_restaurant_expansion() -> Dictionary:
+	return {
+		"version": EXPANSION_SNAPSHOT_VERSION,
+		"records": []
+	}
+
+
+static func _validate_restaurant_expansion(value: Variant) -> String:
+	if typeof(value) != TYPE_DICTIONARY:
+		return "Missing or invalid restaurant expansion data."
+	var expansion: Dictionary = value
+	var version: Variant = expansion.get("version")
+	if not is_valid_json_integer(version, EXPANSION_SNAPSHOT_VERSION, EXPANSION_SNAPSHOT_VERSION):
+		return "Unsupported restaurant expansion snapshot version."
+	var records_value: Variant = expansion.get("records")
+	if typeof(records_value) != TYPE_ARRAY:
+		return "Invalid restaurant expansion chunk records."
+	var records: Array = records_value
+	if records.size() > MAX_RESTAURANT_EXPANSION_CHUNKS:
+		return "Too many purchased restaurant expansion chunks."
+
+	var coordinate_lookup: Dictionary = {}
+	var registered_ids: Dictionary = {}
+	for record_value in records:
+		if typeof(record_value) != TYPE_DICTIONARY:
+			return "Invalid restaurant expansion chunk record."
+		var record: Dictionary = record_value
+		var x_value: Variant = record.get("chunk_x")
+		var y_value: Variant = record.get("chunk_y")
+		if not is_valid_json_integer(x_value, -MAX_EXPANSION_CHUNK_COORDINATE, MAX_EXPANSION_CHUNK_COORDINATE):
+			return "Invalid restaurant expansion chunk X coordinate."
+		if not is_valid_json_integer(y_value, -MAX_EXPANSION_CHUNK_COORDINATE, MAX_EXPANSION_CHUNK_COORDINATE):
+			return "Invalid restaurant expansion chunk Y coordinate."
+		var coordinate := Vector2i(int(x_value), int(y_value))
+		if _is_expansion_core_coordinate(coordinate):
+			return "Restaurant expansion record cannot overlap the core property."
+		var coordinate_key: String = _expansion_coordinate_key(coordinate)
+		if coordinate_lookup.has(coordinate_key):
+			return "Duplicate restaurant expansion chunk coordinate."
+
+		var chunk_id_value: Variant = record.get("chunk_id")
+		if typeof(chunk_id_value) != TYPE_STRING:
+			return "Invalid restaurant expansion chunk ID."
+		var chunk_id: String = str(chunk_id_value)
+		if chunk_id != _make_expansion_chunk_id(coordinate):
+			return "Restaurant expansion chunk ID does not match its coordinate."
+		if registered_ids.has(chunk_id):
+			return "Duplicate restaurant expansion chunk ID."
+		registered_ids[chunk_id] = true
+
+		var type_value: Variant = record.get("chunk_type")
+		if typeof(type_value) != TYPE_STRING or not SUPPORTED_EXPANSION_CHUNK_TYPES.has(str(type_value)):
+			return "Unsupported restaurant expansion chunk type."
+		var purchase_cost: Variant = record.get("purchase_cost", 0)
+		if not is_valid_json_integer(purchase_cost, 0):
+			return "Invalid restaurant expansion purchase cost."
+		coordinate_lookup[coordinate_key] = coordinate
+
+	if not _are_expansion_records_connected(coordinate_lookup):
+		return "Restaurant expansion chunks must remain connected to the core property."
+	return ""
+
+
+static func _are_expansion_records_connected(coordinate_lookup: Dictionary) -> bool:
+	if coordinate_lookup.is_empty():
+		return true
+	var visited: Dictionary = {}
+	var frontier: Array[Vector2i] = []
+	for coordinate_value in coordinate_lookup.values():
+		var coordinate: Vector2i = coordinate_value
+		if _is_expansion_edge_adjacent_to_core(coordinate):
+			var key: String = _expansion_coordinate_key(coordinate)
+			visited[key] = true
+			frontier.append(coordinate)
+	while not frontier.is_empty():
+		var current: Vector2i = frontier.pop_front()
+		for offset in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var neighbor: Vector2i = current + offset
+			var neighbor_key: String = _expansion_coordinate_key(neighbor)
+			if coordinate_lookup.has(neighbor_key) and not visited.has(neighbor_key):
+				visited[neighbor_key] = true
+				frontier.append(neighbor)
+	return visited.size() == coordinate_lookup.size()
+
+
+static func _is_expansion_core_coordinate(coordinate: Vector2i) -> bool:
+	return (
+		coordinate.x >= EXPANSION_CORE_ORIGIN.x
+		and coordinate.x < EXPANSION_CORE_ORIGIN.x + EXPANSION_CORE_DIMENSIONS.x
+		and coordinate.y >= EXPANSION_CORE_ORIGIN.y
+		and coordinate.y < EXPANSION_CORE_ORIGIN.y + EXPANSION_CORE_DIMENSIONS.y
+	)
+
+
+static func _is_expansion_edge_adjacent_to_core(coordinate: Vector2i) -> bool:
+	var left: int = EXPANSION_CORE_ORIGIN.x
+	var top: int = EXPANSION_CORE_ORIGIN.y
+	var right: int = left + EXPANSION_CORE_DIMENSIONS.x - 1
+	var bottom: int = top + EXPANSION_CORE_DIMENSIONS.y - 1
+	return (
+		(coordinate.x == left - 1 and coordinate.y >= top and coordinate.y <= bottom)
+		or (coordinate.x == right + 1 and coordinate.y >= top and coordinate.y <= bottom)
+		or (coordinate.y == top - 1 and coordinate.x >= left and coordinate.x <= right)
+		or (coordinate.y == bottom + 1 and coordinate.x >= left and coordinate.x <= right)
+	)
+
+
+static func _expansion_coordinate_key(coordinate: Vector2i) -> String:
+	return "%d,%d" % [coordinate.x, coordinate.y]
+
+
+static func _make_expansion_chunk_id(coordinate: Vector2i) -> String:
+	return "expansion_%s_%s" % [
+		_format_expansion_coordinate(coordinate.x),
+		_format_expansion_coordinate(coordinate.y)
+	]
+
+
+static func _format_expansion_coordinate(value: int) -> String:
+	if value < 0:
+		return "n%d" % absi(value)
+	return "p%d" % value
 
 
 static func _validate_stations(value: Variant) -> String:

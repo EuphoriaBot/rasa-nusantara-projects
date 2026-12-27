@@ -184,17 +184,44 @@ func can_claim_chunk(
 	chunk_coordinate: Vector2i,
 	chunk_type: String
 ) -> bool:
-	return _get_claim_rejection_reason(chunk_coordinate, chunk_type).is_empty()
+	return get_claim_rejection_reason(chunk_coordinate, chunk_type).is_empty()
+
+
+func get_claim_rejection_reason(
+	chunk_coordinate: Vector2i,
+	chunk_type: String
+) -> String:
+	return _get_claim_rejection_reason(chunk_coordinate, chunk_type)
+
+
+func get_chunk_distance_from_core(chunk_coordinate: Vector2i) -> int:
+	if not _initialized or not _grid_data.is_valid_chunk_coordinate(chunk_coordinate):
+		return -1
+	var core_rect: Rect2i = _grid_data.get_core_chunk_rect()
+	var nearest_x: int = clampi(
+		chunk_coordinate.x,
+		core_rect.position.x,
+		core_rect.position.x + core_rect.size.x - 1
+	)
+	var nearest_y: int = clampi(
+		chunk_coordinate.y,
+		core_rect.position.y,
+		core_rect.position.y + core_rect.size.y - 1
+	)
+	return absi(chunk_coordinate.x - nearest_x) + absi(chunk_coordinate.y - nearest_y)
 
 
 func claim_chunk(
 	chunk_coordinate: Vector2i,
-	chunk_type: String
+	chunk_type: String,
+	purchase_cost: int = 0
 ) -> bool:
 	var rejection_reason: String = _get_claim_rejection_reason(
 		chunk_coordinate,
 		chunk_type
 	)
+	if purchase_cost < 0 or purchase_cost > 9007199254740991:
+		rejection_reason = "invalid_purchase_cost"
 	if not rejection_reason.is_empty():
 		expansion_chunk_rejected.emit(chunk_coordinate, rejection_reason)
 		return false
@@ -203,7 +230,8 @@ func claim_chunk(
 		"chunk_id": _make_chunk_id(chunk_coordinate),
 		"chunk_x": chunk_coordinate.x,
 		"chunk_y": chunk_coordinate.y,
-		"chunk_type": chunk_type
+		"chunk_type": chunk_type,
+		"purchase_cost": purchase_cost
 	}
 	_expansion_chunks[_coordinate_key(chunk_coordinate)] = record
 	expansion_chunk_claimed.emit(
@@ -261,8 +289,8 @@ func get_owned_expansion_chunks() -> Array[Dictionary]:
 	return result
 
 
-# Runtime snapshot contract for the future persistence milestone. This version
-# deliberately does not attach to SaveSession or change Save Schema v7.
+# Runtime ownership snapshot persisted by SaveData schema v8 and SaveSession.
+# The snapshot remains independently versioned for safe expansion-record evolution.
 func create_snapshot() -> Dictionary:
 	return {
 		"version": SNAPSHOT_VERSION,
@@ -315,11 +343,15 @@ func restore_snapshot(snapshot: Variant) -> bool:
 		var key: String = _coordinate_key(coordinate)
 		if candidate.has(key):
 			return _reject_snapshot("Expansion snapshot contains duplicate chunk coordinates.")
+		var purchase_cost_value: Variant = record.get("purchase_cost", 0)
+		if not _is_integer_value(purchase_cost_value) or int(purchase_cost_value) < 0:
+			return _reject_snapshot("Expansion snapshot contains an invalid purchase cost.")
 		candidate[key] = {
 			"chunk_id": _make_chunk_id(coordinate),
 			"chunk_x": coordinate.x,
 			"chunk_y": coordinate.y,
-			"chunk_type": chunk_type
+			"chunk_type": chunk_type,
+			"purchase_cost": int(purchase_cost_value)
 		}
 
 	if not _are_chunks_connected_to_core(candidate):

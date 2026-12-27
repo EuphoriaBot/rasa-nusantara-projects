@@ -15,7 +15,8 @@ func _run_tests() -> void:
 	assert(current["furniture"]["placements"].is_empty())
 	assert(current["employees"]["station_assignments"].is_empty())
 	assert(current["restaurant_reputation"]["total_reviews"] == 0)
-	_pass("Version 7 defaults include furniture, placements, stations, employee assignments, and restaurant reputation")
+	assert(current["restaurant_expansion"]["records"].is_empty())
+	_pass("Current schema defaults include furniture, placements, stations, employee assignments, reputation, and empty property expansion")
 
 	# Version 3 already stores inventory ownership but not physical placements.
 	var version_three: Dictionary = current.duplicate(true)
@@ -23,6 +24,9 @@ func _run_tests() -> void:
 	version_three["furniture"]["owned_counts"] = {"wooden_chair": 2}
 	version_three["furniture"].erase("placements")
 	version_three.erase("stations")
+	version_three.erase("restaurant_reputation")
+	version_three.erase("restaurant_expansion")
+	version_three["employees"].erase("station_assignments")
 	var migrated_three: Dictionary = SaveData.migrate(version_three)
 	assert(migrated_three["error"] == OK)
 	assert(migrated_three["migrated"])
@@ -37,6 +41,9 @@ func _run_tests() -> void:
 	version_two["schema_version"] = 2
 	version_two.erase("furniture")
 	version_two.erase("stations")
+	version_two.erase("restaurant_reputation")
+	version_two.erase("restaurant_expansion")
+	version_two["employees"].erase("station_assignments")
 	version_two["products"]["unlocked_ids"] = ["es_teh", "es_jeruk"]
 	version_two["products"]["active_ids"] = ["es_teh"]
 	var migrated_two: Dictionary = SaveData.migrate(version_two)
@@ -56,6 +63,9 @@ func _run_tests() -> void:
 	version_one.erase("products")
 	version_one.erase("furniture")
 	version_one.erase("stations")
+	version_one.erase("restaurant_reputation")
+	version_one.erase("restaurant_expansion")
+	version_one["employees"].erase("station_assignments")
 	version_one["economy"]["money"] = 75000
 	version_one["economy"]["total_earnings"] = 125000
 	var migrated_one: Dictionary = SaveData.migrate(version_one)
@@ -67,10 +77,14 @@ func _run_tests() -> void:
 	assert(migrated_one["data"]["furniture"]["owned_counts"].is_empty())
 	assert(migrated_one["data"]["furniture"]["placements"].is_empty())
 	assert(migrated_one["data"]["stations"]["unlocked_ids"] == ["drink_counter"])
+	assert(migrated_one["data"]["restaurant_reputation"]["total_reviews"] == 0)
+	assert(migrated_one["data"]["restaurant_expansion"]["records"].is_empty())
 	assert(version_one["schema_version"] == 1)
 	assert(not version_one.has("products"))
 	assert(not version_one.has("furniture"))
 	assert(not version_one.has("stations"))
+	assert(not version_one.has("restaurant_reputation"))
+	assert(not version_one.has("restaurant_expansion"))
 	_pass("Version 1 migration reaches the current schema without mutating the original save")
 
 	# Station ownership remains part of the current schema and must preserve the starter facility.

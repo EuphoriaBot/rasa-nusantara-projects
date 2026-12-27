@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://bry1dwf274elx"]
+
+[ext_resource type="Script" uid="uid://bxh4l2rtjsfqm" path="res://tests/restaurant_expansion_purchase_system_test.gd" id="1_test"]
+
+[node name="RestaurantExpansionPurchaseSystemTest" type="Node" unique_id=1520409645]
+script = ExtResource("1_test")

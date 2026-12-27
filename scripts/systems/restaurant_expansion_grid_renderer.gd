@@ -1,6 +1,8 @@
 extends Node2D
 class_name RestaurantExpansionGridRenderer
 
+signal preview_chunk_selected(chunk_coordinate: Vector2i)
+
 const PREVIEW_CHUNK_TYPE: String = "dining_area"
 const NO_HOVER_COORDINATE: Vector2i = Vector2i(2147483647, 2147483647)
 
@@ -108,6 +110,27 @@ func _process(_delta: float) -> void:
 	if next_hovered != _hovered_coordinate:
 		_hovered_coordinate = next_hovered
 		queue_redraw()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not _grid_visible or not is_instance_valid(_expansion_system):
+		return
+	if not event is InputEventMouseButton:
+		return
+	var mouse_button: InputEventMouseButton = event as InputEventMouseButton
+	if mouse_button.button_index != MOUSE_BUTTON_LEFT or not mouse_button.pressed:
+		return
+	if _is_pointer_over_ui():
+		return
+	var coordinate: Vector2i = _expansion_system.world_to_chunk_coordinate(
+		get_global_mouse_position()
+	)
+	if not get_preview_candidate_coordinates().has(coordinate):
+		return
+	_hovered_coordinate = coordinate
+	queue_redraw()
+	preview_chunk_selected.emit(coordinate)
+	get_viewport().set_input_as_handled()
 
 
 func _draw() -> void:

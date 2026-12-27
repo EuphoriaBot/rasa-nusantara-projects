@@ -19,6 +19,7 @@ var _furniture_inventory_system: FurnitureInventorySystem
 var _furniture_placement_system: FurniturePlacementSystem
 var _production_station_manager: ProductionStationManager
 var _restaurant_reputation_system: RestaurantReputationSystem
+var _restaurant_expansion_system: RestaurantExpansionSystem
 
 # Runtime state
 var _save_path: String = SaveManager.SAVE_PATH
@@ -194,6 +195,61 @@ func has_restaurant_reputation_system() -> bool:
 		_active
 		and is_instance_valid(_restaurant_reputation_system)
 		and _restaurant_reputation_system.is_initialized()
+	)
+
+
+# Attach expansion ownership after the property root and runtime expansion system
+# exist. The schema-v8 snapshot is restored before purchases are enabled.
+func attach_restaurant_expansion_system(
+	expansion_system: RestaurantExpansionSystem
+) -> Error:
+	if not _active:
+		return ERR_UNCONFIGURED
+	if is_instance_valid(_restaurant_expansion_system):
+		return ERR_ALREADY_IN_USE
+	if (
+		not is_instance_valid(expansion_system)
+		or not expansion_system.is_initialized()
+	):
+		return ERR_UNCONFIGURED
+
+	var expansion_snapshot: Variant = _base_snapshot.get(
+		"restaurant_expansion",
+		SaveData.create_default().get("restaurant_expansion", {})
+	)
+	var initial_snapshot: Dictionary = expansion_system.create_snapshot()
+	if not expansion_system.restore_snapshot(expansion_snapshot):
+		push_error("[SAVE] Restaurant expansion snapshot was rejected.")
+		return ERR_INVALID_DATA
+
+	_restaurant_expansion_system = expansion_system
+	var callback: Callable = Callable(self, "_on_expansion_chunk_claimed")
+	if not _restaurant_expansion_system.expansion_chunk_claimed.is_connected(callback):
+		var connect_error: Error = (
+			_restaurant_expansion_system.expansion_chunk_claimed.connect(callback) as Error
+		)
+		if connect_error != OK:
+			_restaurant_expansion_system.restore_snapshot(initial_snapshot)
+			_restaurant_expansion_system = null
+			return connect_error
+
+	var save_error: Error = save_now()
+	if save_error != OK:
+		if _restaurant_expansion_system.expansion_chunk_claimed.is_connected(callback):
+			_restaurant_expansion_system.expansion_chunk_claimed.disconnect(callback)
+		_restaurant_expansion_system.restore_snapshot(initial_snapshot)
+		_restaurant_expansion_system = null
+		return save_error
+
+	print("[SAVE] Restaurant expansion attached to the active session.")
+	return OK
+
+
+func has_restaurant_expansion_system() -> bool:
+	return (
+		_active
+		and is_instance_valid(_restaurant_expansion_system)
+		and _restaurant_expansion_system.is_initialized()
 	)
 
 
@@ -645,6 +701,18 @@ func capture_progress() -> Dictionary:
 			base_reputation.duplicate(true)
 		)
 
+	if is_instance_valid(_restaurant_expansion_system):
+		snapshot["restaurant_expansion"] = (
+			_restaurant_expansion_system.create_snapshot()
+		)
+	else:
+		# SaveSession starts before the expansion root is created. Preserve the
+		# authoritative schema-v8 ownership until Main attaches the runtime system.
+		var base_expansion: Variant = _base_snapshot.get("restaurant_expansion")
+		if typeof(base_expansion) != TYPE_DICTIONARY:
+			base_expansion = SaveData.create_default().get("restaurant_expansion", {})
+		snapshot["restaurant_expansion"] = base_expansion.duplicate(true)
+
 	var snapshot_validation_error: String = SaveData.validate(snapshot)
 	if not snapshot_validation_error.is_empty():
 		push_error(
@@ -1052,6 +1120,68 @@ func commit_station_unlock(station_id: String) -> Error:
 	return OK
 
 
+# Purchase a property chunk as one atomic economy + ownership + save transaction.
+# Both runtime balance and chunk ownership roll back if persistence fails.
+func commit_expansion_chunk_purchase(
+	chunk_coordinate: Vector2i,
+	chunk_type: String,
+	cost: int
+) -> Error:
+	if not _active or not has_restaurant_expansion_system():
+		return ERR_UNCONFIGURED
+	if _transaction_in_progress:
+		return ERR_BUSY
+	if cost <= 0 or cost > SaveData.MAX_SAFE_INTEGER:
+		return ERR_INVALID_PARAMETER
+	if not _restaurant_expansion_system.can_claim_chunk(chunk_coordinate, chunk_type):
+		return ERR_INVALID_PARAMETER
+	if not GameState.can_afford(cost):
+		return ERR_INVALID_PARAMETER
+
+	var previous_progress: Dictionary = capture_progress()
+	if previous_progress.is_empty():
+		return ERR_INVALID_DATA
+	var previous_expansion: Dictionary = _restaurant_expansion_system.create_snapshot()
+
+	_transaction_in_progress = true
+	if not GameState.spend_money(cost):
+		_transaction_in_progress = false
+		return ERR_INVALID_PARAMETER
+
+	if not _restaurant_expansion_system.claim_chunk(
+		chunk_coordinate,
+		chunk_type,
+		cost
+	):
+		GameState.restore_economy_progress(previous_progress)
+		_transaction_in_progress = false
+		return ERR_INVALID_PARAMETER
+
+	var candidate: Dictionary = capture_progress()
+	if candidate.is_empty():
+		GameState.restore_economy_progress(previous_progress)
+		_restaurant_expansion_system.restore_snapshot(previous_expansion)
+		_transaction_in_progress = false
+		return ERR_INVALID_DATA
+
+	var save_error: Error = _commit_snapshot(candidate)
+	if save_error != OK:
+		GameState.restore_economy_progress(previous_progress)
+		_restaurant_expansion_system.restore_snapshot(previous_expansion)
+	_transaction_in_progress = false
+
+	if save_error != OK:
+		return _report_save_error(save_error)
+
+	print(
+		"[EXPANSION] Land purchased: ",
+		_restaurant_expansion_system.get_expansion_chunk(chunk_coordinate).get("chunk_id", ""),
+		" (", chunk_type, ") | Cost Rp ", cost,
+		" | Remaining balance Rp ", GameState.get_money()
+	)
+	return OK
+
+
 # Save operation
 func save_now() -> Error:
 	if not _active:
@@ -1243,6 +1373,18 @@ func _on_restaurant_reputation_updated(
 	_reputation_snapshot: Dictionary,
 	_latest_review: Dictionary
 ) -> void:
+	_queue_important_save()
+
+
+func _on_expansion_chunk_claimed(
+	_chunk_coordinate: Vector2i,
+	_chunk_id: String,
+	_chunk_type: String
+) -> void:
+	# The transactional purchase commits the combined economy + ownership
+	# snapshot itself; avoid scheduling a redundant deferred save mid-transaction.
+	if _transaction_in_progress:
+		return
 	_queue_important_save()
 
 

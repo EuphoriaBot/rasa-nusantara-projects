@@ -25,6 +25,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/customer_analytics_panel.tscn" id="19_customer_analytics"]
 [ext_resource type="Script" path="res://scripts/systems/restaurant_camera_controller.gd" id="20_camera_controller"]
 [ext_resource type="Script" path="res://scripts/systems/restaurant_expansion_grid_renderer.gd" id="21_expansion_renderer"]
+[ext_resource type="PackedScene" path="res://scenes/ui/restaurant_expansion_purchase_panel.tscn" id="22_expansion_purchase_panel"]
 
 [node name="Main" type="Node" unique_id=989391573]
 script = ExtResource("1_6q06x")
@@ -248,6 +249,8 @@ focus_mode = 0
 text = "PELANGGAN"
 
 [node name="CustomerAnalyticsPanel" parent="UI" instance=ExtResource("19_customer_analytics")]
+
+[node name="ExpansionPurchasePanel" parent="UI" instance=ExtResource("22_expansion_purchase_panel")]
 
 [node name="CustomerSystem" parent="." unique_id=1991368676 instance=ExtResource("2_iuonh")]
 

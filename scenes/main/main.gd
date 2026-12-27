@@ -43,6 +43,9 @@ const RESTAURANT_EXPANSION_GRID_DATA: Resource = preload(
 const RESTAURANT_EXPANSION_SYSTEM_SCRIPT: Script = preload(
 	"res://scripts/systems/restaurant_expansion_system.gd"
 )
+const RESTAURANT_EXPANSION_LAND_CATALOG: RestaurantExpansionLandCatalog = preload(
+	"res://data/expansion/restaurant_expansion_land_catalog.tres"
+)
 const FURNITURE_CATALOG: FurnitureCatalog = preload(
 	"res://data/furniture/furniture_catalog.tres"
 )
@@ -81,6 +84,9 @@ const GRILL_STATION_VISUAL_SCENE: PackedScene = preload(
 )
 @onready var _camera_controller: RestaurantCameraController = $World/Camera2D
 @onready var _expansion_button: Button = $UI/ExpansionButton
+@onready var _expansion_purchase_panel: RestaurantExpansionPurchasePanel = (
+	$UI/ExpansionPurchasePanel
+)
 @onready var _food_cart: FoodCart = $World/CartSpawn/FoodCart
 @onready var _cooking_system: CookingSystem = $CookingSystem
 @onready var _upgrade_system: UpgradeSystem = $UpgradeSystem
@@ -138,6 +144,7 @@ var _restaurant_layout_system
 var _restaurant_layout_occupancy_system
 var _restaurant_layout_synchronization_system
 var _restaurant_expansion_system: RestaurantExpansionSystem
+var _restaurant_expansion_purchase_system: RestaurantExpansionPurchaseSystem
 var _furniture_placement_system: FurniturePlacementSystem
 var _furniture_inventory_system: FurnitureInventorySystem
 var _furniture_purchase_system: FurniturePurchaseSystem
@@ -978,6 +985,45 @@ func _initialize_restaurant_expansion_system() -> bool:
 		push_error("Failed to initialize RestaurantCameraController.")
 		return false
 
+	var expansion_save_error: Error = _save_session.attach_restaurant_expansion_system(
+		_restaurant_expansion_system
+	)
+	if expansion_save_error != OK:
+		push_error(
+			"Failed to attach restaurant expansion to SaveSession: "
+			+ error_string(expansion_save_error)
+		)
+		return false
+
+	_restaurant_expansion_purchase_system = RestaurantExpansionPurchaseSystem.new()
+	_restaurant_expansion_purchase_system.name = "RestaurantExpansionPurchaseSystem"
+	add_child(_restaurant_expansion_purchase_system)
+	if not _restaurant_expansion_purchase_system.setup(
+		_restaurant_expansion_system,
+		RESTAURANT_EXPANSION_LAND_CATALOG,
+		_save_session
+	):
+		push_error("Failed to initialize RestaurantExpansionPurchaseSystem.")
+		return false
+	if not is_instance_valid(_expansion_purchase_panel):
+		push_error("RestaurantExpansionPurchasePanel is missing from Main UI.")
+		return false
+	if not _expansion_purchase_panel.setup(_restaurant_expansion_purchase_system):
+		push_error("Failed to initialize RestaurantExpansionPurchasePanel.")
+		return false
+	if not _expansion_grid_renderer.preview_chunk_selected.is_connected(
+		_on_expansion_preview_chunk_selected
+	):
+		_expansion_grid_renderer.preview_chunk_selected.connect(
+			_on_expansion_preview_chunk_selected
+		)
+	if not _expansion_purchase_panel.closed.is_connected(
+		_on_expansion_purchase_panel_closed
+	):
+		_expansion_purchase_panel.closed.connect(
+			_on_expansion_purchase_panel_closed
+		)
+
 	var chunk_size: Vector2i = _restaurant_expansion_system.call(
 		"get_chunk_world_size"
 	)
@@ -1282,6 +1328,8 @@ func _is_furniture_placement_blocked_by_ui() -> bool:
 		return true
 	if is_instance_valid(_customer_analytics_panel) and _customer_analytics_panel.visible:
 		return true
+	if is_instance_valid(_expansion_purchase_panel) and _expansion_purchase_panel.visible:
+		return true
 	if (
 		is_instance_valid(_furniture_management_panel)
 		and _furniture_management_panel.blocks_placement_input()
@@ -1360,6 +1408,7 @@ func _on_furniture_button_pressed() -> void:
 
 	# Do not leave a stale placement preview active underneath the store.
 	cancel_furniture_placement()
+	_close_expansion_purchase_panel_for_modal()
 	_furniture_store_panel.open_panel()
 
 
@@ -1379,6 +1428,7 @@ func _on_furniture_management_button_pressed() -> void:
 		_furniture_store_panel.close_panel()
 
 	cancel_furniture_placement()
+	_close_expansion_purchase_panel_for_modal()
 	_furniture_management_panel.open_panel()
 	_refresh_furniture_placement_input_state()
 	_refresh_furniture_management_input_state()
@@ -1486,6 +1536,7 @@ func _on_business_button_pressed() -> void:
 	if _business_upgrade_panel.visible:
 		_business_upgrade_panel.close_panel()
 	else:
+		_close_expansion_purchase_panel_for_modal()
 		_business_upgrade_panel.open_panel()
 
 
@@ -1513,6 +1564,7 @@ func _on_production_station_button_pressed() -> void:
 	if is_instance_valid(_employee_recruitment_panel) and _employee_recruitment_panel.visible:
 		_employee_recruitment_panel.hide()
 	cancel_furniture_placement()
+	_close_expansion_purchase_panel_for_modal()
 	_production_station_panel.open_panel()
 	_refresh_furniture_placement_input_state()
 
@@ -1731,6 +1783,11 @@ func _initialize_customer_analytics_panel() -> bool:
 	return true
 
 
+func _close_expansion_purchase_panel_for_modal() -> void:
+	if is_instance_valid(_expansion_purchase_panel) and _expansion_purchase_panel.visible:
+		_expansion_purchase_panel.close_panel()
+
+
 func _on_expansion_button_pressed() -> void:
 	if _is_furniture_gameplay_suspended():
 		return
@@ -1738,6 +1795,8 @@ func _on_expansion_button_pressed() -> void:
 		return
 
 	var enable_grid: bool = not _expansion_grid_renderer.is_grid_visible()
+	if not enable_grid and is_instance_valid(_expansion_purchase_panel):
+		_expansion_purchase_panel.close_panel()
 	if enable_grid:
 		if is_instance_valid(_employee_recruitment_panel) and _employee_recruitment_panel.visible:
 			_employee_recruitment_panel.hide()
@@ -1766,6 +1825,19 @@ func _on_expansion_button_pressed() -> void:
 		"enabled." if enable_grid else "disabled.",
 		" Camera controls: middle mouse drag / mouse wheel zoom."
 	)
+
+
+func _on_expansion_preview_chunk_selected(chunk_coordinate: Vector2i) -> void:
+	if not is_instance_valid(_expansion_purchase_panel):
+		return
+	if not _expansion_grid_renderer.is_grid_visible():
+		return
+	_expansion_purchase_panel.open_for_chunk(chunk_coordinate)
+	_refresh_furniture_placement_input_state()
+
+
+func _on_expansion_purchase_panel_closed() -> void:
+	_refresh_furniture_placement_input_state()
 
 
 func _configure_expansion_button_style() -> void:
@@ -1825,6 +1897,7 @@ func _on_customer_analytics_button_pressed() -> void:
 		_upgrade_panel.hide()
 
 	cancel_furniture_placement()
+	_close_expansion_purchase_panel_for_modal()
 	_customer_analytics_panel.open_panel()
 	_refresh_furniture_placement_input_state()
 
@@ -2170,6 +2243,7 @@ func _on_upgrade_requested() -> void:
 	if _upgrade_panel.visible:
 		_upgrade_panel.hide()
 	else:
+		_close_expansion_purchase_panel_for_modal()
 		_upgrade_panel.show_panel()
 
 
@@ -2185,6 +2259,7 @@ func _on_menu_button_pressed() -> void:
 		_furniture_management_panel.close_panel()
 
 	if is_instance_valid(_menu_management_panel):
+		_close_expansion_purchase_panel_for_modal()
 		_menu_management_panel.open_panel()
 
 

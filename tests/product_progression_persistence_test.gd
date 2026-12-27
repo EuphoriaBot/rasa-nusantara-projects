@@ -170,6 +170,11 @@ func _ready() -> void:
 	var legacy_snapshot: Dictionary = SaveData.create_default()
 	legacy_snapshot["schema_version"] = SaveData.LEGACY_SCHEMA_VERSION
 	legacy_snapshot.erase("products")
+	legacy_snapshot.erase("furniture")
+	legacy_snapshot.erase("stations")
+	legacy_snapshot.erase("restaurant_reputation")
+	legacy_snapshot.erase("restaurant_expansion")
+	legacy_snapshot["employees"].erase("station_assignments")
 	legacy_snapshot["economy"]["money"] = 12345
 	legacy_snapshot["economy"]["total_earnings"] = 23456
 
