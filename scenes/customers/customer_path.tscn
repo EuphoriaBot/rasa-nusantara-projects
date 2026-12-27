@@ -59,3 +59,64 @@ position = Vector2(160, 125)
 
 [node name="WaitingSlot5" type="Marker2D" parent="WaitingSlots" unique_id=1827001006]
 position = Vector2(230, 90)
+
+
+[node name="WaitingSlot6" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(-216, 40)
+
+[node name="WaitingSlot7" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(-120, 40)
+
+[node name="WaitingSlot8" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(-280, 56)
+
+[node name="WaitingSlot9" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(-56, 56)
+
+[node name="WaitingSlot10" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(248, 40)
+
+[node name="WaitingSlot11" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(120, 88)
+
+[node name="WaitingSlot12" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(-168, 56)
+
+[node name="WaitingSlot13" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(248, 136)
+
+[node name="WaitingSlot14" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(-216, 88)
+
+[node name="WaitingSlot15" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(-40, 136)
+
+[node name="WaitingSlot16" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(-216, 136)
+
+[node name="WaitingSlot17" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(-120, 88)
+
+[node name="WaitingSlot18" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(200, 40)
+
+[node name="WaitingSlot19" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(120, 40)
+
+[node name="WaitingSlot20" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(200, 136)
+
+[node name="WaitingSlot21" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(120, 136)
+
+[node name="WaitingSlot22" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(-120, 136)
+
+[node name="WaitingSlot23" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(184, 88)
+
+[node name="WaitingSlot24" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(-24, 88)
+
+[node name="WaitingSlot25" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(-88, 72)

@@ -132,6 +132,25 @@ func get_max_active_slots() -> int:
 	return _max_active_slots
 
 
+func can_set_max_active_slots(max_active_slots: int) -> bool:
+	if not _initialized:
+		return false
+	if max_active_slots < 1:
+		return false
+	return _active_product_ids.size() <= max_active_slots
+
+
+func set_max_active_slots(max_active_slots: int) -> bool:
+	if not can_set_max_active_slots(max_active_slots):
+		return false
+	if _max_active_slots == max_active_slots:
+		return true
+
+	_max_active_slots = max_active_slots
+	menu_changed.emit(get_active_product_ids())
+	return true
+
+
 func get_remaining_slots() -> int:
 	if not _initialized:
 		return 0

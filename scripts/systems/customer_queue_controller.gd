@@ -11,7 +11,10 @@ const CUSTOMER_NPC_SCENE = preload(
 	"res://scenes/customers/customer_npc.tscn"
 )
 
-const MAX_CAPACITY: int = 5
+const MAX_QUEUE_LINE_CAPACITY: int = 5
+const MAX_WAITING_AREA_SLOTS: int = 25
+const MAX_CUSTOMER_CAPACITY: int = 25
+const DEFAULT_CUSTOMER_CAPACITY: int = 5
 const REQUIRED_MARKER_PATHS: Array[String] = [
 	"SpawnPoint",
 	"RoadJunction",
@@ -25,12 +28,7 @@ const REQUIRED_MARKER_PATHS: Array[String] = [
 	"QueueSlots/QueueSlot2",
 	"QueueSlots/QueueSlot3",
 	"QueueSlots/QueueSlot4",
-	"QueueSlots/QueueSlot5",
-	"WaitingSlots/WaitingSlot1",
-	"WaitingSlots/WaitingSlot2",
-	"WaitingSlots/WaitingSlot3",
-	"WaitingSlots/WaitingSlot4",
-	"WaitingSlots/WaitingSlot5"
+	"QueueSlots/QueueSlot5"
 ]
 const DEFAULT_BEHAVIOR_CATALOG: CustomerBehaviorCatalog = preload(
 	"res://data/customer_behaviors/customer_behavior_catalog.tres"
@@ -39,6 +37,7 @@ const DEFAULT_BEHAVIOR_CATALOG: CustomerBehaviorCatalog = preload(
 @export var customer_move_speed: float = 240.0
 
 var _customer_path: Node2D
+var _customer_capacity: int = DEFAULT_CUSTOMER_CAPACITY
 # Customers who have not ordered yet.
 var _customers: Array[CustomerNPC] = []
 # Customers who have ordered and are waiting for their food.
@@ -76,8 +75,37 @@ func setup(customer_path: Node2D, report_errors: bool = true) -> bool:
 				push_error("Missing or invalid customer path marker: %s" % marker_path)
 			return false
 
+	for slot in range(1, MAX_WAITING_AREA_SLOTS + 1):
+		var waiting_marker: Marker2D = customer_path.get_node_or_null(
+			"WaitingSlots/WaitingSlot%d" % slot
+		) as Marker2D
+		if waiting_marker == null:
+			if report_errors:
+				push_error("Missing or invalid customer waiting marker: WaitingSlot%d" % slot)
+			return false
+
 	_customer_path = customer_path
 	return true
+
+
+func can_set_customer_capacity(capacity: int) -> bool:
+	if capacity < 1 or capacity > MAX_CUSTOMER_CAPACITY:
+		return false
+	return get_customer_count() <= capacity
+
+
+func set_customer_capacity(capacity: int) -> bool:
+	if not can_set_customer_capacity(capacity):
+		return false
+	if _customer_capacity == capacity:
+		return true
+	_customer_capacity = capacity
+	queue_changed.emit(get_customer_count())
+	return true
+
+
+func get_queue_line_capacity() -> int:
+	return mini(MAX_QUEUE_LINE_CAPACITY, _customer_capacity)
 
 
 func setup_behavior_catalog(
@@ -141,11 +169,11 @@ func set_customer_order_icon(customer_id: int, icon: Texture2D) -> bool:
 
 
 func get_capacity() -> int:
-	return MAX_CAPACITY
+	return _customer_capacity
 
 
 func is_full() -> bool:
-	return get_customer_count() >= MAX_CAPACITY
+	return get_customer_count() >= _customer_capacity
 
 
 func is_empty() -> bool:
@@ -173,6 +201,8 @@ func add_customer() -> bool:
 		return false
 
 	if is_full() or _busy:
+		return false
+	if _customers.size() >= get_queue_line_capacity():
 		return false
 
 	_busy = true
@@ -308,8 +338,9 @@ func remove_front_customer() -> bool:
 # --------------------------------------------------
 
 # Releases the customer currently ordering from the front of the line into
-# a dedicated waiting slot. The logical capacity includes both the order
-# line and the waiting area, so the total remains capped at five.
+# a dedicated waiting slot. Business capacity counts both the physical order
+# line and waiting area; the five-slot line can therefore serve a larger
+# total customer capacity as accepted orders move into waiting positions.
 func move_front_customer_to_waiting_area() -> bool:
 	if not _busy or _customers.is_empty():
 		return false
@@ -321,7 +352,7 @@ func move_front_customer_to_waiting_area() -> bool:
 	if customer.get_state() != CustomerNPC.State.ORDERING:
 		return false
 
-	if _waiting_customer_ids.size() >= MAX_CAPACITY:
+	if _waiting_customer_ids.size() >= MAX_WAITING_AREA_SLOTS:
 		return false
 
 	var customer_id: int = customer.get_customer_id()
@@ -585,7 +616,7 @@ func _build_arrival_route(
 			_get_marker_position(marker_path)
 		)
 
-	for slot in range(MAX_CAPACITY, target_slot - 1, -1):
+	for slot in range(MAX_QUEUE_LINE_CAPACITY, target_slot - 1, -1):
 		route.append(
 			_get_queue_slot_position(slot)
 		)
@@ -688,6 +719,9 @@ func complete_service() -> bool:
 
 
 func _get_waiting_slot_position(slot: int) -> Vector2:
+	if slot < 1 or slot > MAX_WAITING_AREA_SLOTS:
+		push_error("Customer waiting slot is outside the supported capacity: %d" % slot)
+		return Vector2.ZERO
 	var marker_path: String = "WaitingSlots/WaitingSlot%d" % slot
 	var marker: Marker2D = _customer_path.get_node_or_null(marker_path) as Marker2D
 	if marker == null:

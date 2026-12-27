@@ -22,11 +22,13 @@ const OrderStatus = preload(
 
 # Configuration
 const MAX_QUEUE_SIZE: int = 5
+const MAX_CUSTOMER_CAPACITY: int = 25
 const ARRIVAL_INTERVAL: float = 3.0
 const STARTING_CUSTOMERS: int = 1
 
 # Legacy runtime state
 var _waiting_customers: int = STARTING_CUSTOMERS
+var _customer_capacity: int = MAX_QUEUE_SIZE
 var _next_virtual_customer_id: int = 1
 
 # Visual queue dependency
@@ -369,6 +371,8 @@ func setup_visual_queue(
 
 	if not queue_controller.setup(customer_path):
 		return false
+	if not queue_controller.set_customer_capacity(_customer_capacity):
+		return false
 
 	_visual_queue = queue_controller
 
@@ -400,6 +404,27 @@ func is_visual_mode() -> bool:
 	return is_instance_valid(_visual_queue)
 
 
+func can_set_customer_capacity(capacity: int) -> bool:
+	if capacity < 1 or capacity > MAX_CUSTOMER_CAPACITY:
+		return false
+	if is_visual_mode():
+		return _visual_queue.can_set_customer_capacity(capacity)
+	return _waiting_customers <= capacity
+
+
+func set_customer_capacity(capacity: int) -> bool:
+	if not can_set_customer_capacity(capacity):
+		return false
+	if is_visual_mode():
+		if not _visual_queue.set_customer_capacity(capacity):
+			return false
+		_customer_capacity = capacity
+		return true
+	_customer_capacity = capacity
+	_notify_queue_changed()
+	return true
+
+
 # --------------------------------------------------
 # Public customer queries
 # --------------------------------------------------
@@ -415,7 +440,7 @@ func get_capacity() -> int:
 	if is_visual_mode():
 		return _visual_queue.get_capacity()
 
-	return MAX_QUEUE_SIZE
+	return _customer_capacity
 
 
 func get_customers_waiting_for_food() -> int:
@@ -452,7 +477,7 @@ func try_add_customer() -> bool:
 		_add_visual_customer()
 		return get_waiting_customers() > previous_count
 
-	if _waiting_customers >= MAX_QUEUE_SIZE:
+	if _waiting_customers >= _customer_capacity:
 		return false
 
 	_waiting_customers += 1

@@ -61,6 +61,19 @@ func _ready() -> void:
 		previous_employees = level_data.max_employee_capacity
 		previous_menu_slots = level_data.max_active_menu_slots
 	print("[PASS] Customer, employee, and menu capacities never decrease")
+	assert(BUSINESS_CATALOG.get_level_data(1).max_customer_capacity == 5)
+	assert(BUSINESS_CATALOG.get_level_data(2).max_customer_capacity == 8)
+	assert(BUSINESS_CATALOG.get_level_data(3).max_customer_capacity == 12)
+	assert(BUSINESS_CATALOG.get_level_data(4).max_customer_capacity == 18)
+	assert(BUSINESS_CATALOG.get_level_data(5).max_customer_capacity == 25)
+	assert(BUSINESS_CATALOG.get_level_data(1).max_active_menu_slots == 3)
+	assert(BUSINESS_CATALOG.get_level_data(2).max_active_menu_slots == 5)
+	assert(BUSINESS_CATALOG.get_level_data(3).max_active_menu_slots == 7)
+	assert(BUSINESS_CATALOG.get_level_data(4).max_active_menu_slots == 9)
+	assert(BUSINESS_CATALOG.get_level_data(5).max_active_menu_slots == 12)
+	assert(BUSINESS_CATALOG.get_max_customer_capacity() == 25)
+	assert(BUSINESS_CATALOG.get_max_active_menu_slots() == 12)
+	print("[PASS] Business customer and menu capacity values match Levels 1–5")
 
 	# Test 7: Current station gates remain aligned with business levels.
 	assert(BUSINESS_CATALOG.get_level_data(1).unlocked_feature_ids.has("basic_counter"))

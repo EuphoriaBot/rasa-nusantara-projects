@@ -212,7 +212,7 @@ func _ready() -> void:
 		PRODUCT_CATALOG,
 		_product_unlock_system,
 		_production_station_manager.get_unlocked_station_ids(),
-		3
+		BUSINESS_LEVEL_CATALOG.get_max_active_menu_slots()
 	):
 		push_error("Failed to initialize ProductMenuSystem.")
 
@@ -269,6 +269,14 @@ func _ready() -> void:
 		call_deferred(
 			"_show_gameplay_initialization_issue",
 			"Sistem perkembangan bisnis gagal diinisialisasi."
+		)
+		return
+
+	if not _apply_business_capacity(GameState.get_warung_level()):
+		get_tree().paused = true
+		call_deferred(
+			"_show_gameplay_initialization_issue",
+			"Kapasitas pelanggan dan menu tidak sesuai dengan level bisnis."
 		)
 		return
 
@@ -582,6 +590,32 @@ func _initialize_business_progression_system() -> bool:
 	return true
 
 
+func _apply_business_capacity(business_level: int) -> bool:
+	var level_data: BusinessLevelData = BUSINESS_LEVEL_CATALOG.get_level_data(business_level)
+	if level_data == null:
+		push_error("Cannot apply capacity for unknown business level: %d" % business_level)
+		return false
+	if not is_instance_valid(_customer_system) or not is_instance_valid(_product_menu_system):
+		return false
+	if not _customer_system.can_set_customer_capacity(level_data.max_customer_capacity):
+		push_error("Customer capacity %d cannot be applied to the current runtime state." % level_data.max_customer_capacity)
+		return false
+	if not _product_menu_system.can_set_max_active_slots(level_data.max_active_menu_slots):
+		push_error("Menu capacity %d is lower than the active menu count." % level_data.max_active_menu_slots)
+		return false
+	if not _customer_system.set_customer_capacity(level_data.max_customer_capacity):
+		return false
+	if not _product_menu_system.set_max_active_slots(level_data.max_active_menu_slots):
+		push_error("Failed to apply active menu capacity.")
+		return false
+	print(
+		"[BUSINESS] Runtime capacity applied | Level ", business_level,
+		" | Customers ", level_data.max_customer_capacity,
+		" | Active menu slots ", level_data.max_active_menu_slots
+	)
+	return true
+
+
 func _initialize_production_station_unlock_system() -> bool:
 	if is_instance_valid(_production_station_unlock_system):
 		return false
@@ -665,6 +699,11 @@ func _on_business_level_upgraded(
 				"Business level %d was saved, but its visual stage could not be applied." % new_level
 			)
 			return
+
+	if not _apply_business_capacity(new_level):
+		get_tree().paused = true
+		push_error("Business level %d was upgraded, but runtime capacity could not be applied." % new_level)
+		return
 
 	_update_employee_working_visual()
 	print("[BUSINESS] New business visual stage active: ", new_level)

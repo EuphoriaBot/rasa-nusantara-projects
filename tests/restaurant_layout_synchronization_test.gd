@@ -41,7 +41,27 @@ const CUSTOMER_SLOT_PATHS: Array[String] = [
 	"WaitingSlots/WaitingSlot2",
 	"WaitingSlots/WaitingSlot3",
 	"WaitingSlots/WaitingSlot4",
-	"WaitingSlots/WaitingSlot5"
+	"WaitingSlots/WaitingSlot5",
+	"WaitingSlots/WaitingSlot6",
+	"WaitingSlots/WaitingSlot7",
+	"WaitingSlots/WaitingSlot8",
+	"WaitingSlots/WaitingSlot9",
+	"WaitingSlots/WaitingSlot10",
+	"WaitingSlots/WaitingSlot11",
+	"WaitingSlots/WaitingSlot12",
+	"WaitingSlots/WaitingSlot13",
+	"WaitingSlots/WaitingSlot14",
+	"WaitingSlots/WaitingSlot15",
+	"WaitingSlots/WaitingSlot16",
+	"WaitingSlots/WaitingSlot17",
+	"WaitingSlots/WaitingSlot18",
+	"WaitingSlots/WaitingSlot19",
+	"WaitingSlots/WaitingSlot20",
+	"WaitingSlots/WaitingSlot21",
+	"WaitingSlots/WaitingSlot22",
+	"WaitingSlots/WaitingSlot23",
+	"WaitingSlots/WaitingSlot24",
+	"WaitingSlots/WaitingSlot25"
 ]
 const STATION_IDS: Array[String] = [
 	"drink_counter",

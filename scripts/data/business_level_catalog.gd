@@ -98,3 +98,21 @@ func get_all_levels() -> Array[BusinessLevelData]:
 			continue
 		result.append(level_data.duplicate(true) as BusinessLevelData)
 	return result
+
+
+func get_max_customer_capacity() -> int:
+	var maximum: int = 0
+	for level_data in levels:
+		if level_data == null:
+			continue
+		maximum = maxi(maximum, level_data.max_customer_capacity)
+	return maximum
+
+
+func get_max_active_menu_slots() -> int:
+	var maximum: int = 0
+	for level_data in levels:
+		if level_data == null:
+			continue
+		maximum = maxi(maximum, level_data.max_active_menu_slots)
+	return maximum
