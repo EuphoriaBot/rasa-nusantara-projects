@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="RestaurantExpansionGridData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/restaurant_expansion_grid_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+cell_size = Vector2i(32, 32)
+chunk_dimensions_cells = Vector2i(16, 16)
+grid_origin = Vector2(-1024, -512)
+core_chunk_origin = Vector2i(0, 0)
+core_chunk_dimensions = Vector2i(4, 2)
+max_expansion_chunks = 128

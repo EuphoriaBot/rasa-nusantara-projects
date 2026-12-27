@@ -31,6 +31,8 @@ script = ExtResource("1_6q06x")
 
 [node name="Environment" type="Node2D" parent="World" unique_id=1629254018]
 
+[node name="ExpansionRoot" type="Node2D" parent="World"]
+
 [node name="Camera2D" type="Camera2D" parent="World" unique_id=257457482]
 
 [node name="CartSpawn" type="Marker2D" parent="World" unique_id=1595287502]

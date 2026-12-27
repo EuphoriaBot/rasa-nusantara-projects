@@ -37,6 +37,12 @@ const RESTAURANT_LAYOUT_OCCUPANCY_SYSTEM_SCRIPT: Script = preload(
 const RESTAURANT_LAYOUT_SYNCHRONIZATION_SYSTEM_SCRIPT: Script = preload(
 	"res://scripts/systems/restaurant_layout_synchronization_system.gd"
 )
+const RESTAURANT_EXPANSION_GRID_DATA: Resource = preload(
+	"res://data/expansion/restaurant_expansion_grid.tres"
+)
+const RESTAURANT_EXPANSION_SYSTEM_SCRIPT: Script = preload(
+	"res://scripts/systems/restaurant_expansion_system.gd"
+)
 const FURNITURE_CATALOG: FurnitureCatalog = preload(
 	"res://data/furniture/furniture_catalog.tres"
 )
@@ -69,6 +75,7 @@ const GRILL_STATION_VISUAL_SCENE: PackedScene = preload(
 
 # Gameplay dependencies
 @onready var _business_environment_root: Node2D = $World/Environment
+@onready var _restaurant_expansion_root: Node2D = $World/ExpansionRoot
 @onready var _food_cart: FoodCart = $World/CartSpawn/FoodCart
 @onready var _cooking_system: CookingSystem = $CookingSystem
 @onready var _upgrade_system: UpgradeSystem = $UpgradeSystem
@@ -125,6 +132,7 @@ var _business_visual_stage_controller
 var _restaurant_layout_system
 var _restaurant_layout_occupancy_system
 var _restaurant_layout_synchronization_system
+var _restaurant_expansion_system: Node
 var _furniture_placement_system: FurniturePlacementSystem
 var _furniture_inventory_system: FurnitureInventorySystem
 var _furniture_purchase_system: FurniturePurchaseSystem
@@ -306,6 +314,16 @@ func _ready() -> void:
 		call_deferred(
 			"_show_gameplay_initialization_issue",
 			"Tata ruang restoran gagal diinisialisasi."
+		)
+		return
+
+	# Expansion chunks live beside (not inside) the replaceable visual stage root.
+	# This keeps future property areas stable when the Level 1-5 stage changes.
+	if not _initialize_restaurant_expansion_system():
+		get_tree().paused = true
+		call_deferred(
+			"_show_gameplay_initialization_issue",
+			"Grid ekspansi properti gagal diinisialisasi."
 		)
 		return
 
@@ -919,6 +937,49 @@ func _initialize_restaurant_layout_system() -> bool:
 		_restaurant_layout_system = null
 		return false
 
+	return true
+
+
+func _initialize_restaurant_expansion_system() -> bool:
+	if is_instance_valid(_restaurant_expansion_system):
+		return false
+	if not is_instance_valid(_restaurant_expansion_root):
+		return false
+
+	_restaurant_expansion_system = RESTAURANT_EXPANSION_SYSTEM_SCRIPT.new()
+	_restaurant_expansion_system.name = "RestaurantExpansionSystem"
+	add_child(_restaurant_expansion_system)
+
+	var initialized: bool = bool(
+		_restaurant_expansion_system.call(
+			"setup",
+			RESTAURANT_EXPANSION_GRID_DATA,
+			_restaurant_expansion_root
+		)
+	)
+	if not initialized:
+		push_error("Failed to initialize RestaurantExpansionSystem.")
+		_restaurant_expansion_system.queue_free()
+		_restaurant_expansion_system = null
+		return false
+
+	var chunk_size: Vector2i = _restaurant_expansion_system.call(
+		"get_chunk_world_size"
+	)
+	var chunk_cells: Vector2i = _restaurant_expansion_system.call(
+		"get_chunk_cell_dimensions"
+	)
+	print(
+		"[EXPANSION] Property grid initialized | Cell ",
+		RESTAURANT_EXPANSION_GRID_DATA.get("cell_size"),
+		" | Chunk ",
+		chunk_cells,
+		" cells (",
+		chunk_size,
+		" world units) | Core ",
+		RESTAURANT_EXPANSION_GRID_DATA.get("core_chunk_dimensions"),
+		" chunks."
+	)
 	return true
 
 
