@@ -112,9 +112,9 @@ func _create_unlock_system(
 
 
 func _run_tests() -> void:
-	# Start at Level 2 with enough funds for Fryer and Stove.
+	# Start at Level 5 with enough funds for Fryer and Stove.
 	var starting_progress: Dictionary = SaveData.create_default()
-	starting_progress["business"]["level"] = 2
+	starting_progress["business"]["level"] = 5
 	starting_progress["economy"]["money"] = 300000
 	starting_progress["economy"]["total_earnings"] = 500000
 	assert(GameState.restore_economy_progress(starting_progress))
@@ -123,7 +123,7 @@ func _run_tests() -> void:
 	assert(_manager.get_unlocked_station_ids() == ["drink_counter"])
 	_session = _create_session(_manager)
 	_unlock_system = _create_unlock_system(_manager, _session)
-	print("[PASS] Unlock system initializes with saved Level 2 business and active station manager")
+	print("[PASS] Unlock system initializes with saved Level 5 Warung Tenda business and active station manager")
 
 	# Business level and feature flags independently gate station purchase.
 	var fryer_preview: Dictionary = _unlock_system.get_station_preview("fryer")
@@ -136,7 +136,7 @@ func _run_tests() -> void:
 	assert(boiling_preview["reason"] == ProductionStationUnlockSystem.REASON_BUSINESS_LEVEL)
 	assert(not bool(grill_preview["can_purchase"]))
 	assert(grill_preview["reason"] == ProductionStationUnlockSystem.REASON_BUSINESS_LEVEL)
-	assert(int(grill_preview["required_business_level"]) == 3)
+	assert(int(grill_preview["required_business_level"]) == 7)
 	assert(int(grill_preview["unlock_cost"]) == 350000)
 	assert(not _unlock_system.can_purchase_station("unknown_station"))
 	print("[PASS] Business level and feature requirements gate station purchases")
@@ -177,16 +177,16 @@ func _run_tests() -> void:
 	assert(_purchase_signal_count == 2)
 	assert(not _unlock_system.try_purchase_station("boiling_pot"))
 	assert(GameState.get_money() == 75000)
-	print("[PASS] Stove purchase succeeds while Level 3 facilities remain locked")
+	print("[PASS] Stove purchase succeeds while Level 7 facilities remain locked before Level 7")
 
 	# Insufficient funds block a station even when its business feature is available.
-	var level_three_progress: Dictionary = GameState.capture_economy_progress(
+	var level_seven_progress: Dictionary = GameState.capture_economy_progress(
 		SaveData.create_default()
 	)
-	level_three_progress["business"]["level"] = 3
-	level_three_progress["economy"]["money"] = 100000
-	level_three_progress["economy"]["total_earnings"] = 1500000
-	assert(GameState.restore_economy_progress(level_three_progress))
+	level_seven_progress["business"]["level"] = 7
+	level_seven_progress["economy"]["money"] = 100000
+	level_seven_progress["economy"]["total_earnings"] = 1500000
+	assert(GameState.restore_economy_progress(level_seven_progress))
 	boiling_preview = _unlock_system.get_station_preview("boiling_pot")
 	assert(not bool(boiling_preview["can_purchase"]))
 	assert(boiling_preview["reason"] == ProductionStationUnlockSystem.REASON_INSUFFICIENT_FUNDS)
@@ -194,7 +194,7 @@ func _run_tests() -> void:
 	assert(GameState.get_money() == 100000)
 	print("[PASS] Insufficient balance blocks an otherwise level-eligible station")
 
-	# Sufficient funds at Level 3 allow the Boiling Pot purchase.
+	# Sufficient funds at Level 7 allow the Boiling Pot purchase.
 	GameState.add_money(200000)
 	assert(GameState.get_money() == 300000)
 	assert(_unlock_system.can_purchase_station("boiling_pot"))
@@ -202,9 +202,9 @@ func _run_tests() -> void:
 	assert(_manager.is_station_unlocked("boiling_pot"))
 	assert(GameState.get_money() == 50000)
 	assert(_purchase_signal_count == 3)
-	print("[PASS] Level 3 Boiling Pot purchase uses the catalog cost and feature requirement")
+	print("[PASS] Level 7 Boiling Pot purchase uses the catalog cost and feature requirement")
 
-	# Grill is a separate Level 3 facility and requires its own purchase.
+	# Grill is a separate Level 7 facility and requires its own purchase.
 	GameState.add_money(350000)
 	grill_preview = _unlock_system.get_station_preview("grill")
 	assert(bool(grill_preview["can_purchase"]))
@@ -212,7 +212,7 @@ func _run_tests() -> void:
 	assert(_manager.is_station_unlocked("grill"))
 	assert(GameState.get_money() == 50000)
 	assert(_purchase_signal_count == 4)
-	print("[PASS] Level 3 Grill purchase unlocks the separate grilling facility")
+	print("[PASS] Level 7 Grill purchase unlocks the separate grilling facility")
 
 	# Save ownership is restored into a fresh station manager/session.
 	saved = SaveManager.load_game(_test_path)
@@ -223,7 +223,7 @@ func _run_tests() -> void:
 	assert(saved_station_ids.has("stove"))
 	assert(saved_station_ids.has("boiling_pot"))
 	assert(saved_station_ids.has("grill"))
-	assert(saved["data"]["business"]["level"] == 3)
+	assert(saved["data"]["business"]["level"] == 7)
 	assert(saved["data"]["economy"]["money"] == 50000)
 	print("[PASS] All purchased production stations are written to the current SaveData schema")
 
@@ -237,7 +237,7 @@ func _run_tests() -> void:
 	assert(GameState.restore_economy_progress(SaveData.create_default()))
 	_manager = _create_manager()
 	_session = _create_session(_manager)
-	assert(GameState.get_warung_level() == 3)
+	assert(GameState.get_warung_level() == 7)
 	assert(GameState.get_money() == 50000)
 	assert(_manager.is_station_unlocked("drink_counter"))
 	assert(_manager.is_station_unlocked("fryer"))

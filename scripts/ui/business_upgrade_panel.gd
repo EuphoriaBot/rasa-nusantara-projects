@@ -191,7 +191,7 @@ func _build_business_cards(parent: VBoxContainer) -> void:
 
 	_current_level_label = _make_label("BISNIS SAAT INI", 9, COLOR_MUTED)
 	current_column.add_child(_current_level_label)
-	_current_name_label = _make_label("Gerobak Kecil", 18, COLOR_TEXT)
+	_current_name_label = _make_label("Gerobak Dorong", 18, COLOR_TEXT)
 	current_column.add_child(_current_name_label)
 	_current_description_label = _make_label("", 9, COLOR_MUTED)
 	_current_description_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

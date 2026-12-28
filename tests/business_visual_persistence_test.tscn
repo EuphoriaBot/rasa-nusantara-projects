@@ -1,6 +1,6 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://bxbana0jt8hvo"]
 
-[ext_resource type="Script" path="res://tests/business_visual_persistence_test.gd" id="1_test"]
+[ext_resource type="Script" uid="uid://n25j5dt65gtm" path="res://tests/business_visual_persistence_test.gd" id="1_test"]
 
-[node name="BusinessVisualPersistenceTest" type="Node"]
+[node name="BusinessVisualPersistenceTest" type="Node" unique_id=2025539781]
 script = ExtResource("1_test")

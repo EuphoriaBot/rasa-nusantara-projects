@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="RestaurantLayoutProfileData" format=3 uid="uid://dyjmctsmhgly0"]
+
+[ext_resource type="Script" uid="uid://fq2hm4n8k0fq" path="res://scripts/data/restaurant_layout_profile_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+business_level = 4
+layout_id = "food_kiosk"
+display_name = "Kios Kuliner"
+grid_origin = Vector2(-480, -256)
+grid_dimensions = Vector2i(30, 13)
+reserved_customer_zones = Array[Rect2]([Rect2(-288, 32, 288, 128), Rect2(64, 32, 192, 128), Rect2(-32, 96, 64, 64), Rect2(0, 32, 32, 32)])
+reserved_station_zones = Array[Rect2]([Rect2(-128, -192, 256, 160), Rect2(-448, -160, 224, 160), Rect2(224, -160, 224, 160), Rect2(-128, -256, 256, 160), Rect2(224, -256, 224, 128)])

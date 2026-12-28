@@ -26,6 +26,8 @@
 [ext_resource type="Script" path="res://scripts/systems/restaurant_camera_controller.gd" id="20_camera_controller"]
 [ext_resource type="Script" path="res://scripts/systems/restaurant_expansion_grid_renderer.gd" id="21_expansion_renderer"]
 [ext_resource type="PackedScene" path="res://scenes/ui/restaurant_expansion_purchase_panel.tscn" id="22_expansion_purchase_panel"]
+[ext_resource type="Script" path="res://scripts/systems/restaurant_expansion_building_renderer.gd" id="23_expansion_building_renderer"]
+[ext_resource type="PackedScene" path="res://scenes/ui/restaurant_expansion_building_panel.tscn" id="24_expansion_building_panel"]
 
 [node name="Main" type="Node" unique_id=989391573]
 script = ExtResource("1_6q06x")
@@ -38,6 +40,9 @@ script = ExtResource("1_6q06x")
 
 [node name="ExpansionGridRenderer" type="Node2D" parent="World/ExpansionRoot"]
 script = ExtResource("21_expansion_renderer")
+
+[node name="ExpansionBuildingRenderer" type="Node2D" parent="World/ExpansionRoot"]
+script = ExtResource("23_expansion_building_renderer")
 
 [node name="Camera2D" type="Camera2D" parent="World" unique_id=257457482]
 script = ExtResource("20_camera_controller")
@@ -230,8 +235,24 @@ offset_bottom = -16.0
 grow_horizontal = 0
 grow_vertical = 0
 focus_mode = 0
-text = "LAHAN"
-tooltip_text = "Tampilkan grid properti dan preview area ekspansi."
+text = "PETA"
+tooltip_text = "Tampilkan peta properti dan area pengembangan otomatis."
+
+[node name="ExpansionBuildingButton" type="Button" parent="UI"]
+visible = false
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -1212.0
+offset_top = -52.0
+offset_right = -1076.0
+offset_bottom = -16.0
+grow_horizontal = 0
+grow_vertical = 0
+focus_mode = 0
+text = "BANGUN"
 
 [node name="CustomerAnalyticsButton" type="Button" parent="UI"]
 anchors_preset = 3
@@ -251,6 +272,8 @@ text = "PELANGGAN"
 [node name="CustomerAnalyticsPanel" parent="UI" instance=ExtResource("19_customer_analytics")]
 
 [node name="ExpansionPurchasePanel" parent="UI" instance=ExtResource("22_expansion_purchase_panel")]
+
+[node name="ExpansionBuildingPanel" parent="UI" instance=ExtResource("24_expansion_building_panel")]
 
 [node name="CustomerSystem" parent="." unique_id=1991368676 instance=ExtResource("2_iuonh")]
 

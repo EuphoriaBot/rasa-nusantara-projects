@@ -5,9 +5,9 @@
 [node name="BusinessStageWarung" type="Node2D"]
 script = ExtResource("1_script")
 visual_stage_id = "warung"
-business_level = 3
-display_name = "Warung Makan"
-footprint_size = Vector2(1040, 575)
+business_level = 7
+display_name = "Kedai Permanen"
+footprint_size = Vector2(1100, 600)
 
 [node name="StageVisual" type="Node2D" parent="."]
 
@@ -89,7 +89,7 @@ offset_top = -390.0
 offset_right = 220.0
 offset_bottom = -350.0
 mouse_filter = 2
-text = "WARUNG MAKAN"
+text = "KEDAI PERMANEN"
 horizontal_alignment = 1
 vertical_alignment = 1
 theme_override_colors/font_color = Color(1, 0.94, 0.80, 1)

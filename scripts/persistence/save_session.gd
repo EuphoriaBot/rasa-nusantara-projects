@@ -20,6 +20,7 @@ var _furniture_placement_system: FurniturePlacementSystem
 var _production_station_manager: ProductionStationManager
 var _restaurant_reputation_system: RestaurantReputationSystem
 var _restaurant_expansion_system: RestaurantExpansionSystem
+var _restaurant_expansion_building_system: RestaurantExpansionBuildingSystem
 
 # Runtime state
 var _save_path: String = SaveManager.SAVE_PATH
@@ -250,6 +251,66 @@ func has_restaurant_expansion_system() -> bool:
 		_active
 		and is_instance_valid(_restaurant_expansion_system)
 		and _restaurant_expansion_system.is_initialized()
+	)
+
+
+# Attach expansion building placements after expansion ownership is restored.
+# This keeps building validation anchored to already-owned chunks.
+func attach_restaurant_expansion_building_system(
+	building_system: RestaurantExpansionBuildingSystem
+) -> Error:
+	if not _active or not has_restaurant_expansion_system():
+		return ERR_UNCONFIGURED
+	if is_instance_valid(_restaurant_expansion_building_system):
+		return ERR_ALREADY_IN_USE
+	if (
+		not is_instance_valid(building_system)
+		or not building_system.is_initialized()
+		or not building_system.has_method("restore_snapshot")
+		or not building_system.has_method("create_snapshot")
+	):
+		return ERR_UNCONFIGURED
+
+	var buildings_snapshot: Variant = _base_snapshot.get(
+		"restaurant_expansion_buildings",
+		SaveData.create_default().get("restaurant_expansion_buildings", {})
+	)
+	var initial_snapshot: Dictionary = building_system.create_snapshot()
+	if not building_system.restore_snapshot(buildings_snapshot):
+		push_error("[SAVE] Restaurant expansion building snapshot was rejected.")
+		return ERR_INVALID_DATA
+
+	_restaurant_expansion_building_system = building_system
+	var callback: Callable = Callable(
+		self,
+		"_on_expansion_building_placement_added"
+	)
+	if not _restaurant_expansion_building_system.placement_added.is_connected(callback):
+		var connect_error: Error = (
+			_restaurant_expansion_building_system.placement_added.connect(callback) as Error
+		)
+		if connect_error != OK:
+			_restaurant_expansion_building_system.restore_snapshot(initial_snapshot)
+			_restaurant_expansion_building_system = null
+			return connect_error
+
+	var save_error: Error = save_now()
+	if save_error != OK:
+		if _restaurant_expansion_building_system.placement_added.is_connected(callback):
+			_restaurant_expansion_building_system.placement_added.disconnect(callback)
+		_restaurant_expansion_building_system.restore_snapshot(initial_snapshot)
+		_restaurant_expansion_building_system = null
+		return save_error
+
+	print("[SAVE] Restaurant expansion building placements attached to the active session.")
+	return OK
+
+
+func has_restaurant_expansion_building_system() -> bool:
+	return (
+		_active
+		and is_instance_valid(_restaurant_expansion_building_system)
+		and _restaurant_expansion_building_system.is_initialized()
 	)
 
 
@@ -712,6 +773,23 @@ func capture_progress() -> Dictionary:
 		if typeof(base_expansion) != TYPE_DICTIONARY:
 			base_expansion = SaveData.create_default().get("restaurant_expansion", {})
 		snapshot["restaurant_expansion"] = base_expansion.duplicate(true)
+
+	if is_instance_valid(_restaurant_expansion_building_system):
+		snapshot["restaurant_expansion_buildings"] = (
+			_restaurant_expansion_building_system.create_snapshot()
+		)
+	else:
+		# Preserve authoritative schema-v9 building placements during startup
+		# before Main has attached the runtime expansion building system.
+		var base_buildings: Variant = _base_snapshot.get(
+			"restaurant_expansion_buildings"
+		)
+		if typeof(base_buildings) != TYPE_DICTIONARY:
+			base_buildings = SaveData.create_default().get(
+				"restaurant_expansion_buildings",
+				{}
+			)
+		snapshot["restaurant_expansion_buildings"] = base_buildings.duplicate(true)
 
 	var snapshot_validation_error: String = SaveData.validate(snapshot)
 	if not snapshot_validation_error.is_empty():
@@ -1182,6 +1260,75 @@ func commit_expansion_chunk_purchase(
 	return OK
 
 
+# Purchase and place one expansion building in a single economy + ownership + save
+# transaction. Balance and occupancy both roll back when persistence fails.
+func commit_restaurant_expansion_building_placement(
+	placement_record: Dictionary,
+	cost: int
+) -> Error:
+	if not _active or not has_restaurant_expansion_building_system():
+		return ERR_UNCONFIGURED
+	if _transaction_in_progress:
+		return ERR_BUSY
+	if cost <= 0 or cost > SaveData.MAX_SAFE_INTEGER:
+		return ERR_INVALID_PARAMETER
+	if int(placement_record.get("purchase_cost", -1)) != cost:
+		return ERR_INVALID_PARAMETER
+	if not _restaurant_expansion_building_system.can_register_placement(
+		placement_record
+	):
+		return ERR_INVALID_PARAMETER
+	if not GameState.can_afford(cost):
+		return ERR_INVALID_PARAMETER
+
+	var previous_progress: Dictionary = capture_progress()
+	if previous_progress.is_empty():
+		return ERR_INVALID_DATA
+	var previous_buildings: Dictionary = (
+		_restaurant_expansion_building_system.create_snapshot()
+	)
+
+	_transaction_in_progress = true
+	if not GameState.spend_money(cost):
+		_transaction_in_progress = false
+		return ERR_INVALID_PARAMETER
+
+	if not _restaurant_expansion_building_system.register_placement(placement_record):
+		GameState.restore_economy_progress(previous_progress)
+		_transaction_in_progress = false
+		return ERR_INVALID_PARAMETER
+
+	var candidate: Dictionary = capture_progress()
+	if candidate.is_empty():
+		GameState.restore_economy_progress(previous_progress)
+		_restaurant_expansion_building_system.restore_snapshot(previous_buildings)
+		_transaction_in_progress = false
+		return ERR_INVALID_DATA
+
+	var save_error: Error = _commit_snapshot(candidate)
+	if save_error != OK:
+		GameState.restore_economy_progress(previous_progress)
+		_restaurant_expansion_building_system.restore_snapshot(previous_buildings)
+	_transaction_in_progress = false
+
+	if save_error != OK:
+		return _report_save_error(save_error)
+
+	print(
+		"[EXPANSION] Building placed: ",
+		placement_record.get("building_id", ""),
+		" at chunk (",
+		placement_record.get("chunk_x", 0),
+		", ",
+		placement_record.get("chunk_y", 0),
+		") | Cost Rp ",
+		cost,
+		" | Remaining balance Rp ",
+		GameState.get_money()
+	)
+	return OK
+
+
 # Save operation
 func save_now() -> Error:
 	if not _active:
@@ -1383,6 +1530,15 @@ func _on_expansion_chunk_claimed(
 ) -> void:
 	# The transactional purchase commits the combined economy + ownership
 	# snapshot itself; avoid scheduling a redundant deferred save mid-transaction.
+	if _transaction_in_progress:
+		return
+	_queue_important_save()
+
+
+func _on_expansion_building_placement_added(
+	_placement_record: Dictionary
+) -> void:
+	# Transactional placement already commits its combined snapshot.
 	if _transaction_in_progress:
 		return
 	_queue_important_save()

@@ -100,7 +100,7 @@ func _run_tests() -> void:
 	assert(not _preview.is_preview_visible())
 	_pass("Preview remains hidden while Level 1 does not allow furniture placement")
 
-	assert(_visual_controller.apply_business_level(2))
+	assert(_visual_controller.apply_business_level(5))
 	assert(_placement_system.select_furniture("small_dining_table"))
 	var horizontal_cell: Vector2i = _find_free_footprint(Vector2i(2, 1))
 	assert(horizontal_cell.x >= 0 and horizontal_cell.y >= 0)
@@ -168,11 +168,11 @@ func _run_tests() -> void:
 
 	assert(_preview.update_preview_from_world_position(vertical_world_position))
 	assert(_preview.is_preview_visible())
-	assert(_visual_controller.apply_business_level(3))
+	assert(_visual_controller.apply_business_level(7))
 	state = _preview.get_preview_state()
 	assert(_preview.is_preview_visible())
 	assert(state["top_left_cell"] == _layout_system.world_to_cell(vertical_world_position))
-	_pass("Preview resynchronizes with the new active layout after a business-stage change")
+	_pass("Preview resynchronizes with the Level 7 layout after a business-stage change")
 
 	_placement_system.clear_selection()
 	assert(not _preview.is_preview_visible())

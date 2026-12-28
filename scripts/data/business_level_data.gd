@@ -8,9 +8,14 @@ const MAX_CAPACITY: int = 1000
 @export var level: int = 1
 @export_enum(
 	"cart",
+	"motor_cart",
+	"street_food_stall",
+	"food_kiosk",
 	"street_warung",
-	"warung",
+	"food_truck_hub",
+	"permanent_eatery",
 	"restaurant",
+	"family_restaurant",
 	"premium_restaurant"
 )
 var business_type: String = "cart"
@@ -41,9 +46,14 @@ func validate() -> String:
 
 	if business_type not in [
 		"cart",
+		"motor_cart",
+		"street_food_stall",
+		"food_kiosk",
 		"street_warung",
-		"warung",
+		"food_truck_hub",
+		"permanent_eatery",
 		"restaurant",
+		"family_restaurant",
 		"premium_restaurant"
 	]:
 		return "Invalid business type."

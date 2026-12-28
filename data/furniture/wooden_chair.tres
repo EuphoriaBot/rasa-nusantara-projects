@@ -1,7 +1,7 @@
-[gd_resource type="Resource" script_class="FurnitureData" load_steps=4 format=3]
+[gd_resource type="Resource" script_class="FurnitureData" format=3 uid="uid://dgf10ircu1jjd"]
 
-[ext_resource type="Script" path="res://scripts/data/furniture_data.gd" id="1"]
-[ext_resource type="Texture2D" path="res://assets/furniture/icons/wooden_chair.png" id="2_icon"]
+[ext_resource type="Script" uid="uid://dc5iw7j1dafhe" path="res://scripts/data/furniture_data.gd" id="1"]
+[ext_resource type="Texture2D" uid="uid://bu4dlndh1onjn" path="res://assets/furniture/icons/wooden_chair.png" id="2_icon"]
 [ext_resource type="PackedScene" path="res://scenes/furniture/visuals/wooden_chair.tscn" id="3_visual"]
 
 [resource]
@@ -12,9 +12,6 @@ category = "chair"
 description = "Kursi kayu sederhana untuk area makan warung."
 purchase_cost = 12000
 resale_value = 6000
-footprint_cells = Vector2i(1, 1)
-can_rotate = true
-required_business_level = 2
 max_owned_count = 20
 display_order = 30
 seating_capacity = 1

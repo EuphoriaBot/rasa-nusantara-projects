@@ -1,72 +1,72 @@
-[gd_resource type="Resource" script_class="RestaurantExpansionLandCatalog" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="RestaurantExpansionLandCatalog" format=3 uid="uid://xs3v7rfomo2l"]
 
-[ext_resource type="Script" path="res://scripts/data/restaurant_expansion_land_catalog.gd" id="1_catalog"]
+[ext_resource type="Script" uid="uid://bprjsqnh5f7xu" path="res://scripts/data/restaurant_expansion_land_catalog.gd" id="1_catalog"]
 
 [resource]
 script = ExtResource("1_catalog")
 entries = {
+"decorative_area": {
+"base_cost": 150000,
+"description": "Area tambahan untuk dekorasi dan identitas restoran.",
+"display_name": "Area Dekorasi",
+"distance_surcharge": 30000,
+"owned_chunk_surcharge": 15000,
+"required_business_level": 5
+},
 "dining_area": {
-"display_name": "Ruang Makan",
-"description": "Perluas kapasitas ruang makan untuk pengunjung.",
 "base_cost": 250000,
+"description": "Perluas kapasitas ruang makan untuk pengunjung.",
+"display_name": "Ruang Makan",
 "distance_surcharge": 50000,
 "owned_chunk_surcharge": 25000,
 "required_business_level": 1
 },
-"kitchen": {
-"display_name": "Dapur Tambahan",
-"description": "Area untuk dapur dan fasilitas produksi tambahan.",
-"base_cost": 450000,
-"distance_surcharge": 90000,
-"owned_chunk_surcharge": 35000,
-"required_business_level": 2
-},
-"regional_pavilion": {
-"display_name": "Paviliun Kuliner Daerah",
-"description": "Paviliun khusus untuk sajian khas berbagai daerah Nusantara.",
-"base_cost": 1200000,
-"distance_surcharge": 180000,
-"owned_chunk_surcharge": 75000,
-"required_business_level": 5
-},
 "garden": {
-"display_name": "Taman",
-"description": "Area taman dan ruang terbuka untuk pengunjung.",
 "base_cost": 200000,
+"description": "Area taman dan ruang terbuka untuk pengunjung.",
+"display_name": "Taman",
 "distance_surcharge": 40000,
 "owned_chunk_surcharge": 20000,
-"required_business_level": 2
+"required_business_level": 5
 },
-"warehouse": {
-"display_name": "Gudang",
-"description": "Area penyimpanan bahan baku dan perlengkapan.",
-"base_cost": 350000,
-"distance_surcharge": 65000,
-"owned_chunk_surcharge": 30000,
-"required_business_level": 3
+"kitchen": {
+"base_cost": 450000,
+"description": "Area untuk dapur dan fasilitas produksi tambahan.",
+"display_name": "Dapur Tambahan",
+"distance_surcharge": 90000,
+"owned_chunk_surcharge": 35000,
+"required_business_level": 5
 },
 "parking": {
-"display_name": "Area Parkir",
-"description": "Perluasan area parkir kendaraan pelanggan.",
 "base_cost": 500000,
+"description": "Perluasan area parkir kendaraan pelanggan.",
+"display_name": "Area Parkir",
 "distance_surcharge": 80000,
 "owned_chunk_surcharge": 40000,
-"required_business_level": 4
+"required_business_level": 8
+},
+"regional_pavilion": {
+"base_cost": 1200000,
+"description": "Paviliun khusus untuk sajian khas berbagai daerah Nusantara.",
+"display_name": "Paviliun Kuliner Daerah",
+"distance_surcharge": 180000,
+"owned_chunk_surcharge": 75000,
+"required_business_level": 10
 },
 "service_area": {
-"display_name": "Area Servis",
-"description": "Area pendukung operasional restoran.",
 "base_cost": 300000,
+"description": "Area pendukung operasional restoran.",
+"display_name": "Area Servis",
 "distance_surcharge": 55000,
 "owned_chunk_surcharge": 25000,
-"required_business_level": 2
+"required_business_level": 5
 },
-"decorative_area": {
-"display_name": "Area Dekorasi",
-"description": "Area tambahan untuk dekorasi dan identitas restoran.",
-"base_cost": 150000,
-"distance_surcharge": 30000,
-"owned_chunk_surcharge": 15000,
-"required_business_level": 2
+"warehouse": {
+"base_cost": 350000,
+"description": "Area penyimpanan bahan baku dan perlengkapan.",
+"display_name": "Gudang",
+"distance_surcharge": 65000,
+"owned_chunk_surcharge": 30000,
+"required_business_level": 7
 }
 }

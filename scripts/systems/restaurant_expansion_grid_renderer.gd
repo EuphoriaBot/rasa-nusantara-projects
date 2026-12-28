@@ -1,8 +1,6 @@
 extends Node2D
 class_name RestaurantExpansionGridRenderer
 
-signal preview_chunk_selected(chunk_coordinate: Vector2i)
-
 const PREVIEW_CHUNK_TYPE: String = "dining_area"
 const NO_HOVER_COORDINATE: Vector2i = Vector2i(2147483647, 2147483647)
 
@@ -11,9 +9,9 @@ const CORE_CHUNK_COLOR: Color = Color(0.96, 0.78, 0.38, 0.82)
 const CORE_BOUNDARY_COLOR: Color = Color(1.0, 0.84, 0.48, 1.0)
 const EXPANSION_CELL_COLOR: Color = Color(0.55, 0.82, 0.63, 0.42)
 const EXPANSION_BOUNDARY_COLOR: Color = Color(0.48, 0.88, 0.61, 0.95)
-const PREVIEW_COLOR: Color = Color(0.65, 0.88, 0.69, 0.92)
-const HOVER_FILL_COLOR: Color = Color(0.30, 0.78, 0.43, 0.24)
-const HOVER_BORDER_COLOR: Color = Color(0.66, 1.0, 0.70, 1.0)
+const PREVIEW_COLOR: Color = Color(0.86, 0.74, 0.48, 0.78)
+const HOVER_FILL_COLOR: Color = Color(0.72, 0.55, 0.28, 0.18)
+const HOVER_BORDER_COLOR: Color = Color(0.98, 0.82, 0.48, 1.0)
 const NEIGHBOR_OFFSETS: Array[Vector2i] = [
 	Vector2i.LEFT,
 	Vector2i.RIGHT,
@@ -112,27 +110,6 @@ func _process(_delta: float) -> void:
 		queue_redraw()
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	if not _grid_visible or not is_instance_valid(_expansion_system):
-		return
-	if not event is InputEventMouseButton:
-		return
-	var mouse_button: InputEventMouseButton = event as InputEventMouseButton
-	if mouse_button.button_index != MOUSE_BUTTON_LEFT or not mouse_button.pressed:
-		return
-	if _is_pointer_over_ui():
-		return
-	var coordinate: Vector2i = _expansion_system.world_to_chunk_coordinate(
-		get_global_mouse_position()
-	)
-	if not get_preview_candidate_coordinates().has(coordinate):
-		return
-	_hovered_coordinate = coordinate
-	queue_redraw()
-	preview_chunk_selected.emit(coordinate)
-	get_viewport().set_input_as_handled()
-
-
 func _draw() -> void:
 	if not _grid_visible or not is_instance_valid(_expansion_system):
 		return
@@ -186,7 +163,7 @@ func _draw() -> void:
 			draw_string(
 				font,
 				hovered_rect.position + Vector2(18.0, 32.0),
-				"PREVIEW AREA  (%d, %d)" % [
+				"AREA PENGEMBANGAN OTOMATIS  (%d, %d)" % [
 					_hovered_coordinate.x,
 					_hovered_coordinate.y
 				],

@@ -153,6 +153,68 @@ func world_to_chunk_coordinate(world_position: Vector2) -> Vector2i:
 	return _grid_data.local_to_chunk_coordinate(property_local_position)
 
 
+func world_to_chunk_cell(world_position: Vector2) -> Dictionary:
+	if (
+		not _initialized
+		or not is_instance_valid(_property_root)
+		or not is_finite(world_position.x)
+		or not is_finite(world_position.y)
+	):
+		return {}
+
+	var property_local_position: Vector2 = _property_root.to_local(world_position)
+	var chunk_coordinate: Vector2i = _grid_data.local_to_chunk_coordinate(
+		property_local_position
+	)
+	if not _grid_data.is_valid_chunk_coordinate(chunk_coordinate):
+		return {}
+
+	var chunk_rect: Rect2 = _grid_data.get_chunk_local_rect(chunk_coordinate)
+	var relative_position: Vector2 = property_local_position - chunk_rect.position
+	var cell_coordinate := Vector2i(
+		floori(relative_position.x / float(_grid_data.cell_size.x)),
+		floori(relative_position.y / float(_grid_data.cell_size.y))
+	)
+	if (
+		cell_coordinate.x < 0
+		or cell_coordinate.y < 0
+		or cell_coordinate.x >= _grid_data.chunk_dimensions_cells.x
+		or cell_coordinate.y >= _grid_data.chunk_dimensions_cells.y
+	):
+		return {}
+
+	return {
+		"chunk_coordinate": chunk_coordinate,
+		"cell_coordinate": cell_coordinate,
+		"property_local_position": property_local_position
+	}
+
+
+func chunk_cell_to_world(
+	chunk_coordinate: Vector2i,
+	cell_coordinate: Vector2i,
+	use_cell_center: bool = true
+) -> Vector2:
+	if not _initialized or not _grid_data.is_valid_chunk_coordinate(chunk_coordinate):
+		return Vector2.ZERO
+	if (
+		cell_coordinate.x < 0
+		or cell_coordinate.y < 0
+		or cell_coordinate.x >= _grid_data.chunk_dimensions_cells.x
+		or cell_coordinate.y >= _grid_data.chunk_dimensions_cells.y
+	):
+		return Vector2.ZERO
+
+	var local_position: Vector2 = _grid_data.get_chunk_local_origin(chunk_coordinate)
+	local_position += Vector2(
+		cell_coordinate.x * _grid_data.cell_size.x,
+		cell_coordinate.y * _grid_data.cell_size.y
+	)
+	if use_cell_center:
+		local_position += Vector2(_grid_data.cell_size) * 0.5
+	return _property_root.to_global(local_position)
+
+
 func get_chunk_local_rect(chunk_coordinate: Vector2i) -> Rect2:
 	if not _initialized or not _grid_data.is_valid_chunk_coordinate(chunk_coordinate):
 		return Rect2()

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="BusinessLevelData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/business_level_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+level = 6
+business_type = "food_truck_hub"
+visual_stage_id = "food_truck_hub"
+display_name = "Food Truck Hub"
+description = "Pusat food truck dengan area pelayanan dan ruang kerja yang lebih luas."
+upgrade_cost = 300000
+required_total_earnings = 600000
+max_customer_capacity = 10
+max_employee_capacity = 2
+max_active_menu_slots = 6
+unlocked_feature_ids = Array[String](["basic_counter", "manual_ordering", "basic_dine_in", "furniture_placement", "fryer_access", "stove_access"])

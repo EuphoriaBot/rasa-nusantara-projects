@@ -90,12 +90,12 @@ func _test_rotation_footprints() -> void:
 
 
 func _test_business_level_availability() -> void:
-	assert(_property_equals(WOODEN_TABLE, "required_business_level", 2))
+	assert(_property_equals(WOODEN_TABLE, "required_business_level", 5))
 	assert(not WOODEN_TABLE.is_available_at_business_level(1))
-	assert(WOODEN_TABLE.is_available_at_business_level(2))
+	assert(not WOODEN_TABLE.is_available_at_business_level(2))
 	assert(WOODEN_TABLE.is_available_at_business_level(5))
 	assert(not WOODEN_TABLE.is_available_at_business_level(0))
-	_pass("Furniture progression starts at Level 2 and respects required business level")
+	_pass("Furniture progression starts at Level 5 and respects required business level")
 
 
 func _test_economy_validation() -> void:
@@ -192,12 +192,15 @@ func _test_invalid_footprint() -> void:
 
 func _test_invalid_business_level() -> void:
 	var candidate: FurnitureData = _make_candidate()
+	candidate.required_business_level = 4
+	assert(not candidate.is_valid())
+
 	candidate.required_business_level = 1
 	assert(not candidate.is_valid())
 
 	candidate.required_business_level = 0
 	assert(not candidate.is_valid())
-	_pass("Furniture cannot be configured below business Level 2")
+	_pass("Furniture cannot be configured before business Level 5")
 
 
 func _test_invalid_rotation() -> void:

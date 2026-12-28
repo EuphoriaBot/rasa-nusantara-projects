@@ -66,7 +66,7 @@ func _run_tests() -> void:
 	assert(layout_system.is_initialized())
 	assert(layout_system.get_active_business_level() == 1)
 	assert(layout_system.get_active_layout_id() == "cart")
-	assert(layout_system.get_active_display_name() == "Gerobak Kecil")
+	assert(layout_system.get_active_display_name() == "Gerobak Dorong")
 	assert(_captured_layout_levels == [1])
 	_pass("Runtime layout system initializes from the saved Level 1 business")
 
@@ -97,8 +97,8 @@ func _run_tests() -> void:
 	_pass("Runtime grid bounds and out-of-bounds reservation are enforced")
 
 	# The active layout follows the visual stage controller's committed stage
-	# changes. Level 2 through Level 5 should update exactly once each.
-	for level in range(2, 6):
+	# changes. Level 2 through Level 10 should update exactly once each.
+	for level in range(2, 11):
 		assert(visual_controller.apply_business_level(level))
 		assert(layout_system.get_active_business_level() == level)
 		var profile: RestaurantLayoutProfileData = (
@@ -107,12 +107,12 @@ func _run_tests() -> void:
 		assert(profile != null)
 		assert(profile.business_level == level)
 		assert(profile.layout_id == visual_controller.get_active_visual_stage_id())
-		assert(layout_system.is_furniture_placement_enabled())
+		assert(layout_system.is_furniture_placement_enabled() == (level >= 5))
 		assert(layout_system.get_grid_dimensions() == profile.grid_dimensions)
 		assert(layout_system.get_grid_bounds() == profile.get_grid_bounds())
 
-	assert(_captured_layout_levels == [1, 2, 3, 4, 5])
-	_pass("Layout profile follows every visual stage from Level 2 through Level 5")
+	assert(_captured_layout_levels == [1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+	_pass("Layout profile follows every visual stage from Level 2 through Level 10")
 
 	var active_profile: RestaurantLayoutProfileData = (
 		layout_system.get_active_profile()
@@ -142,15 +142,15 @@ func _run_tests() -> void:
 	_pass("Runtime profile queries return isolated Resource copies")
 
 	# Applying the same visual level is a no-op for layout notifications.
-	assert(visual_controller.apply_business_level(5))
-	assert(_captured_layout_levels == [1, 2, 3, 4, 5])
+	assert(visual_controller.apply_business_level(10))
+	assert(_captured_layout_levels == [1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
 	_pass("Reapplying the active visual stage does not duplicate layout changes")
 
 	# A rejected visual-stage change must leave the runtime profile untouched.
-	assert(not visual_controller.apply_business_level(6))
-	assert(layout_system.get_active_business_level() == 5)
+	assert(not visual_controller.apply_business_level(11))
+	assert(layout_system.get_active_business_level() == 10)
 	assert(layout_system.get_active_layout_id() == "premium_restaurant")
-	assert(_captured_layout_levels == [1, 2, 3, 4, 5])
+	assert(_captured_layout_levels == [1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
 	assert(_captured_rejected_levels == [])
 	_pass("Rejected visual stage requests preserve the active restaurant layout")
 

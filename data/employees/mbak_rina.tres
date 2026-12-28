@@ -1,6 +1,6 @@
-[gd_resource type="Resource" script_class="EmployeeData" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="EmployeeData" format=3 uid="uid://1ibdg3xha2gc"]
 
-[ext_resource type="Script" path="res://scripts/core/employee_data.gd" id="1"]
+[ext_resource type="Script" uid="uid://bmfdkmtxgshif" path="res://scripts/core/employee_data.gd" id="1"]
 
 [resource]
 script = ExtResource("1")
@@ -10,5 +10,5 @@ role = "Juru Masak"
 description = "Spesialis hidangan tumis dan masakan rumahan Nusantara."
 hire_cost = 45000
 unlocks_auto_cooking = true
-required_business_level = 3
+required_business_level = 7
 default_station_id = "stove"

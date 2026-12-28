@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="BusinessLevelData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/business_level_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+level = 3
+business_type = "street_food_stall"
+visual_stage_id = "street_food_stall"
+display_name = "Lapak Kaki Lima"
+description = "Lapak kaki lima dengan area pelayanan lebih rapi dan identitas usaha yang mulai terlihat."
+upgrade_cost = 85000
+required_total_earnings = 175000
+max_customer_capacity = 7
+max_employee_capacity = 1
+max_active_menu_slots = 4
+unlocked_feature_ids = Array[String](["basic_counter", "manual_ordering"])

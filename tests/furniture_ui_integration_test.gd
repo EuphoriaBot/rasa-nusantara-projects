@@ -81,16 +81,16 @@ func _run_tests() -> void:
 	assert(_store.select_furniture("small_dining_table"))
 	var level_one_preview: Dictionary = _store.get_selected_purchase_preview()
 	assert(not bool(level_one_preview.get("can_purchase", true)))
-	_pass("Store exposes Level 2 furniture at Level 1 without allowing a premature purchase")
+	_pass("Store exposes Level 5 furniture at Level 1 without allowing a premature purchase")
 	_store.close_panel()
 
-	assert(_set_test_economy(100000, 0, 2))
-	assert(_visual_controller.apply_business_level(2))
+	assert(_set_test_economy(100000, 0, 5))
+	assert(_visual_controller.apply_business_level(5))
 	_store.open_panel()
 	_store.refresh_store()
 	assert(_store.select_furniture("small_dining_table"))
 	assert(bool(_store.get_selected_purchase_preview().get("can_purchase", false)))
-	_pass("Business expansion refreshes the same store instance and unlocks the selected furniture")
+	_pass("Business expansion refreshes the same store instance and unlocks the selected furniture at Level 5")
 
 	# Purchase confirmation must not charge until the player confirms.
 	_store.set_purchase_quantity(2)

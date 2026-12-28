@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="BusinessLevelData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/business_level_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+level = 2
+business_type = "motor_cart"
+visual_stage_id = "motor_cart"
+display_name = "Gerobak Motor"
+description = "Gerobak berkembang menjadi unit bergerak bermotor dengan kapasitas produksi sedikit lebih besar."
+upgrade_cost = 50000
+required_total_earnings = 100000
+max_customer_capacity = 6
+max_employee_capacity = 1
+max_active_menu_slots = 3
+unlocked_feature_ids = Array[String](["basic_counter", "manual_ordering"])

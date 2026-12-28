@@ -127,12 +127,12 @@ func _run_tests() -> void:
 	assert(_occupancy_system.get_placement_count() == 0)
 	_pass("Level 1 blocks the full placement flow without creating occupancy or visuals")
 
-	assert(_visual_controller.apply_business_level(2))
-	assert(_layout_system.get_active_business_level() == 2)
+	assert(_visual_controller.apply_business_level(5))
+	assert(_layout_system.get_active_business_level() == 5)
 	assert(_interaction.begin_placement(TEST_FURNITURE_ID))
 	assert(_interaction.is_interaction_active())
 	assert(_preview.is_mouse_tracking_enabled())
-	_pass("Upgrading to Level 2 activates owned-furniture selection and preview tracking")
+	_pass("Upgrading to Level 5 activates owned-furniture selection and preview tracking")
 
 	var reserved_cell: Vector2i = _find_reserved_cell()
 	assert(reserved_cell.x >= 0 and reserved_cell.y >= 0)

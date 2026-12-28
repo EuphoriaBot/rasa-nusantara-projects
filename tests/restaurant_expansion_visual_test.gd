@@ -66,6 +66,7 @@ func _run_tests() -> void:
 	assert(grid_renderer.setup(expansion_system))
 	assert(not grid_renderer.is_grid_visible())
 	assert(grid_renderer.get_preview_candidate_coordinates().size() == 12)
+	assert(not grid_renderer.has_signal("preview_chunk_selected"))
 	print("[PASS] Expansion grid renderer initializes hidden with twelve adjacent preview chunks")
 
 	grid_renderer.set_grid_visible(true)

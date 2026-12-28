@@ -112,7 +112,7 @@ func _run_tests() -> void:
 	assert(not interaction.is_interaction_active())
 	_pass("Level 1 refuses to start furniture placement")
 
-	assert(visual_controller.apply_business_level(2))
+	assert(visual_controller.apply_business_level(5))
 	assert(not interaction.begin_placement("small_dining_table"))
 	_pass("Furniture selection is rejected when no owned copy is available")
 

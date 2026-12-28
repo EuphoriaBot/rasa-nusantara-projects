@@ -94,12 +94,12 @@ func _run_tests() -> void:
 	assert(_occupancy_system.get_placement_count() == 0)
 	_pass("Level 1 cart rejects furniture placement without creating occupancy")
 
-	# Level 2 unlocks furniture placement. Occupancy is then tested against
-	# the actual profile buildable and reserved zones.
-	assert(_visual_controller.apply_business_level(2))
-	assert(_layout_system.get_active_business_level() == 2)
+	# Level 5 (Warung Tenda) unlocks furniture placement. Occupancy is then tested
+	# against the actual profile buildable and reserved zones.
+	assert(_visual_controller.apply_business_level(5))
+	assert(_layout_system.get_active_business_level() == 5)
 	assert(_layout_system.is_furniture_placement_enabled())
-	_pass("Occupancy follows the active Level 2 layout")
+	_pass("Occupancy follows the active Level 5 layout")
 
 	var multi_cell: Vector2i = _find_free_footprint(Vector2i(2, 2))
 	assert(multi_cell.x >= 0 and multi_cell.y >= 0)
@@ -205,27 +205,25 @@ func _run_tests() -> void:
 	))
 	_pass("Duplicate furniture IDs cannot create a second placement")
 
-	# This cell is buildable on Level 2 but falls inside the Level 3 left station zone.
-	# The differing grid origins are intentional: occupancy retains cell coordinates across stages.
-	# The tracked item is retained as invalid, rather than silently deleted.
-	var migration_cell := Vector2i(2, 6)
+	# Find a cell that is placeable on Level 5 but invalid in the larger Level 7 layout.
+	# Occupancy deliberately preserves cell coordinates across business transformations.
+	var migration_cell: Vector2i = _find_level_migration_cell()
+	assert(migration_cell.x >= 0 and migration_cell.y >= 0)
 	assert(_layout_system.can_place_cells(migration_cell, Vector2i.ONE))
 	assert(_occupancy_system.try_place(
 		"migration_table",
 		migration_cell,
 		Vector2i.ONE
 	))
-	assert(_visual_controller.apply_business_level(3))
-	assert(_layout_system.get_active_business_level() == 3)
+	assert(_visual_controller.apply_business_level(7))
+	assert(_layout_system.get_active_business_level() == 7)
 	assert(_occupancy_system.has_placement("migration_table"))
 	assert(not _occupancy_system.is_placement_valid("migration_table"))
 	assert(not _occupancy_system.is_cell_occupied(migration_cell))
-	assert(_occupancy_system.get_invalid_placement_count() == 2)
-	assert(_occupancy_system.get_active_placement_count() == 0)
-	assert(not _occupancy_system.is_placement_valid("small_table"))
+	assert(_occupancy_system.get_invalid_placement_count() >= 1)
+	assert(_occupancy_system.get_active_placement_count() == 1)
 	assert(_validity_changes.has("migration_table:false"))
-	assert(_validity_changes.has("small_table:false"))
-	assert(_layout_revalidation_levels == [2, 3])
+	assert(_layout_revalidation_levels == [5, 7])
 	_pass("Each layout upgrade revalidates occupancy, retaining and invalidating furniture as required")
 
 	var recovered_destination: Vector2i = _find_free_footprint(Vector2i.ONE)
@@ -254,6 +252,24 @@ func _run_tests() -> void:
 	_pass("Clear-all operation resets placement records and occupancy atomically")
 
 	print("[SUCCESS] All RestaurantLayoutOccupancy tests passed! (%d checks)" % _passed)
+
+
+func _find_level_migration_cell() -> Vector2i:
+	var level_five: RestaurantLayoutProfileData = LAYOUT_CATALOG.get_profile_for_level(5)
+	var level_seven: RestaurantLayoutProfileData = LAYOUT_CATALOG.get_profile_for_level(7)
+	if level_five == null or level_seven == null:
+		return Vector2i(-1, -1)
+	for y in range(level_five.grid_dimensions.y):
+		for x in range(level_five.grid_dimensions.x):
+			var candidate := Vector2i(x, y)
+			if not level_five.can_place_cells(candidate, Vector2i.ONE):
+				continue
+			if level_seven.can_place_cells(candidate, Vector2i.ONE):
+				continue
+			if _occupancy_system.is_cell_occupied(candidate):
+				continue
+			return candidate
+	return Vector2i(-1, -1)
 
 
 func _find_free_footprint(footprint_cells: Vector2i) -> Vector2i:

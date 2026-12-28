@@ -127,7 +127,7 @@ func _run_tests() -> void:
 	_pass("Per-item ownership limits are enforced without changing existing stock")
 
 	assert(not _placement_system.select_furniture("small_dining_table"))
-	assert(_visual_controller.apply_business_level(2))
+	assert(_visual_controller.apply_business_level(5))
 	assert(_placement_system.select_furniture("small_dining_table"))
 	var first_cell: Vector2i = _find_free_footprint(Vector2i(2, 1))
 	assert(first_cell.x >= 0 and first_cell.y >= 0)

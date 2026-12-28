@@ -87,8 +87,8 @@ func _run_tests() -> void:
 	assert(not _panel.visible)
 	_pass("Level 1 cannot activate placement mode even when furniture is owned")
 
-	assert(_set_test_economy(100000, 0, 2))
-	assert(_visual_controller.apply_business_level(2))
+	assert(_set_test_economy(100000, 0, 5))
+	assert(_visual_controller.apply_business_level(5))
 	assert(_controller.begin_placement("small_dining_table"))
 	assert(_panel.visible)
 	_panel.refresh_state()

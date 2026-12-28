@@ -125,13 +125,13 @@ func _run_tests() -> void:
 	)
 	_pass("Level 1 details remain visible while purchase is correctly locked")
 
-	assert(_set_test_economy(100000, 0, 2))
-	assert(_visual_controller.apply_business_level(2))
+	assert(_set_test_economy(100000, 0, 5))
+	assert(_visual_controller.apply_business_level(5))
 	_store.refresh_store()
 	var unlocked_preview: Dictionary = _store.get_selected_purchase_preview()
 	assert(bool(unlocked_preview.get("can_purchase", false)))
 	assert(int(unlocked_preview.get("total_cost", 0)) == 30000)
-	_pass("Store detail state refreshes when the business expands to Level 2")
+	_pass("Store detail state refreshes when the business reaches Level 5")
 
 	_store.set_purchase_quantity(2)
 	assert(_store.get_selected_quantity() == 2)
@@ -170,7 +170,7 @@ func _run_tests() -> void:
 
 	purchase_button.pressed.emit()
 	assert(_store.is_purchase_confirmation_open())
-	assert(_set_test_economy(50000, 0, 2))
+	assert(_set_test_economy(50000, 0, 5))
 	assert(not _store.confirm_purchase())
 	assert(_store.is_purchase_confirmation_open())
 	assert(GameState.get_money() == 50000)
@@ -178,7 +178,7 @@ func _run_tests() -> void:
 	assert(not _store.get_purchase_confirmation_feedback().is_empty())
 	_pass("Confirmation revalidates live balance and blocks a stale unaffordable purchase")
 
-	assert(_set_test_economy(100000, 0, 2))
+	assert(_set_test_economy(100000, 0, 5))
 	var confirm_button: Button = _store.find_child(
 		"ConfirmPurchaseButton", true, false
 	) as Button

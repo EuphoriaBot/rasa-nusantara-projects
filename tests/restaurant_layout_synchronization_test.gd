@@ -175,7 +175,7 @@ func _run_tests() -> void:
 	_assert_active_layout_markers(layout_system, visual_controller, customer_path)
 	_pass("Level 1 customer route and station anchors remain inside the cart grid")
 
-	for level in range(2, 6):
+	for level in range(2, 11):
 		assert(visual_controller.apply_business_level(level))
 		assert(layout_system.get_active_business_level() == level)
 		assert(synchronization_system.get_last_synchronized_business_level() == level)
@@ -201,11 +201,11 @@ func _run_tests() -> void:
 			customer_path
 		)
 
-	assert(_completed_levels == [1, 2, 3, 4, 5])
-	_pass("Customer paths, reserved customer cells, station zones, and visuals synchronize across Levels 2–5")
+	assert(_completed_levels == [1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+	_pass("Customer paths, reserved customer cells, station zones, and visuals synchronize across Levels 2–10")
 
-	assert(visual_controller.apply_business_level(5))
-	assert(_completed_levels == [1, 2, 3, 4, 5])
+	assert(visual_controller.apply_business_level(10))
+	assert(_completed_levels == [1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
 	_pass("Reapplying the current business stage does not duplicate synchronization events")
 
 	_test_invalid_customer_path(layout_system, visual_controller)

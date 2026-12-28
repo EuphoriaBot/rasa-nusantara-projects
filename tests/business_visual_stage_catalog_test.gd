@@ -8,11 +8,8 @@ const VISUAL_CATALOG: BusinessVisualStageCatalog = preload(
 )
 
 const EXPECTED_STAGE_IDS: Array[String] = [
-	"cart",
-	"street_warung",
-	"warung",
-	"restaurant",
-	"premium_restaurant"
+	"cart", "motor_cart", "street_food_stall", "food_kiosk", "street_warung",
+	"food_truck_hub", "warung", "restaurant", "family_restaurant", "premium_restaurant"
 ]
 
 
@@ -28,9 +25,9 @@ func _run_tests() -> void:
 	print("[PASS] Business visual stage catalog initializes with valid resources")
 
 	# Test 2: Every business level has exactly one ordered visual stage.
-	assert(VISUAL_CATALOG.get_stage_count() == 5)
+	assert(VISUAL_CATALOG.get_stage_count() == 10)
 	assert(VISUAL_CATALOG.validate_against_business_catalog(BUSINESS_CATALOG).is_empty())
-	print("[PASS] Five visual stages map one-to-one to business progression levels")
+	print("[PASS] Ten visual stages map one-to-one to business transformation levels")
 
 	# Test 3: Visual IDs remain aligned with the existing business level data.
 	for index in range(EXPECTED_STAGE_IDS.size()):
@@ -60,7 +57,7 @@ func _run_tests() -> void:
 		assert(stage.business_level == stage_data.business_level)
 		assert(stage.display_name == stage_data.display_name)
 		stage_instance.free()
-	print("[PASS] All five business stage scenes instantiate with matching metadata")
+	print("[PASS] All ten business stage scenes instantiate with matching metadata")
 
 	# Test 5: Every stage supplies customer, station, and employee anchors.
 	for stage_data in VISUAL_CATALOG.stages:
@@ -83,7 +80,7 @@ func _run_tests() -> void:
 		stage.free()
 	print("[PASS] Customer entrance anchor remains compatible with the current NPC path")
 
-	# Test 7: The original Level 1 kiosk scene is reused unchanged.
+	# Test 7: The original Level 1 cart scene is retained as the starting business.
 	var cart_stage: BusinessVisualStage = (
 		VISUAL_CATALOG.get_scene_for_level(1).instantiate() as BusinessVisualStage
 	)
@@ -108,11 +105,11 @@ func _run_tests() -> void:
 
 	# Test 9: Lookup methods safely reject unknown IDs and levels.
 	assert(VISUAL_CATALOG.get_stage_data_for_level(0) == null)
-	assert(VISUAL_CATALOG.get_stage_data_for_level(6) == null)
+	assert(VISUAL_CATALOG.get_stage_data_for_level(11) == null)
 	assert(VISUAL_CATALOG.get_stage_data_by_id("unknown_stage") == null)
 	assert(VISUAL_CATALOG.get_scene_for_level(99) == null)
 	assert(VISUAL_CATALOG.get_scene_for_id("street_warung") != null)
-	assert(VISUAL_CATALOG.get_stage_data_by_id("street_warung").business_level == 2)
+	assert(VISUAL_CATALOG.get_stage_data_by_id("street_warung").business_level == 5)
 	print("[PASS] Stage lookup by ID and level safely resolves the correct scene")
 
 	# Test 10: Invalid catalogs reject duplicates and skipped levels.
@@ -148,7 +145,7 @@ func _run_tests() -> void:
 	var original_data: BusinessVisualStageData = (
 		VISUAL_CATALOG.get_stage_data_for_level(2)
 	)
-	assert(original_data.display_name == "Warung Tenda")
+	assert(original_data.display_name == "Gerobak Motor")
 	print("[PASS] Stage data lookups return isolated Resource copies")
 
 	# Test 13: Invalid stage data is rejected.
@@ -156,7 +153,7 @@ func _run_tests() -> void:
 	assert(not invalid_data.is_valid())
 	invalid_data.business_level = 1
 	invalid_data.visual_stage_id = "cart"
-	invalid_data.display_name = "Gerobak Kecil"
+	invalid_data.display_name = "Gerobak Dorong"
 	assert(not invalid_data.is_valid())
 	invalid_data.scene = VISUAL_CATALOG.get_scene_for_level(1)
 	assert(invalid_data.is_valid())

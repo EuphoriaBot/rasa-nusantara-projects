@@ -159,8 +159,8 @@ func _ready() -> void:
 
 	print("[PASS] Business level requirement")
 
-	# Test 13: Insufficient balance at required level.
-	_set_test_economy(50000, 2)
+	# Test 13: Insufficient balance at the Level 5 unlock gate.
+	_set_test_economy(50000, 5)
 
 	assert(
 		not system.can_unlock_product("pisang_goreng")
@@ -172,18 +172,18 @@ func _ready() -> void:
 
 	print("[PASS] Unlock cost requirement")
 
-	# Test 14: Successful level 2 unlock.
-	_set_test_economy(100000, 2)
+	# Test 14: Successful Level 5 product unlock.
+	_set_test_economy(100000, 5)
 
 	assert(system.unlock_product("pisang_goreng"))
 	assert(system.is_unlocked("pisang_goreng"))
 
 	assert(GameState.get_money() == 25000)
 
-	print("[PASS] Level 2 product unlock")
+	print("[PASS] Level 5 Pisang Goreng unlock")
 
 	# Test 15: Successful Nasi Goreng unlock.
-	_set_test_economy(200000, 2)
+	_set_test_economy(200000, 5)
 
 	assert(system.unlock_product("nasi_goreng"))
 	assert(system.is_unlocked("nasi_goreng"))
@@ -192,23 +192,23 @@ func _ready() -> void:
 
 	print("[PASS] Nasi Goreng unlock")
 
-	# Test 16: Bakso requires business level 3.
-	_set_test_economy(500000, 2)
+	# Test 16: Bakso requires business Level 7.
+	_set_test_economy(500000, 5)
 
 	assert(not system.unlock_product("bakso"))
 	assert(GameState.get_money() == 500000)
 
-	print("[PASS] Level 3 product protection")
+	print("[PASS] Level 7 product protection")
 
 	# Test 17: Successful Bakso unlock.
-	_set_test_economy(300000, 3)
+	_set_test_economy(300000, 7)
 
 	assert(system.unlock_product("bakso"))
 	assert(system.is_unlocked("bakso"))
 
 	assert(GameState.get_money() == 50000)
 
-	print("[PASS] Level 3 product unlock")
+	print("[PASS] Level 7 product unlock")
 
 	# Test 18: Kopi Tubruk unlock.
 	_set_test_economy(50000, 1)

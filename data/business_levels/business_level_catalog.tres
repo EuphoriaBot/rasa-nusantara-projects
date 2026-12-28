@@ -1,13 +1,18 @@
-[gd_resource type="Resource" script_class="BusinessLevelCatalog" load_steps=8 format=3]
+[gd_resource type="Resource" script_class="BusinessLevelCatalog" format=3 uid="uid://bnsap62nx6t8l"]
 
-[ext_resource type="Script" path="res://scripts/data/business_level_catalog.gd" id="1"]
-[ext_resource type="Script" path="res://scripts/data/business_level_data.gd" id="2"]
-[ext_resource type="Resource" path="res://data/business_levels/level_1_cart.tres" id="3"]
-[ext_resource type="Resource" path="res://data/business_levels/level_2_street_warung.tres" id="4"]
-[ext_resource type="Resource" path="res://data/business_levels/level_3_warung_makan.tres" id="5"]
-[ext_resource type="Resource" path="res://data/business_levels/level_4_restaurant.tres" id="6"]
-[ext_resource type="Resource" path="res://data/business_levels/level_5_nusantara_restaurant.tres" id="7"]
+[ext_resource type="Script" uid="uid://6hn3np00s3ov" path="res://scripts/data/business_level_catalog.gd" id="1"]
+[ext_resource type="Script" uid="uid://bvopacgpiutet" path="res://scripts/data/business_level_data.gd" id="2"]
+[ext_resource type="Resource" uid="uid://ce43qhpyvej28" path="res://data/business_levels/level_1_cart.tres" id="3"]
+[ext_resource type="Resource" path="res://data/business_levels/level_2_motor_cart.tres" id="4"]
+[ext_resource type="Resource" path="res://data/business_levels/level_3_street_food_stall.tres" id="5"]
+[ext_resource type="Resource" path="res://data/business_levels/level_4_food_kiosk.tres" id="6"]
+[ext_resource type="Resource" path="res://data/business_levels/level_5_street_warung.tres" id="7"]
+[ext_resource type="Resource" path="res://data/business_levels/level_6_food_truck_hub.tres" id="8"]
+[ext_resource type="Resource" path="res://data/business_levels/level_7_permanent_eatery.tres" id="9"]
+[ext_resource type="Resource" path="res://data/business_levels/level_8_restaurant.tres" id="10"]
+[ext_resource type="Resource" path="res://data/business_levels/level_9_family_restaurant.tres" id="11"]
+[ext_resource type="Resource" path="res://data/business_levels/level_10_nusantara_restaurant.tres" id="12"]
 
 [resource]
 script = ExtResource("1")
-levels = Array[ExtResource("2")]([ExtResource("3"), ExtResource("4"), ExtResource("5"), ExtResource("6"), ExtResource("7")])
+levels = Array[ExtResource("2")]([ExtResource("3"), ExtResource("4"), ExtResource("5"), ExtResource("6"), ExtResource("7"), ExtResource("8"), ExtResource("9"), ExtResource("10"), ExtResource("11"), ExtResource("12")])

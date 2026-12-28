@@ -1,6 +1,6 @@
-[gd_resource type="Resource" script_class="EmployeeData" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="EmployeeData" format=3 uid="uid://bbi2662xs1v3e"]
 
-[ext_resource type="Script" path="res://scripts/core/employee_data.gd" id="1"]
+[ext_resource type="Script" uid="uid://bmfdkmtxgshif" path="res://scripts/core/employee_data.gd" id="1"]
 
 [resource]
 script = ExtResource("1")
@@ -10,5 +10,5 @@ role = "Juru Panggang"
 description = "Menangani sate dan hidangan khas yang dimasak di atas panggangan."
 hire_cost = 50000
 unlocks_auto_cooking = true
-required_business_level = 3
+required_business_level = 7
 default_station_id = "grill"

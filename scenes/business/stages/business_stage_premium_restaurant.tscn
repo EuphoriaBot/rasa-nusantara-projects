@@ -5,9 +5,9 @@
 [node name="BusinessStagePremiumRestaurant" type="Node2D"]
 script = ExtResource("1_script")
 visual_stage_id = "premium_restaurant"
-business_level = 5
+business_level = 10
 display_name = "Restoran Nusantara"
-footprint_size = Vector2(1220, 625)
+footprint_size = Vector2(1220, 640)
 
 [node name="StageVisual" type="Node2D" parent="."]
 

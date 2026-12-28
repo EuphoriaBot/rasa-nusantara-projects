@@ -1,0 +1,100 @@
+[gd_resource type="Resource" script_class="RestaurantExpansionBuildingCatalog" format=3 uid="uid://dycrtdf8jc0b8"]
+
+[ext_resource type="Script" uid="uid://c3assl5cjqe1s" path="res://scripts/data/restaurant_expansion_building_catalog.gd" id="1_catalog"]
+[ext_resource type="Script" uid="uid://b8xgajxoy3cep" path="res://scripts/data/restaurant_expansion_building_data.gd" id="2_building"]
+
+[sub_resource type="Resource" id="DiningHall"]
+script = ExtResource("2_building")
+building_id = "dining_hall"
+display_name = "Ruang Makan Tambahan"
+description = "Bangunan ruang makan untuk menampung lebih banyak pelanggan."
+purchase_cost = 1500000
+footprint_cells = Vector2i(12, 10)
+display_order = 1
+visual_color = Color(0.55, 0.37, 0.24, 1)
+
+[sub_resource type="Resource" id="KitchenAnnex"]
+script = ExtResource("2_building")
+building_id = "kitchen_annex"
+display_name = "Dapur Tambahan"
+description = "Bangunan dapur untuk mendukung pengembangan fasilitas produksi."
+required_land_type = "kitchen"
+required_business_level = 7
+purchase_cost = 2000000
+footprint_cells = Vector2i(10, 10)
+display_order = 2
+visual_color = Color(0.68, 0.43, 0.25, 1)
+
+[sub_resource type="Resource" id="RegionalPavilion"]
+script = ExtResource("2_building")
+building_id = "regional_pavilion"
+display_name = "Paviliun Kuliner Daerah"
+description = "Paviliun khusus untuk memperkenalkan kuliner khas berbagai wilayah Indonesia."
+required_land_type = "regional_pavilion"
+required_business_level = 10
+purchase_cost = 5000000
+footprint_cells = Vector2i(12, 12)
+display_order = 3
+visual_color = Color(0.49, 0.3, 0.2, 1)
+
+[sub_resource type="Resource" id="TropicalGarden"]
+script = ExtResource("2_building")
+building_id = "tropical_garden"
+display_name = "Taman Tropis"
+description = "Area taman untuk mempercantik kompleks restoran."
+required_land_type = "garden"
+purchase_cost = 700000
+footprint_cells = Vector2i(12, 12)
+can_rotate = false
+display_order = 4
+visual_color = Color(0.24, 0.49, 0.29, 1)
+
+[sub_resource type="Resource" id="StorageWarehouse"]
+script = ExtResource("2_building")
+building_id = "storage_warehouse"
+display_name = "Gudang Penyimpanan"
+description = "Bangunan penyimpanan untuk mendukung operasional restoran."
+required_land_type = "warehouse"
+required_business_level = 7
+purchase_cost = 1200000
+display_order = 5
+visual_color = Color(0.48, 0.43, 0.34, 1)
+
+[sub_resource type="Resource" id="ParkingLot"]
+script = ExtResource("2_building")
+building_id = "parking_lot"
+display_name = "Area Parkir"
+description = "Area parkir untuk kendaraan pengunjung dan pegawai."
+required_land_type = "parking"
+required_business_level = 8
+purchase_cost = 1500000
+footprint_cells = Vector2i(14, 10)
+display_order = 6
+visual_color = Color(0.38, 0.4, 0.38, 1)
+
+[sub_resource type="Resource" id="ServiceBuilding"]
+script = ExtResource("2_building")
+building_id = "service_building"
+display_name = "Bangunan Servis"
+description = "Bangunan pendukung layanan dan kebutuhan operasional."
+required_land_type = "service_area"
+required_business_level = 7
+purchase_cost = 950000
+footprint_cells = Vector2i(8, 10)
+display_order = 7
+visual_color = Color(0.49, 0.42, 0.31, 1)
+
+[sub_resource type="Resource" id="DecorativePlaza"]
+script = ExtResource("2_building")
+building_id = "decorative_plaza"
+display_name = "Plaza Dekoratif"
+description = "Plaza untuk dekorasi dan ruang aktivitas pengunjung."
+required_land_type = "decorative_area"
+purchase_cost = 800000
+footprint_cells = Vector2i(10, 10)
+display_order = 8
+visual_color = Color(0.63, 0.52, 0.34, 1)
+
+[resource]
+script = ExtResource("1_catalog")
+buildings = Array[ExtResource("2_building")]([SubResource("DiningHall"), SubResource("KitchenAnnex"), SubResource("RegionalPavilion"), SubResource("TropicalGarden"), SubResource("StorageWarehouse"), SubResource("ParkingLot"), SubResource("ServiceBuilding"), SubResource("DecorativePlaza")])

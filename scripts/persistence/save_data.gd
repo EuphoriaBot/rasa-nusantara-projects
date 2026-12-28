@@ -10,7 +10,9 @@ const PRODUCTION_STATION_SCHEMA_VERSION: int = 5
 const EMPLOYEE_STATION_ASSIGNMENT_SCHEMA_VERSION: int = 6
 const RESTAURANT_REPUTATION_SCHEMA_VERSION: int = 7
 const RESTAURANT_EXPANSION_SCHEMA_VERSION: int = 8
-const SCHEMA_VERSION: int = RESTAURANT_EXPANSION_SCHEMA_VERSION
+const RESTAURANT_BUILDING_PLACEMENT_SCHEMA_VERSION: int = 9
+const BUSINESS_PROGRESSION_V2_SCHEMA_VERSION: int = 10
+const SCHEMA_VERSION: int = BUSINESS_PROGRESSION_V2_SCHEMA_VERSION
 
 # Maximum safe integer for JSON serialization.
 const MAX_SAFE_INTEGER: int = 9007199254740991
@@ -23,6 +25,9 @@ const MAX_STATION_IDS: int = 1000
 const MAX_REPUTATION_RECENT_SCORES: int = 20
 const MAX_REPUTATION_PROCESSED_ORDERS: int = 100
 const MAX_RESTAURANT_EXPANSION_CHUNKS: int = 128
+const MAX_RESTAURANT_BUILDING_PLACEMENTS: int = 2048
+const MAX_EXPANSION_BUILDING_FOOTPRINT_CELLS: int = 196
+const EXPANSION_CHUNK_DIMENSIONS_CELLS: Vector2i = Vector2i(16, 16)
 const MAX_EXPANSION_CHUNK_COORDINATE: int = 1024
 const EXPANSION_CORE_ORIGIN: Vector2i = Vector2i.ZERO
 const EXPANSION_CORE_DIMENSIONS: Vector2i = Vector2i(4, 2)
@@ -31,6 +36,26 @@ const SUPPORTED_EXPANSION_CHUNK_TYPES: Array[String] = [
 	"dining_area", "kitchen", "regional_pavilion", "garden",
 	"warehouse", "parking", "service_area", "decorative_area"
 ]
+const SUPPORTED_EXPANSION_BUILDING_IDS: Array[String] = [
+	"dining_hall",
+	"kitchen_annex",
+	"regional_pavilion",
+	"tropical_garden",
+	"storage_warehouse",
+	"parking_lot",
+	"service_building",
+	"decorative_plaza"
+]
+const EXPANSION_BUILDING_LAND_TYPES: Dictionary = {
+	"dining_hall": "dining_area",
+	"kitchen_annex": "kitchen",
+	"regional_pavilion": "regional_pavilion",
+	"tropical_garden": "garden",
+	"storage_warehouse": "warehouse",
+	"parking_lot": "parking",
+	"service_building": "service_area",
+	"decorative_plaza": "decorative_area"
+}
 
 
 # Create a new game save structure.
@@ -87,6 +112,12 @@ static func create_default() -> Dictionary:
 		# Level 1-5 visual stage. A new property starts with its 4x2 core only.
 		"restaurant_expansion": {
 			"version": EXPANSION_SNAPSHOT_VERSION,
+			"records": []
+		},
+
+		# Expansion buildings are purchased and placed only on owned chunks.
+		"restaurant_expansion_buildings": {
+			"version": 1,
 			"records": []
 		}
 	}
@@ -146,6 +177,13 @@ static func validate(data: Variant) -> String:
 	)
 	if not expansion_error.is_empty():
 		return expansion_error
+
+	var expansion_buildings_error: String = _validate_restaurant_expansion_buildings(
+		snapshot.get("restaurant_expansion_buildings"),
+		snapshot.get("restaurant_expansion")
+	)
+	if not expansion_buildings_error.is_empty():
+		return expansion_buildings_error
 
 	return ""
 
@@ -420,6 +458,82 @@ static func migrate(data: Variant) -> Dictionary:
 		snapshot["schema_version"] = RESTAURANT_EXPANSION_SCHEMA_VERSION
 		numeric_version = RESTAURANT_EXPANSION_SCHEMA_VERSION
 
+	# Version 8 -> 9: add permanent expansion building placements. Existing
+	# properties retain every purchased land chunk and start with no buildings.
+	if numeric_version == RESTAURANT_EXPANSION_SCHEMA_VERSION:
+		var v8_core_error: String = _validate_core(
+			snapshot,
+			RESTAURANT_EXPANSION_SCHEMA_VERSION
+		)
+		if not v8_core_error.is_empty():
+			return _migration_result(ERR_INVALID_DATA, {}, v8_core_error, false)
+		var v8_expansion_error: String = _validate_restaurant_expansion(
+			snapshot.get("restaurant_expansion")
+		)
+		if not v8_expansion_error.is_empty():
+			return _migration_result(ERR_INVALID_DATA, {}, v8_expansion_error, false)
+
+		if not snapshot.has("restaurant_expansion_buildings"):
+			snapshot["restaurant_expansion_buildings"] = _create_default_restaurant_expansion_buildings()
+		else:
+			var existing_buildings_error: String = _validate_restaurant_expansion_buildings(
+				snapshot["restaurant_expansion_buildings"],
+				snapshot.get("restaurant_expansion")
+			)
+			if not existing_buildings_error.is_empty():
+				return _migration_result(
+					ERR_INVALID_DATA, {}, existing_buildings_error, false
+				)
+		snapshot["schema_version"] = RESTAURANT_BUILDING_PLACEMENT_SCHEMA_VERSION
+		numeric_version = RESTAURANT_BUILDING_PLACEMENT_SCHEMA_VERSION
+
+	# Version 9 -> 10: migrate the former five-stage progression into the new
+	# ten-stage transformation curve. Keep all economy, unlock, furniture,
+	# station, reputation, land, and building records unchanged.
+	if numeric_version == RESTAURANT_BUILDING_PLACEMENT_SCHEMA_VERSION:
+		var v9_core_error: String = _validate_core(
+			snapshot,
+			RESTAURANT_BUILDING_PLACEMENT_SCHEMA_VERSION
+		)
+		if not v9_core_error.is_empty():
+			return _migration_result(ERR_INVALID_DATA, {}, v9_core_error, false)
+		var v9_products_error: String = _validate_products(snapshot.get("products"))
+		if not v9_products_error.is_empty():
+			return _migration_result(ERR_INVALID_DATA, {}, v9_products_error, false)
+		var v9_furniture_error: String = _validate_furniture_inventory(snapshot.get("furniture"))
+		if not v9_furniture_error.is_empty():
+			return _migration_result(ERR_INVALID_DATA, {}, v9_furniture_error, false)
+		var v9_stations_error: String = _validate_stations(snapshot.get("stations"))
+		if not v9_stations_error.is_empty():
+			return _migration_result(ERR_INVALID_DATA, {}, v9_stations_error, false)
+		var v9_assignments_error: String = _validate_employee_station_assignments(snapshot)
+		if not v9_assignments_error.is_empty():
+			return _migration_result(ERR_INVALID_DATA, {}, v9_assignments_error, false)
+		var v9_reputation_error: String = _validate_restaurant_reputation(snapshot.get("restaurant_reputation"))
+		if not v9_reputation_error.is_empty():
+			return _migration_result(ERR_INVALID_DATA, {}, v9_reputation_error, false)
+		var v9_expansion_error: String = _validate_restaurant_expansion(snapshot.get("restaurant_expansion"))
+		if not v9_expansion_error.is_empty():
+			return _migration_result(ERR_INVALID_DATA, {}, v9_expansion_error, false)
+		var v9_buildings_error: String = _validate_restaurant_expansion_buildings(
+			snapshot.get("restaurant_expansion_buildings"),
+			snapshot.get("restaurant_expansion")
+		)
+		if not v9_buildings_error.is_empty():
+			return _migration_result(ERR_INVALID_DATA, {}, v9_buildings_error, false)
+
+		var business_data: Dictionary = snapshot.get("business", {})
+		var old_level: int = int(business_data.get("level", 0))
+		var migrated_level: int = _map_legacy_business_level(old_level)
+		if migrated_level < 1:
+			return _migration_result(
+				ERR_INVALID_DATA, {}, "Unsupported legacy business level for progression v2.", false
+			)
+		business_data["level"] = migrated_level
+		snapshot["business"] = business_data
+		snapshot["schema_version"] = BUSINESS_PROGRESSION_V2_SCHEMA_VERSION
+		numeric_version = BUSINESS_PROGRESSION_V2_SCHEMA_VERSION
+
 	var migrated_error: String = validate(snapshot)
 	if not migrated_error.is_empty():
 		return _migration_result(ERR_INVALID_DATA, {}, migrated_error, false)
@@ -432,6 +546,21 @@ static func migrate(data: Variant) -> Dictionary:
 		],
 		true
 	)
+
+
+static func _map_legacy_business_level(old_level: int) -> int:
+	match old_level:
+		1:
+			return 1
+		2:
+			return 5
+		3:
+			return 7
+		4:
+			return 8
+		5:
+			return 10
+	return -1
 
 
 static func _validate_core(
@@ -458,7 +587,10 @@ static func _validate_core(
 	var business: Variant = snapshot.get("business")
 	if typeof(business) != TYPE_DICTIONARY:
 		return "Missing or invalid business data."
-	if not _is_valid_integer(business.get("level"), 1):
+	var maximum_business_level: int = (
+		10 if expected_version >= BUSINESS_PROGRESSION_V2_SCHEMA_VERSION else 5
+	)
+	if not is_valid_json_integer(business.get("level"), 1, maximum_business_level):
 		return "Invalid business level."
 
 	var upgrades: Variant = snapshot.get("upgrades")
@@ -685,6 +817,144 @@ static func _validate_restaurant_expansion(value: Variant) -> String:
 
 	if not _are_expansion_records_connected(coordinate_lookup):
 		return "Restaurant expansion chunks must remain connected to the core property."
+	return ""
+
+
+static func _is_valid_expansion_building_placement_id(value: String) -> bool:
+	if not value.begins_with("building_") or value.strip_edges() != value:
+		return false
+	var serial_text: String = value.trim_prefix("building_")
+	if not serial_text.is_valid_int():
+		return false
+	var serial: int = int(serial_text)
+	return (
+		serial >= 1
+		and serial <= MAX_RESTAURANT_BUILDING_PLACEMENTS
+		and value == "building_%06d" % serial
+	)
+
+
+static func _create_default_restaurant_expansion_buildings() -> Dictionary:
+	return {
+		"version": 1,
+		"records": []
+	}
+
+
+static func _validate_restaurant_expansion_buildings(
+	value: Variant,
+	expansion_value: Variant
+) -> String:
+	if typeof(value) != TYPE_DICTIONARY:
+		return "Missing or invalid restaurant expansion building data."
+	if typeof(expansion_value) != TYPE_DICTIONARY:
+		return "Expansion building placements require valid expansion ownership."
+
+	var building_snapshot: Dictionary = value
+	var version: Variant = building_snapshot.get("version")
+	if not is_valid_json_integer(version, 1, 1):
+		return "Unsupported restaurant expansion building snapshot version."
+	var records_value: Variant = building_snapshot.get("records")
+	if typeof(records_value) != TYPE_ARRAY:
+		return "Invalid restaurant expansion building records."
+	var records: Array = records_value
+	if records.size() > MAX_RESTAURANT_BUILDING_PLACEMENTS:
+		return "Too many restaurant expansion building placements."
+
+	var expansion_dictionary: Dictionary = expansion_value
+	var expansion_records_value: Variant = expansion_dictionary.get("records")
+	if typeof(expansion_records_value) != TYPE_ARRAY:
+		return "Expansion building placements require valid owned land records."
+
+	var owned_land_types: Dictionary = {}
+	for expansion_record_value in expansion_records_value:
+		if typeof(expansion_record_value) != TYPE_DICTIONARY:
+			return "Expansion building placements contain malformed land ownership."
+		var expansion_record: Dictionary = expansion_record_value
+		var land_x: Variant = expansion_record.get("chunk_x")
+		var land_y: Variant = expansion_record.get("chunk_y")
+		if not is_valid_json_integer(land_x, -MAX_EXPANSION_CHUNK_COORDINATE, MAX_EXPANSION_CHUNK_COORDINATE):
+			return "Expansion building land has an invalid X coordinate."
+		if not is_valid_json_integer(land_y, -MAX_EXPANSION_CHUNK_COORDINATE, MAX_EXPANSION_CHUNK_COORDINATE):
+			return "Expansion building land has an invalid Y coordinate."
+		var land_key: String = _expansion_coordinate_key(
+			Vector2i(int(land_x), int(land_y))
+		)
+		owned_land_types[land_key] = str(expansion_record.get("chunk_type", ""))
+
+	var registered_ids: Dictionary = {}
+	var occupied_cells: Dictionary = {}
+	for record_value in records:
+		if typeof(record_value) != TYPE_DICTIONARY:
+			return "Invalid expansion building placement record."
+		var record: Dictionary = record_value
+
+		var placement_id_value: Variant = record.get("placement_id")
+		if typeof(placement_id_value) != TYPE_STRING:
+			return "Invalid expansion building placement ID."
+		var placement_id: String = str(placement_id_value)
+		if not _is_valid_expansion_building_placement_id(placement_id):
+			return "Malformed expansion building placement ID."
+		if registered_ids.has(placement_id):
+			return "Duplicate expansion building placement ID."
+		registered_ids[placement_id] = true
+
+		var building_id_value: Variant = record.get("building_id")
+		if typeof(building_id_value) != TYPE_STRING:
+			return "Invalid expansion building catalog ID."
+		var building_id: String = str(building_id_value)
+		if not SUPPORTED_EXPANSION_BUILDING_IDS.has(building_id):
+			return "Unsupported expansion building catalog ID."
+
+		var chunk_x: Variant = record.get("chunk_x")
+		var chunk_y: Variant = record.get("chunk_y")
+		var cell_x: Variant = record.get("cell_x")
+		var cell_y: Variant = record.get("cell_y")
+		var footprint_x: Variant = record.get("footprint_x")
+		var footprint_y: Variant = record.get("footprint_y")
+		if not is_valid_json_integer(chunk_x, -MAX_EXPANSION_CHUNK_COORDINATE, MAX_EXPANSION_CHUNK_COORDINATE):
+			return "Invalid expansion building chunk X coordinate."
+		if not is_valid_json_integer(chunk_y, -MAX_EXPANSION_CHUNK_COORDINATE, MAX_EXPANSION_CHUNK_COORDINATE):
+			return "Invalid expansion building chunk Y coordinate."
+		if not is_valid_json_integer(cell_x, 0, EXPANSION_CHUNK_DIMENSIONS_CELLS.x - 1):
+			return "Invalid expansion building cell X coordinate."
+		if not is_valid_json_integer(cell_y, 0, EXPANSION_CHUNK_DIMENSIONS_CELLS.y - 1):
+			return "Invalid expansion building cell Y coordinate."
+		if not is_valid_json_integer(footprint_x, 1, EXPANSION_CHUNK_DIMENSIONS_CELLS.x):
+			return "Invalid expansion building footprint X dimension."
+		if not is_valid_json_integer(footprint_y, 1, EXPANSION_CHUNK_DIMENSIONS_CELLS.y):
+			return "Invalid expansion building footprint Y dimension."
+
+		var coordinate := Vector2i(int(chunk_x), int(chunk_y))
+		var coordinate_key: String = _expansion_coordinate_key(coordinate)
+		if not owned_land_types.has(coordinate_key):
+			return "Expansion building must be placed on owned land."
+		if str(owned_land_types[coordinate_key]) != str(EXPANSION_BUILDING_LAND_TYPES[building_id]):
+			return "Expansion building does not match the owned land type."
+		if (
+			int(footprint_x) * int(footprint_y) > MAX_EXPANSION_BUILDING_FOOTPRINT_CELLS
+			or int(cell_x) + int(footprint_x) > EXPANSION_CHUNK_DIMENSIONS_CELLS.x
+			or int(cell_y) + int(footprint_y) > EXPANSION_CHUNK_DIMENSIONS_CELLS.y
+		):
+			return "Expansion building footprint is invalid or extends outside its owned chunk."
+
+		var rotation_value: Variant = record.get("rotation_degrees")
+		if (
+			not is_valid_json_integer(rotation_value, 0, 270)
+			or int(rotation_value) not in [0, 90, 180, 270]
+		):
+			return "Invalid expansion building rotation."
+		var purchase_cost: Variant = record.get("purchase_cost")
+		if not is_valid_json_integer(purchase_cost, 1, MAX_SAFE_INTEGER):
+			return "Invalid expansion building purchase cost."
+
+		for y in range(int(cell_y), int(cell_y) + int(footprint_y)):
+			for x in range(int(cell_x), int(cell_x) + int(footprint_x)):
+				var occupied_key: String = "%s:%d,%d" % [coordinate_key, x, y]
+				if occupied_cells.has(occupied_key):
+					return "Expansion building placements overlap."
+				occupied_cells[occupied_key] = placement_id
+
 	return ""
 
 

@@ -18,14 +18,15 @@ func _ready() -> void:
 
 
 func _run_tests() -> void:
-	assert(LAYOUT_CATALOG.validate_against_business_catalog(
+	var catalog_validation_error: String = LAYOUT_CATALOG.validate_against_business_catalog(
 		BUSINESS_CATALOG,
 		VISUAL_CATALOG
-	).is_empty())
-	_pass("Restaurant layout catalog matches all five business and visual stages")
+	)
+	assert(catalog_validation_error.is_empty(), catalog_validation_error)
+	_pass("Restaurant layout catalog matches all ten business and visual stages")
 
-	assert(LAYOUT_CATALOG.get_profile_count() == 5)
-	_pass("Five layout profiles are registered in contiguous business-level order")
+	assert(LAYOUT_CATALOG.get_profile_count() == 10)
+	_pass("Ten layout profiles are registered in contiguous business-level order")
 
 	var level_one: RestaurantLayoutProfileData = (
 		LAYOUT_CATALOG.get_profile_for_level(1)
@@ -36,7 +37,7 @@ func _run_tests() -> void:
 	assert(level_one.cell_size == Vector2i(32, 32))
 	_pass("Level 1 keeps furniture placement disabled for the original cart business")
 
-	for level in range(2, 6):
+	for level in range(5, 11):
 		var profile: RestaurantLayoutProfileData = (
 			LAYOUT_CATALOG.get_profile_for_level(level)
 		)
@@ -48,7 +49,7 @@ func _run_tests() -> void:
 		_pass("Level %d has valid furniture zones and a 32-unit grid" % level)
 
 	var level_two: RestaurantLayoutProfileData = (
-		LAYOUT_CATALOG.get_profile_for_level(2)
+		LAYOUT_CATALOG.get_profile_for_level(5)
 	)
 	var sample_cell := Vector2i(4, 2)
 	var sample_local_position: Vector2 = level_two.cell_to_local(sample_cell)
@@ -71,7 +72,7 @@ func _run_tests() -> void:
 		if found_placeable_cell:
 			break
 	assert(found_placeable_cell)
-	_pass("Level 2 exposes at least one valid furniture placement cell")
+	_pass("Level 5 exposes at least one valid furniture placement cell")
 
 	var found_reserved_customer_cell: bool = false
 	for zone in level_two.reserved_customer_zones:
@@ -100,14 +101,14 @@ func _run_tests() -> void:
 	_pass("Furniture placement rejects locked, empty, and out-of-bounds footprints")
 
 	var isolated_profile: RestaurantLayoutProfileData = (
-		LAYOUT_CATALOG.get_profile_for_level(2)
+		LAYOUT_CATALOG.get_profile_for_level(5)
 	)
 	isolated_profile.grid_dimensions = Vector2i(1, 1)
 	isolated_profile.buildable_zones.clear()
-	assert(LAYOUT_CATALOG.get_profile_for_level(2).grid_dimensions != Vector2i(1, 1))
+	assert(LAYOUT_CATALOG.get_profile_for_level(5).grid_dimensions != Vector2i(1, 1))
 	_pass("Layout catalog lookups return isolated Resource copies")
 
-	assert(LAYOUT_CATALOG.get_profile_by_id("restaurant").business_level == 4)
+	assert(LAYOUT_CATALOG.get_profile_by_id("restaurant").business_level == 8)
 	assert(LAYOUT_CATALOG.get_profile_for_level(99) == null)
 	assert(LAYOUT_CATALOG.get_profile_by_id("missing") == null)
 	_pass("Layout lookup by level and ID safely handles missing entries")
@@ -119,17 +120,17 @@ func _run_tests() -> void:
 
 
 func _test_invalid_profiles() -> void:
-	var invalid_cell := LAYOUT_CATALOG.get_profile_for_level(2)
+	var invalid_cell := LAYOUT_CATALOG.get_profile_for_level(5)
 	invalid_cell.cell_size = Vector2i.ZERO
 	assert(not invalid_cell.validate().is_empty())
 	_pass("Invalid cell size is rejected")
 
-	var invalid_zone := LAYOUT_CATALOG.get_profile_for_level(2)
+	var invalid_zone := LAYOUT_CATALOG.get_profile_for_level(5)
 	invalid_zone.buildable_zones = [Rect2(10000, 10000, 32, 32)]
 	assert(not invalid_zone.validate().is_empty())
 	_pass("Buildable zones outside the grid are rejected")
 
-	var unaligned_zone := LAYOUT_CATALOG.get_profile_for_level(2)
+	var unaligned_zone := LAYOUT_CATALOG.get_profile_for_level(5)
 	unaligned_zone.buildable_zones = [Rect2(-415, -208, 832, 352)]
 	assert(not unaligned_zone.validate().is_empty())
 	_pass("Buildable zones that do not align to the grid are rejected")

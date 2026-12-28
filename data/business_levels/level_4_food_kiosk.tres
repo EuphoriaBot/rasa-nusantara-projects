@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="BusinessLevelData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/business_level_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+level = 4
+business_type = "food_kiosk"
+visual_stage_id = "food_kiosk"
+display_name = "Kios Kuliner"
+description = "Kios semi permanen dengan counter dan area persiapan yang lebih tertata."
+upgrade_cost = 120000
+required_total_earnings = 250000
+max_customer_capacity = 8
+max_employee_capacity = 2
+max_active_menu_slots = 4
+unlocked_feature_ids = Array[String](["basic_counter", "manual_ordering"])

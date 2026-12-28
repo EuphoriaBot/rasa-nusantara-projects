@@ -73,10 +73,13 @@ func _run_tests() -> void:
 
 	_setup_furniture_runtime()
 	assert(GameState.try_advance_business_level(1, 2))
-	assert(_visual_controller.apply_business_level(2))
-	assert(_layout_system.get_active_business_level() == 2)
+	assert(GameState.try_advance_business_level(2, 3))
+	assert(GameState.try_advance_business_level(3, 4))
+	assert(GameState.try_advance_business_level(4, 5))
+	assert(_visual_controller.apply_business_level(5))
+	assert(_layout_system.get_active_business_level() == 5)
 	assert(_session.save_now() == OK)
-	_pass("Placement persistence uses the active Level 2 restaurant layout")
+	_pass("Placement persistence uses the active Level 5 restaurant layout")
 
 	assert(_session.attach_furniture_inventory_system(_inventory_system) == OK)
 	assert(_session.has_furniture_inventory_system())

@@ -1,7 +1,7 @@
-[gd_resource type="Resource" script_class="FurnitureData" load_steps=4 format=3]
+[gd_resource type="Resource" script_class="FurnitureData" format=3 uid="uid://blw2gscyg8hxr"]
 
-[ext_resource type="Script" path="res://scripts/data/furniture_data.gd" id="1"]
-[ext_resource type="Texture2D" path="res://assets/furniture/icons/wooden_dining_table.png" id="2_icon"]
+[ext_resource type="Script" uid="uid://dc5iw7j1dafhe" path="res://scripts/data/furniture_data.gd" id="1"]
+[ext_resource type="Texture2D" uid="uid://6ohjlotyysv8" path="res://assets/furniture/icons/wooden_dining_table.png" id="2_icon"]
 [ext_resource type="PackedScene" path="res://scenes/furniture/visuals/wooden_dining_table.tscn" id="3_visual"]
 
 [resource]
@@ -13,8 +13,6 @@ description = "Meja makan kayu sederhana untuk empat pelanggan."
 purchase_cost = 45000
 resale_value = 22500
 footprint_cells = Vector2i(2, 2)
-can_rotate = true
-required_business_level = 2
 max_owned_count = 8
 display_order = 10
 seating_capacity = 4

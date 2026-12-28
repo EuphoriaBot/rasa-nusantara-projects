@@ -97,7 +97,7 @@ func _run_tests() -> void:
 	))
 	_pass("Visual manager transform follows the active business stage rotation and scale")
 
-	assert(visual_controller.apply_business_level(2))
+	assert(visual_controller.apply_business_level(5))
 	assert(placement_system.set_owned_count("small_dining_table", 2))
 	assert(placement_system.select_furniture("small_dining_table"))
 	assert(placement_system.rotate_selected(true))
@@ -172,7 +172,7 @@ func _run_tests() -> void:
 	assert(not lamp_visual.visible)
 	_pass("Visual instances hide when the active business layout no longer permits furniture")
 
-	assert(visual_controller.apply_business_level(2))
+	assert(visual_controller.apply_business_level(5))
 	assert(visual_system.global_transform.is_equal_approx(
 		visual_controller.get_active_stage().global_transform
 	))

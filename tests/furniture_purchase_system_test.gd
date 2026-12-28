@@ -141,21 +141,20 @@ func _run_tests() -> void:
 		"small_dining_table",
 		1
 	)
-	assert(locked_preview["required_business_level"] == 2)
+	assert(locked_preview["required_business_level"] == 5)
 	assert(locked_preview["business_level"] == 2)
 	assert(locked_preview["unit_cost"] == 30000)
 	assert(locked_preview["total_cost"] == 30000)
 	_pass("Purchase preview exposes item price, required level, and current business level")
 
 	assert(not _purchase_system.try_purchase("small_dining_table", 1))
-	assert(
-		_purchase_system.get_last_rejection_reason()
-		== "insufficient_funds"
-	)
+	assert(_purchase_system.get_last_rejection_reason() == "business_level_requirement_not_met")
 	assert(_inventory_system.get_owned_count("small_dining_table") == 0)
 	assert(GameState.get_money() == 0)
-	_pass("Insufficient funds reject the purchase without changing money or stock")
+	_pass("Furniture remains locked before Warung Tenda despite a valid catalog item")
 
+	assert(_set_test_economy(0, 0, 5))
+	assert(_visual_controller.apply_business_level(5))
 	GameState.add_money(100000)
 	var batch_preview: Dictionary = _purchase_system.get_purchase_preview(
 		"small_dining_table",
@@ -200,7 +199,7 @@ func _run_tests() -> void:
 	_pass("A second furniture category can be purchased through the same transaction flow")
 
 	assert(_placement_system.get_owned_count("wooden_chair") == 2)
-	assert(_visual_controller.apply_business_level(2))
+	assert(_visual_controller.apply_business_level(5))
 	assert(_placement_system.select_furniture("wooden_chair"))
 	_pass("Purchased inventory synchronizes with placement ownership and becomes selectable")
 

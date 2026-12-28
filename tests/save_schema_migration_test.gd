@@ -17,6 +17,7 @@ func _ready() -> void:
 	legacy.erase("stations")
 	legacy.erase("restaurant_reputation")
 	legacy.erase("restaurant_expansion")
+	legacy.erase("restaurant_expansion_buildings")
 	legacy["employees"].erase("station_assignments")
 	legacy["economy"]["money"] = 75000
 	legacy["economy"]["total_earnings"] = 125000
@@ -49,6 +50,7 @@ func _ready() -> void:
 	version_four.erase("stations")
 	version_four.erase("restaurant_reputation")
 	version_four.erase("restaurant_expansion")
+	version_four.erase("restaurant_expansion_buildings")
 	version_four["employees"].erase("station_assignments")
 	var migrated_v4: Dictionary = SaveData.migrate(version_four)
 	assert(migrated_v4["error"] == OK)
@@ -76,6 +78,7 @@ func _ready() -> void:
 	version_five["employees"].erase("station_assignments")
 	version_five.erase("restaurant_reputation")
 	version_five.erase("restaurant_expansion")
+	version_five.erase("restaurant_expansion_buildings")
 	version_five["stations"]["unlocked_ids"] = ["drink_counter", "grill"]
 	var migrated_v5: Dictionary = SaveData.migrate(version_five)
 	assert(migrated_v5["error"] == OK)
@@ -97,6 +100,7 @@ func _ready() -> void:
 	version_six["schema_version"] = SaveData.EMPLOYEE_STATION_ASSIGNMENT_SCHEMA_VERSION
 	version_six.erase("restaurant_reputation")
 	version_six.erase("restaurant_expansion")
+	version_six.erase("restaurant_expansion_buildings")
 	version_six["economy"]["money"] = 42000
 	version_six["employees"]["hired_ids"] = ["mas_joko"]
 	version_six["employees"]["station_assignments"] = {"mas_joko": "drink_counter"}
@@ -118,6 +122,7 @@ func _ready() -> void:
 	var version_seven: Dictionary = current.duplicate(true)
 	version_seven["schema_version"] = SaveData.RESTAURANT_REPUTATION_SCHEMA_VERSION
 	version_seven.erase("restaurant_expansion")
+	version_seven.erase("restaurant_expansion_buildings")
 	version_seven["economy"]["money"] = 88000
 	version_seven["restaurant_reputation"]["recent_scores"] = [88]
 	version_seven["restaurant_reputation"]["total_reviews"] = 1
@@ -130,8 +135,86 @@ func _ready() -> void:
 	assert(migrated_v7["data"]["restaurant_reputation"]["recent_scores"] == [88])
 	assert(migrated_v7["data"]["restaurant_expansion"]["version"] == 1)
 	assert(migrated_v7["data"]["restaurant_expansion"]["records"].is_empty())
+	assert(migrated_v7["data"]["restaurant_expansion_buildings"]["records"].is_empty())
 	assert(not version_seven.has("restaurant_expansion"))
-	print("[PASS] Version-7 migration adds empty expansion ownership and preserves reputation")
+	assert(not version_seven.has("restaurant_expansion_buildings"))
+	print("[PASS] Version-7 migration adds empty expansion ownership and building defaults while preserving reputation")
+
+	# Version-8 saves gain an empty building placement section without receiving free buildings.
+	var version_eight: Dictionary = current.duplicate(true)
+	version_eight["schema_version"] = SaveData.RESTAURANT_EXPANSION_SCHEMA_VERSION
+	version_eight["restaurant_expansion"]["records"] = [{
+		"chunk_id": "expansion_p4_p0",
+		"chunk_x": 4,
+		"chunk_y": 0,
+		"chunk_type": "dining_area",
+		"purchase_cost": 250000
+	}]
+	version_eight.erase("restaurant_expansion_buildings")
+	version_eight["economy"]["money"] = 99000
+	var migrated_v8: Dictionary = SaveData.migrate(version_eight)
+	assert(migrated_v8["error"] == OK)
+	assert(migrated_v8["migrated"])
+	assert(migrated_v8["data"]["schema_version"] == SaveData.SCHEMA_VERSION)
+	assert(migrated_v8["data"]["economy"]["money"] == 99000)
+	assert(migrated_v8["data"]["restaurant_expansion"]["records"].size() == 1)
+	assert(migrated_v8["data"]["restaurant_expansion_buildings"]["records"].is_empty())
+	assert(not version_eight.has("restaurant_expansion_buildings"))
+	print("[PASS] Version-8 migration adds empty building placement data and preserves purchased land")
+
+	# Version-9 business progression is mapped into the approved ten-stage curve.
+	# Existing economy, unlocks, reputation, purchased land, and placed buildings
+	# must remain unchanged, and the source dictionary must not be mutated.
+	var legacy_level_map: Array[int] = [1, 5, 7, 8, 10]
+	for old_level in range(1, 6):
+		var version_nine: Dictionary = current.duplicate(true)
+		version_nine["schema_version"] = SaveData.RESTAURANT_BUILDING_PLACEMENT_SCHEMA_VERSION
+		version_nine["business"]["level"] = old_level
+		version_nine["economy"]["money"] = 1234567
+		version_nine["economy"]["total_earnings"] = 7654321
+		version_nine["restaurant_reputation"]["recent_scores"] = [88, 92]
+		version_nine["restaurant_reputation"]["total_reviews"] = 2
+		version_nine["restaurant_reputation"]["processed_order_keys"] = ["legacy:1", "legacy:2"]
+		version_nine["restaurant_expansion"]["records"] = [{
+			"chunk_id": "expansion_p4_p0",
+			"chunk_x": 4,
+			"chunk_y": 0,
+			"chunk_type": "dining_area",
+			"purchase_cost": 250000
+		}]
+		version_nine["restaurant_expansion_buildings"]["records"] = [{
+			"placement_id": "building_000001",
+			"building_id": "dining_hall",
+			"chunk_x": 4,
+			"chunk_y": 0,
+			"cell_x": 2,
+			"cell_y": 2,
+			"footprint_x": 12,
+			"footprint_y": 10,
+			"rotation_degrees": 0,
+			"purchase_cost": 1500000
+		}]
+		var migrated_v9: Dictionary = SaveData.migrate(version_nine)
+		assert(migrated_v9["error"] == OK)
+		assert(migrated_v9["migrated"])
+		assert(migrated_v9["data"]["schema_version"] == SaveData.SCHEMA_VERSION)
+		assert(migrated_v9["data"]["business"]["level"] == legacy_level_map[old_level - 1])
+		assert(migrated_v9["data"]["economy"]["money"] == 1234567)
+		assert(migrated_v9["data"]["economy"]["total_earnings"] == 7654321)
+		assert(migrated_v9["data"]["restaurant_reputation"]["recent_scores"] == [88, 92])
+		assert(migrated_v9["data"]["restaurant_reputation"]["total_reviews"] == 2)
+		assert(migrated_v9["data"]["restaurant_expansion"]["records"].size() == 1)
+		assert(migrated_v9["data"]["restaurant_expansion_buildings"]["records"].size() == 1)
+		assert(migrated_v9["data"]["restaurant_expansion_buildings"]["records"][0]["purchase_cost"] == 1500000)
+		assert(version_nine["schema_version"] == SaveData.RESTAURANT_BUILDING_PLACEMENT_SCHEMA_VERSION)
+		assert(version_nine["business"]["level"] == old_level)
+	print("[PASS] Version-9 migration maps all five legacy levels to 1/5/7/8/10 without losing progress")
+
+	var invalid_v9_level: Dictionary = current.duplicate(true)
+	invalid_v9_level["schema_version"] = SaveData.RESTAURANT_BUILDING_PLACEMENT_SCHEMA_VERSION
+	invalid_v9_level["business"]["level"] = 6
+	assert(SaveData.migrate(invalid_v9_level)["error"] == ERR_INVALID_DATA)
+	print("[PASS] Version-9 migration rejects business levels outside the former five-stage range")
 
 	# Invalid reputation data is rejected rather than silently normalized.
 	var invalid_reputation: Dictionary = current.duplicate(true)

@@ -8,7 +8,7 @@ extends Resource
 
 @export var hire_cost: int = 0
 @export var unlocks_auto_cooking: bool = false
-@export_range(1, 5, 1) var required_business_level: int = 1
+@export_range(1, 10, 1) var required_business_level: int = 1
 
 # The station this employee should be assigned to when the roster is created.
 # Runtime reassignment will be managed by EmployeeSystem, not by mutating this Resource.

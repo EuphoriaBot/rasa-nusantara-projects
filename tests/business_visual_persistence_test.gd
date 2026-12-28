@@ -70,7 +70,7 @@ func _run_tests() -> void:
 	assert(GameState.get_warung_level() == 1)
 	assert(_visual_controller.get_active_business_level() == 1)
 	assert(_visual_controller.get_active_visual_stage_id() == "cart")
-	assert(_visual_controller.get_active_display_name() == "Gerobak Kecil")
+	assert(_visual_controller.get_active_display_name() == "Gerobak Dorong")
 	assert(_environment_root.get_child_count() == 1)
 	var initial_save: Dictionary = SaveManager.load_game(_test_path)
 	assert(initial_save["error"] == OK)
@@ -81,14 +81,19 @@ func _run_tests() -> void:
 	GameState.add_money(13000000)
 
 	var expected_stage_ids: Dictionary = {
-		2: "street_warung",
-		3: "warung",
-		4: "restaurant",
-		5: "premium_restaurant"
+		2: "motor_cart",
+		3: "street_food_stall",
+		4: "food_kiosk",
+		5: "street_warung",
+		6: "food_truck_hub",
+		7: "warung",
+		8: "restaurant",
+		9: "family_restaurant",
+		10: "premium_restaurant"
 	}
 
 	# Test 2: Upgrade through every stage and verify the visual and save together.
-	for target_level in range(2, 6):
+	for target_level in range(2, 11):
 		_last_transition_accepted = false
 		assert(_progression.try_upgrade())
 		assert(GameState.get_warung_level() == target_level)
@@ -137,10 +142,10 @@ func _run_tests() -> void:
 			" with the matching business visual"
 		)
 
-	# Test 3: Level 5 should have a valid Level 4 backup from the previous commit.
+	# Test 3: Level 10 should have a valid Level 9 backup from the previous committed upgrade.
 	var backup_result: Dictionary = SaveManager.load_game(_test_path + ".bak")
 	assert(backup_result["error"] == OK)
-	assert(int(backup_result["data"]["business"]["level"]) == 4)
+	assert(int(backup_result["data"]["business"]["level"]) == 9)
 	print("[PASS] Previous committed business level is preserved in the save backup")
 
 	# Test 4: Corrupt the primary save and verify recovery selects the valid backup.
@@ -153,15 +158,15 @@ func _run_tests() -> void:
 
 	await _dispose_runtime()
 	assert(_create_runtime())
-	assert(GameState.get_warung_level() == 4)
-	assert(_visual_controller.get_active_business_level() == 4)
-	assert(_visual_controller.get_active_visual_stage_id() == "restaurant")
-	assert(_visual_controller.get_active_display_name() == "Rumah Makan")
+	assert(GameState.get_warung_level() == 9)
+	assert(_visual_controller.get_active_business_level() == 9)
+	assert(_visual_controller.get_active_visual_stage_id() == "family_restaurant")
+	assert(_visual_controller.get_active_display_name() == "Restoran Keluarga")
 
 	var recovered_primary: Dictionary = SaveManager.load_game(_test_path)
 	assert(recovered_primary["error"] == OK)
-	assert(int(recovered_primary["data"]["business"]["level"]) == 4)
-	print("[PASS] Backup recovery restores Level 4 and its matching restaurant visual")
+	assert(int(recovered_primary["data"]["business"]["level"]) == 9)
+	print("[PASS] Backup recovery restores Level 9 and its matching family restaurant visual")
 
 	# Test 5: Recovery must not duplicate or leave extra visual stages.
 	assert(_visual_controller.get_active_stage() != null)
@@ -169,7 +174,7 @@ func _run_tests() -> void:
 	assert(_environment_root.get_child_count() == 1)
 	print("[PASS] Recovered business visual initializes exactly one active stage")
 
-	assert(_transition_finished_levels == [2, 3, 4, 5])
+	assert(_transition_finished_levels == [2, 3, 4, 5, 6, 7, 8, 9, 10])
 	print("[PASS] Transition completion signals fire once per committed upgrade")
 
 

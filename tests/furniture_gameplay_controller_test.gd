@@ -121,17 +121,17 @@ func _run_tests() -> void:
 	var table_details: Dictionary = _controller.get_furniture_details("small_dining_table")
 	assert(not table_details.is_empty())
 	assert(not bool(table_details.get("is_unlocked", true)))
-	assert(table_details.get("required_business_level") == 2)
+	assert(table_details.get("required_business_level") == 5)
 	assert(table_details.get("owned_count") == 0)
 	assert(not _controller.purchase_furniture("small_dining_table", 1))
 	_pass("Level 1 details expose locked furniture and reject purchase")
 
-	assert(_set_test_economy(100000, 0, 2))
-	assert(_visual_controller.apply_business_level(2))
+	assert(_set_test_economy(100000, 0, 5))
+	assert(_visual_controller.apply_business_level(5))
 	var chair_rows: Array[Dictionary] = _controller.get_inventory_rows("chair")
 	assert(chair_rows.size() == 1)
 	assert(chair_rows[0].get("furniture_id") == "wooden_chair")
-	_pass("Category filtering and current business-level unlock state update after expansion")
+	_pass("Category filtering and current business-level unlock state update at Level 5")
 
 	var purchase_preview: Dictionary = _controller.get_purchase_preview(
 		"small_dining_table",

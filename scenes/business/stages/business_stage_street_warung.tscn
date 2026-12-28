@@ -5,9 +5,9 @@
 [node name="BusinessStageStreetWarung" type="Node2D"]
 script = ExtResource("1_script")
 visual_stage_id = "street_warung"
-business_level = 2
+business_level = 5
 display_name = "Warung Tenda"
-footprint_size = Vector2(960, 575)
+footprint_size = Vector2(1000, 575)
 
 [node name="StageVisual" type="Node2D" parent="."]
 

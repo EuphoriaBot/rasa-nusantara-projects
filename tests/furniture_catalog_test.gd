@@ -91,8 +91,8 @@ func _test_category_filtering() -> void:
 
 func _test_business_level_availability() -> void:
 	assert(_catalog.get_available_furniture(1).is_empty())
-	assert(_catalog.get_available_furniture(2).size() == 5)
-	assert(_catalog.get_available_furniture(3, "dining_table").size() == 2)
+	assert(_catalog.get_available_furniture(5).size() == 5)
+	assert(_catalog.get_available_furniture(5, "dining_table").size() == 2)
 	assert(_catalog.get_available_furniture(0).is_empty())
 	assert(_catalog.get_available_furniture(-1).is_empty())
 	_pass("Availability filtering respects business level requirements")
@@ -100,11 +100,11 @@ func _test_business_level_availability() -> void:
 
 func _test_style_tag_filtering() -> void:
 	var nusantara_items: Array[FurnitureData] = (
-		_catalog.get_furniture_by_style_tag("nusantara", 2)
+		_catalog.get_furniture_by_style_tag("nusantara", 5)
 	)
 	assert(nusantara_items.size() == 3)
-	assert(_catalog.get_furniture_by_style_tag("greenery", 2).size() == 1)
-	assert(_catalog.get_furniture_by_style_tag("unknown_style", 2).is_empty())
+	assert(_catalog.get_furniture_by_style_tag("greenery", 5).size() == 1)
+	assert(_catalog.get_furniture_by_style_tag("unknown_style", 5).is_empty())
 	_pass("Style-tag filtering returns matching available furniture")
 
 
@@ -117,8 +117,8 @@ func _test_search_by_name_id_and_description() -> void:
 
 func _test_search_level_filtering() -> void:
 	assert(_catalog.search_furniture("", 1, true).is_empty())
-	assert(_catalog.search_furniture("meja", 2, true).size() == 2)
-	assert(_catalog.search_furniture("lampu", 2, true).size() == 1)
+	assert(_catalog.search_furniture("meja", 5, true).size() == 2)
+	assert(_catalog.search_furniture("lampu", 5, true).size() == 1)
 	assert(_catalog.search_furniture("meja", 1, false).is_empty())
 	_pass("Furniture search respects available-only and business-level filters")
 

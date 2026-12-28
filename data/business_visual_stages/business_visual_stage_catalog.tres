@@ -1,13 +1,18 @@
-[gd_resource type="Resource" script_class="BusinessVisualStageCatalog" load_steps=8 format=3]
+[gd_resource type="Resource" script_class="BusinessVisualStageCatalog" format=3 uid="uid://cu3eacwyyg4vg"]
 
-[ext_resource type="Script" path="res://scripts/data/business_visual_stage_catalog.gd" id="1_script"]
-[ext_resource type="Script" path="res://scripts/data/business_visual_stage_data.gd" id="7_data_script"]
-[ext_resource type="Resource" path="res://data/business_visual_stages/cart.tres" id="2_cart"]
-[ext_resource type="Resource" path="res://data/business_visual_stages/street_warung.tres" id="3_street"]
-[ext_resource type="Resource" path="res://data/business_visual_stages/warung.tres" id="4_warung"]
-[ext_resource type="Resource" path="res://data/business_visual_stages/restaurant.tres" id="5_restaurant"]
-[ext_resource type="Resource" path="res://data/business_visual_stages/premium_restaurant.tres" id="6_premium"]
+[ext_resource type="Script" uid="uid://bwulpolg8m5e6" path="res://scripts/data/business_visual_stage_catalog.gd" id="1_script"]
+[ext_resource type="Script" uid="uid://87pi7agtsbj1" path="res://scripts/data/business_visual_stage_data.gd" id="2_data_script"]
+[ext_resource type="Resource" uid="uid://dc7oqe51fse7c" path="res://data/business_visual_stages/cart.tres" id="3"]
+[ext_resource type="Resource" path="res://data/business_visual_stages/motor_cart.tres" id="4"]
+[ext_resource type="Resource" path="res://data/business_visual_stages/street_food_stall.tres" id="5"]
+[ext_resource type="Resource" path="res://data/business_visual_stages/food_kiosk.tres" id="6"]
+[ext_resource type="Resource" uid="uid://bt54ftnrw00b2" path="res://data/business_visual_stages/street_warung.tres" id="7"]
+[ext_resource type="Resource" path="res://data/business_visual_stages/food_truck_hub.tres" id="8"]
+[ext_resource type="Resource" uid="uid://dad76sqihjh23" path="res://data/business_visual_stages/warung.tres" id="9"]
+[ext_resource type="Resource" uid="uid://b6piv6g57d7be" path="res://data/business_visual_stages/restaurant.tres" id="10"]
+[ext_resource type="Resource" path="res://data/business_visual_stages/family_restaurant.tres" id="11"]
+[ext_resource type="Resource" uid="uid://gyjkjin3moef" path="res://data/business_visual_stages/premium_restaurant.tres" id="12"]
 
 [resource]
 script = ExtResource("1_script")
-stages = Array[ExtResource("7_data_script")]([ExtResource("2_cart"), ExtResource("3_street"), ExtResource("4_warung"), ExtResource("5_restaurant"), ExtResource("6_premium")])
+stages = Array[ExtResource("2_data_script")]([ExtResource("3"), ExtResource("4"), ExtResource("5"), ExtResource("6"), ExtResource("7"), ExtResource("8"), ExtResource("9"), ExtResource("10"), ExtResource("11"), ExtResource("12")])

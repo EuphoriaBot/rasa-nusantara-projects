@@ -34,7 +34,7 @@ func _ready() -> void:
 
 func _run_tests() -> void:
 	var snapshot: Dictionary = SaveData.create_default()
-	snapshot["business"]["level"] = 2
+	snapshot["business"]["level"] = 5
 	snapshot["economy"]["money"] = 1000000
 	snapshot["economy"]["total_earnings"] = 1000000
 	assert(GameState.restore_economy_progress(snapshot))
@@ -72,7 +72,7 @@ func _run_tests() -> void:
 	budi_hire.pressed.emit()
 	assert(employee.is_employee_hired("bang_budi"))
 	assert((panel.get_node("EmployeeButton") as Button).text == "Pegawai (2/2)")
-	print("[PASS] Second employee can be recruited within Level 2 capacity")
+	print("[PASS] Second employee can be recruited within Level 5 capacity")
 
 	var employee_select: OptionButton = panel.get_node(
 		"Panel/MarginContainer/Content/AssignmentSection/EmployeeSelect"

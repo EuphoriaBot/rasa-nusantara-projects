@@ -1,13 +1,12 @@
-[gd_resource type="Resource" script_class="RestaurantLayoutProfileData" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="RestaurantLayoutProfileData" format=3 uid="uid://bjm75u8gnf6ln"]
 
-[ext_resource type="Script" path="res://scripts/data/restaurant_layout_profile_data.gd" id="1"]
+[ext_resource type="Script" uid="uid://fq2hm4n8k0fq" path="res://scripts/data/restaurant_layout_profile_data.gd" id="1"]
 
 [resource]
 script = ExtResource("1")
-business_level = 4
+business_level = 8
 layout_id = "restaurant"
 display_name = "Rumah Makan"
-cell_size = Vector2i(32, 32)
 grid_origin = Vector2(-544, -288)
 grid_dimensions = Vector2i(34, 14)
 furniture_placement_enabled = true

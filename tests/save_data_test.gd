@@ -31,6 +31,8 @@ func _ready() -> void:
 	assert(data["restaurant_reputation"]["processed_order_keys"].is_empty())
 	assert(data["restaurant_expansion"]["version"] == 1)
 	assert(data["restaurant_expansion"]["records"].is_empty())
+	assert(data["restaurant_expansion_buildings"]["version"] == 1)
+	assert(data["restaurant_expansion_buildings"]["records"].is_empty())
 
 	print("[PASS] Default progression values")
 
@@ -272,5 +274,66 @@ func _ready() -> void:
 	assert(SaveData.is_valid(expansion_round_trip))
 	assert(int(expansion_round_trip["restaurant_expansion"]["records"][0]["purchase_cost"]) == 200000)
 	print("[PASS] Restaurant expansion ownership validates after JSON serialization round trip")
+
+	var buildings_save: Dictionary = SaveData.create_default()
+	buildings_save["restaurant_expansion"]["records"] = [{
+		"chunk_id": "expansion_p4_p0",
+		"chunk_x": 4,
+		"chunk_y": 0,
+		"chunk_type": "dining_area",
+		"purchase_cost": 250000
+	}]
+	buildings_save["restaurant_expansion_buildings"]["records"] = [{
+		"placement_id": "building_000001",
+		"building_id": "dining_hall",
+		"chunk_x": 4,
+		"chunk_y": 0,
+		"cell_x": 2,
+		"cell_y": 2,
+		"footprint_x": 12,
+		"footprint_y": 10,
+		"rotation_degrees": 0,
+		"purchase_cost": 1500000
+	}]
+	var buildings_round_trip: Variant = JSON.parse_string(JSON.stringify(buildings_save))
+	assert(SaveData.is_valid(buildings_round_trip))
+	assert(buildings_round_trip["restaurant_expansion_buildings"]["records"].size() == 1)
+	print("[PASS] Expansion building placements validate after JSON serialization round trip")
+
+	var invalid_buildings: Dictionary = buildings_save.duplicate(true)
+	invalid_buildings["restaurant_expansion_buildings"]["records"][0]["cell_x"] = 8
+	assert(not SaveData.is_valid(invalid_buildings))
+	invalid_buildings = buildings_save.duplicate(true)
+	invalid_buildings["restaurant_expansion_buildings"]["records"][0]["building_id"] = "kitchen_annex"
+	assert(not SaveData.is_valid(invalid_buildings))
+	invalid_buildings = buildings_save.duplicate(true)
+	invalid_buildings["restaurant_expansion_buildings"]["records"][0]["chunk_x"] = 5
+	assert(not SaveData.is_valid(invalid_buildings))
+	print("[PASS] Expansion building validation rejects out-of-bounds, wrong-land, and unowned placements")
+
+	invalid_buildings = buildings_save.duplicate(true)
+	var overlapping_record: Dictionary = invalid_buildings["restaurant_expansion_buildings"]["records"][0].duplicate(true)
+	overlapping_record["placement_id"] = "building_000002"
+	invalid_buildings["restaurant_expansion_buildings"]["records"].append(overlapping_record)
+	assert(not SaveData.is_valid(invalid_buildings))
+
+	invalid_buildings = buildings_save.duplicate(true)
+	invalid_buildings["restaurant_expansion_buildings"]["records"][0]["rotation_degrees"] = 45
+	assert(not SaveData.is_valid(invalid_buildings))
+
+	invalid_buildings = buildings_save.duplicate(true)
+	invalid_buildings["restaurant_expansion_buildings"]["records"][0]["purchase_cost"] = 0
+	assert(not SaveData.is_valid(invalid_buildings))
+	print("[PASS] Expansion building validation rejects overlapping records, invalid rotation, and non-positive costs")
+
+	invalid_buildings = buildings_save.duplicate(true)
+	invalid_buildings["restaurant_expansion_buildings"]["records"][0]["placement_id"] = "building_custom"
+	assert(not SaveData.is_valid(invalid_buildings))
+
+	invalid_buildings = buildings_save.duplicate(true)
+	invalid_buildings["restaurant_expansion_buildings"]["records"][0]["footprint_x"] = 16
+	invalid_buildings["restaurant_expansion_buildings"]["records"][0]["footprint_y"] = 16
+	assert(not SaveData.is_valid(invalid_buildings))
+	print("[PASS] Expansion building validation enforces deterministic IDs and footprint limits")
 
 	print("[SUCCESS] All SaveData tests passed!")

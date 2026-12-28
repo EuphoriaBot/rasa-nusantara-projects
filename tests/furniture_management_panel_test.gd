@@ -68,9 +68,9 @@ func _run_tests() -> void:
 	assert(_session.start_session(_upgrade_system, _employee_system, _test_path) == OK)
 
 	_setup_furniture_runtime()
-	assert(_set_test_economy(100000, 0, 2))
-	assert(_visual_controller.apply_business_level(2))
-	_pass("Management runtime attaches to the saved Level 2 restaurant")
+	assert(_set_test_economy(100000, 0, 5))
+	assert(_visual_controller.apply_business_level(5))
+	_pass("Management runtime attaches to the saved Level 5 Warung Tenda")
 
 	assert(_controller.purchase_furniture("small_dining_table", 2))
 	assert(_inventory_system.get_owned_count("small_dining_table") == 2)

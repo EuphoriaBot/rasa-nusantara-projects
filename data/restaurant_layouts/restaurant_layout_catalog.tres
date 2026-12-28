@@ -1,13 +1,18 @@
-[gd_resource type="Resource" script_class="RestaurantLayoutCatalog" load_steps=8 format=3]
+[gd_resource type="Resource" script_class="RestaurantLayoutCatalog" format=3 uid="uid://cx0ixpjp67tlx"]
 
-[ext_resource type="Script" path="res://scripts/data/restaurant_layout_catalog.gd" id="1_catalog_script"]
-[ext_resource type="Script" path="res://scripts/data/restaurant_layout_profile_data.gd" id="2_profile_script"]
-[ext_resource type="Resource" path="res://data/restaurant_layouts/cart.tres" id="3_cart"]
-[ext_resource type="Resource" path="res://data/restaurant_layouts/street_warung.tres" id="4_street"]
-[ext_resource type="Resource" path="res://data/restaurant_layouts/warung.tres" id="5_warung"]
-[ext_resource type="Resource" path="res://data/restaurant_layouts/restaurant.tres" id="6_restaurant"]
-[ext_resource type="Resource" path="res://data/restaurant_layouts/premium_restaurant.tres" id="7_premium"]
+[ext_resource type="Script" uid="uid://bulku4sbvv42w" path="res://scripts/data/restaurant_layout_catalog.gd" id="1_catalog_script"]
+[ext_resource type="Script" uid="uid://fq2hm4n8k0fq" path="res://scripts/data/restaurant_layout_profile_data.gd" id="2_profile_script"]
+[ext_resource type="Resource" uid="uid://201b4unl78au" path="res://data/restaurant_layouts/cart.tres" id="3"]
+[ext_resource type="Resource" path="res://data/restaurant_layouts/motor_cart.tres" id="4"]
+[ext_resource type="Resource" path="res://data/restaurant_layouts/street_food_stall.tres" id="5"]
+[ext_resource type="Resource" path="res://data/restaurant_layouts/food_kiosk.tres" id="6"]
+[ext_resource type="Resource" uid="uid://h5if21kdbwp0" path="res://data/restaurant_layouts/street_warung.tres" id="7"]
+[ext_resource type="Resource" path="res://data/restaurant_layouts/food_truck_hub.tres" id="8"]
+[ext_resource type="Resource" uid="uid://juh32508ivm2" path="res://data/restaurant_layouts/warung.tres" id="9"]
+[ext_resource type="Resource" uid="uid://bjm75u8gnf6ln" path="res://data/restaurant_layouts/restaurant.tres" id="10"]
+[ext_resource type="Resource" path="res://data/restaurant_layouts/family_restaurant.tres" id="11"]
+[ext_resource type="Resource" uid="uid://c2660hhlwqakm" path="res://data/restaurant_layouts/premium_restaurant.tres" id="12"]
 
 [resource]
 script = ExtResource("1_catalog_script")
-profiles = Array[ExtResource("2_profile_script")]([ExtResource("3_cart"), ExtResource("4_street"), ExtResource("5_warung"), ExtResource("6_restaurant"), ExtResource("7_premium")])
+profiles = Array[ExtResource("2_profile_script")]([ExtResource("3"), ExtResource("4"), ExtResource("5"), ExtResource("6"), ExtResource("7"), ExtResource("8"), ExtResource("9"), ExtResource("10"), ExtResource("11"), ExtResource("12")])

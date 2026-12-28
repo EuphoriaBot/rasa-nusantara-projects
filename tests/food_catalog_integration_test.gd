@@ -77,14 +77,14 @@ func _ready() -> void:
 	assert(not black_coffee.starts_unlocked and black_coffee.required_business_level == 1)
 	print("[PASS] Existing Level 1 starting and purchasable drink progression is preserved")
 
-	var level_counts := {2: 0, 3: 0, 4: 0}
+	var level_counts := {5: 0, 7: 0, 8: 0}
 	for product_id in EXPECTED_BATCH3_IDS:
 		var product: ProductData = CATALOG.get_product(product_id)
 		assert(not product.starts_unlocked)
-		assert(product.required_business_level >= 2 and product.required_business_level <= 4)
+		assert(product.required_business_level in [5, 7, 8])
 		level_counts[product.required_business_level] += 1
-	assert(level_counts[2] == 7 and level_counts[3] == 10 and level_counts[4] == 7)
-	print("[PASS] All Batch 3 products remain locked and follow Level 2–4 progression")
+	assert(level_counts[5] == 7 and level_counts[7] == 10 and level_counts[8] == 7)
+	print("[PASS] All Batch 3 products remain locked and follow the remapped Level 5/7/8 progression")
 
 	var station_counts := {
 		"drink_counter": CATALOG.get_products("", "drink_counter").size(),

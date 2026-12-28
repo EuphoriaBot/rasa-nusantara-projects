@@ -26,7 +26,7 @@ var category: String = "decoration"
 @export_group("Placement")
 @export var footprint_cells: Vector2i = Vector2i.ONE
 @export var can_rotate: bool = true
-@export var required_business_level: int = 2
+@export var required_business_level: int = 5
 # Zero means unlimited. A positive value limits the number owned/placed.
 @export_range(0, MAX_OWNED_COUNT, 1) var max_owned_count: int = 0
 @export var display_order: int = 0
@@ -68,8 +68,8 @@ func validate() -> String:
 	):
 		return "Invalid furniture footprint."
 
-	if required_business_level < 2:
-		return "Furniture must require business level 2 or higher."
+	if required_business_level < 5:
+		return "Furniture must require business level 5 or higher."
 
 	if max_owned_count < 0 or max_owned_count > MAX_OWNED_COUNT:
 		return "Invalid maximum owned count."

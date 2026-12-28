@@ -114,8 +114,8 @@ func _run_tests() -> void:
 	))
 	_pass("Level 1 cart blocks furniture selection even when an item is owned")
 
-	assert(_visual_controller.apply_business_level(2))
-	assert(_layout_system.get_active_business_level() == 2)
+	assert(_visual_controller.apply_business_level(5))
+	assert(_layout_system.get_active_business_level() == 5)
 	assert(_placement_system.select_furniture("small_dining_table"))
 	assert(_placement_system.has_selection())
 	assert(_placement_system.get_selected_rotation_degrees() == 0)

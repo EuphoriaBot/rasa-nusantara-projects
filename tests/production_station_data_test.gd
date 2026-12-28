@@ -85,11 +85,11 @@ func _test_locked_stations() -> void:
 	assert(STOVE.unlock_cost == 150000)
 	assert(BOILING_POT.unlock_cost == 250000)
 
-	assert(FRYER.required_business_level == 2)
-	assert(STOVE.required_business_level == 2)
-	assert(BOILING_POT.required_business_level == 3)
+	assert(FRYER.required_business_level == 5)
+	assert(STOVE.required_business_level == 5)
+	assert(BOILING_POT.required_business_level == 7)
 	assert(GRILL.unlock_cost == 350000)
-	assert(GRILL.required_business_level == 3)
+	assert(GRILL.required_business_level == 7)
 
 	print("[PASS] Locked station progression configuration")
 

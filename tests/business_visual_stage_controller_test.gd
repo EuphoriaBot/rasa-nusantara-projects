@@ -42,7 +42,7 @@ func _run_tests() -> void:
 	assert(controller.is_initialized())
 	assert(controller.get_active_business_level() == 1)
 	assert(controller.get_active_visual_stage_id() == "cart")
-	assert(controller.get_active_display_name() == "Gerobak Kecil")
+	assert(controller.get_active_display_name() == "Gerobak Dorong")
 	assert(environment_root.get_child_count() == 1)
 	assert(controller.get_active_stage().has_node("KioskEnvironment"))
 	print("[PASS] Runtime visual controller starts with the saved Level 1 cart stage")
@@ -67,7 +67,7 @@ func _run_tests() -> void:
 	print("[PASS] Reapplying the current level does not create duplicate visual stages")
 
 	# Test 4: All progression levels replace the active scene with the matching stage.
-	for level in range(2, 6):
+	for level in range(2, 11):
 		var previous_stage: BusinessVisualStage = controller.get_active_stage()
 		assert(controller.apply_business_level(level))
 
@@ -86,19 +86,19 @@ func _run_tests() -> void:
 		assert(controller.get_customer_entrance_anchor() != null)
 		assert(controller.get_station_anchor("fryer") != null)
 		assert(controller.get_employee_anchor("stove") != null)
-	print("[PASS] Level 2 through Level 5 apply their matching visual stages independently")
+	print("[PASS] Level 2 through Level 10 apply their matching visual stages independently")
 
 	# Test 5: An unsupported level cannot remove the last valid visual stage.
-	var level_five_stage: BusinessVisualStage = controller.get_active_stage()
-	assert(not controller.apply_business_level(6))
-	assert(controller.get_active_stage() == level_five_stage)
-	assert(controller.get_active_business_level() == 5)
+	var level_ten_stage: BusinessVisualStage = controller.get_active_stage()
+	assert(not controller.apply_business_level(11))
+	assert(controller.get_active_stage() == level_ten_stage)
+	assert(controller.get_active_business_level() == 10)
 	assert(environment_root.get_child_count() == 1)
-	assert(_captured_rejected_levels == [6])
+	assert(_captured_rejected_levels == [11])
 	print("[PASS] Invalid level requests preserve the current visual and emit rejection")
 
 	# Test 6: Stage change notifications fire once for each successful stage swap.
-	assert(_captured_stage_levels == [1, 2, 3, 4, 5])
+	assert(_captured_stage_levels == [1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
 	print("[PASS] Stage change signal emits once for each applied business level")
 
 	# Test 7: Invalid setup is rejected without adding or replacing environment nodes.

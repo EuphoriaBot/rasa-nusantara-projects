@@ -40,7 +40,9 @@ func _ready() -> void:
 	]
 	_original_economy = GameState.capture_economy_progress(SaveData.create_default())
 	assert(not _original_economy.is_empty())
-	assert(GameState.restore_economy_progress(SaveData.create_default()))
+	var starting_progress: Dictionary = SaveData.create_default()
+	starting_progress["business"]["level"] = 7
+	assert(GameState.restore_economy_progress(starting_progress))
 	_setup_dependencies()
 	assert(LAND_CATALOG.is_valid())
 	assert(LAND_CATALOG.get_chunk_types().size() == 8)
@@ -140,7 +142,6 @@ func _ready() -> void:
 	print("[PASS] Duplicate land purchase is rejected without a second charge")
 
 	# A farther chunk costs more due to distance and previously-owned land.
-	assert(GameState.try_advance_business_level(1, 2))
 	quote = _purchase_system.get_purchase_quote(Vector2i(5, 0), "kitchen")
 	assert(bool(quote.get("can_purchase", false)))
 	assert(int(quote.get("distance_from_core", -1)) == 2)
@@ -158,6 +159,7 @@ func _ready() -> void:
 	_session = _create_session_instance()
 	assert(_session.start_session(_upgrade, _employee, _test_path) == OK)
 	assert(GameState.get_money() == 175000)
+	assert(GameState.get_warung_level() == 7)
 	assert(_create_expansion_runtime())
 	assert(_session.attach_restaurant_expansion_system(_expansion_system) == OK)
 	assert(_expansion_system.get_expansion_chunk_count() == 2)

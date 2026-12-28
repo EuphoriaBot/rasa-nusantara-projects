@@ -43,8 +43,11 @@ const RESTAURANT_EXPANSION_GRID_DATA: Resource = preload(
 const RESTAURANT_EXPANSION_SYSTEM_SCRIPT: Script = preload(
 	"res://scripts/systems/restaurant_expansion_system.gd"
 )
-const RESTAURANT_EXPANSION_LAND_CATALOG: RestaurantExpansionLandCatalog = preload(
-	"res://data/expansion/restaurant_expansion_land_catalog.tres"
+const RESTAURANT_EXPANSION_BUILDING_CATALOG: RestaurantExpansionBuildingCatalog = preload(
+	"res://data/expansion/restaurant_expansion_building_catalog.tres"
+)
+const RESTAURANT_EXPANSION_BUILDING_SYSTEM_SCRIPT: Script = preload(
+	"res://scripts/systems/restaurant_expansion_building_system.gd"
 )
 const FURNITURE_CATALOG: FurnitureCatalog = preload(
 	"res://data/furniture/furniture_catalog.tres"
@@ -86,6 +89,13 @@ const GRILL_STATION_VISUAL_SCENE: PackedScene = preload(
 @onready var _expansion_button: Button = $UI/ExpansionButton
 @onready var _expansion_purchase_panel: RestaurantExpansionPurchasePanel = (
 	$UI/ExpansionPurchasePanel
+)
+@onready var _expansion_building_button: Button = $UI/ExpansionBuildingButton
+@onready var _expansion_building_panel: RestaurantExpansionBuildingPanel = (
+	$UI/ExpansionBuildingPanel
+)
+@onready var _expansion_building_renderer: RestaurantExpansionBuildingRenderer = (
+	$World/ExpansionRoot/ExpansionBuildingRenderer
 )
 @onready var _food_cart: FoodCart = $World/CartSpawn/FoodCart
 @onready var _cooking_system: CookingSystem = $CookingSystem
@@ -144,7 +154,7 @@ var _restaurant_layout_system
 var _restaurant_layout_occupancy_system
 var _restaurant_layout_synchronization_system
 var _restaurant_expansion_system: RestaurantExpansionSystem
-var _restaurant_expansion_purchase_system: RestaurantExpansionPurchaseSystem
+var _restaurant_expansion_building_system: RestaurantExpansionBuildingSystem
 var _furniture_placement_system: FurniturePlacementSystem
 var _furniture_inventory_system: FurnitureInventorySystem
 var _furniture_purchase_system: FurniturePurchaseSystem
@@ -181,6 +191,15 @@ var _background_previous_pause: bool = false
 const DEBUG_DESKTOP_LIFECYCLE: bool = false
 
 func _ready() -> void:
+	# Manual land purchase/build panels are retained only for legacy compatibility.
+	# New progression is upgrade-driven; the property map is read-only.
+	if is_instance_valid(_expansion_purchase_panel):
+		_expansion_purchase_panel.hide()
+	if is_instance_valid(_expansion_building_panel):
+		_expansion_building_panel.hide()
+	if is_instance_valid(_expansion_building_button):
+		_expansion_building_button.hide()
+
 	if not _employee_system.configure_employee_catalog(
 		EMPLOYEE_CATALOG,
 		BUSINESS_LEVEL_CATALOG
@@ -588,6 +607,7 @@ func _ready() -> void:
 
 	_expansion_button.pressed.connect(_on_expansion_button_pressed)
 	_configure_expansion_button_style()
+	_expansion_building_button.hide()
 
 	_connect_furniture_input_gate_signals()
 	_refresh_furniture_placement_input_state()
@@ -995,34 +1015,45 @@ func _initialize_restaurant_expansion_system() -> bool:
 		)
 		return false
 
-	_restaurant_expansion_purchase_system = RestaurantExpansionPurchaseSystem.new()
-	_restaurant_expansion_purchase_system.name = "RestaurantExpansionPurchaseSystem"
-	add_child(_restaurant_expansion_purchase_system)
-	if not _restaurant_expansion_purchase_system.setup(
+	_restaurant_expansion_building_system = (
+		RESTAURANT_EXPANSION_BUILDING_SYSTEM_SCRIPT.new()
+		as RestaurantExpansionBuildingSystem
+	)
+	_restaurant_expansion_building_system.name = "RestaurantExpansionBuildingSystem"
+	add_child(_restaurant_expansion_building_system)
+	if not _restaurant_expansion_building_system.setup(
+		RESTAURANT_EXPANSION_BUILDING_CATALOG,
+		_restaurant_expansion_system
+	):
+		push_error("Failed to initialize RestaurantExpansionBuildingSystem.")
+		return false
+
+	var building_save_error: Error = (
+		_save_session.attach_restaurant_expansion_building_system(
+			_restaurant_expansion_building_system
+		)
+	)
+	if building_save_error != OK:
+		push_error(
+			"Failed to attach restaurant expansion buildings to SaveSession: "
+			+ error_string(building_save_error)
+		)
+		return false
+
+	# Restore and render legacy placed buildings without exposing manual placement.
+	# New business progression will expand the property automatically on upgrades.
+	if not _expansion_building_renderer.setup(
+		_restaurant_expansion_building_system,
 		_restaurant_expansion_system,
-		RESTAURANT_EXPANSION_LAND_CATALOG,
 		_save_session
 	):
-		push_error("Failed to initialize RestaurantExpansionPurchaseSystem.")
+		push_error("Failed to initialize RestaurantExpansionBuildingRenderer.")
 		return false
-	if not is_instance_valid(_expansion_purchase_panel):
-		push_error("RestaurantExpansionPurchasePanel is missing from Main UI.")
-		return false
-	if not _expansion_purchase_panel.setup(_restaurant_expansion_purchase_system):
-		push_error("Failed to initialize RestaurantExpansionPurchasePanel.")
-		return false
-	if not _expansion_grid_renderer.preview_chunk_selected.is_connected(
-		_on_expansion_preview_chunk_selected
-	):
-		_expansion_grid_renderer.preview_chunk_selected.connect(
-			_on_expansion_preview_chunk_selected
-		)
-	if not _expansion_purchase_panel.closed.is_connected(
-		_on_expansion_purchase_panel_closed
-	):
-		_expansion_purchase_panel.closed.connect(
-			_on_expansion_purchase_panel_closed
-		)
+	_expansion_building_renderer.set_active(false)
+	if is_instance_valid(_expansion_purchase_panel):
+		_expansion_purchase_panel.hide()
+	if is_instance_valid(_expansion_building_panel):
+		_expansion_building_panel.hide()
 
 	var chunk_size: Vector2i = _restaurant_expansion_system.call(
 		"get_chunk_world_size"
@@ -1314,6 +1345,11 @@ func _is_furniture_gameplay_suspended() -> bool:
 func _is_furniture_placement_blocked_by_ui() -> bool:
 	if _is_furniture_gameplay_suspended():
 		return true
+	if (
+		is_instance_valid(_expansion_grid_renderer)
+		and _expansion_grid_renderer.is_grid_visible()
+	):
+		return true
 	if is_instance_valid(_upgrade_panel) and _upgrade_panel.visible:
 		return true
 	if is_instance_valid(_menu_management_panel) and _menu_management_panel.visible:
@@ -1340,10 +1376,27 @@ func _is_furniture_placement_blocked_by_ui() -> bool:
 	return not _furniture_placement_input_requested
 
 
+func _is_camera_navigation_blocked_by_ui() -> bool:
+	if _is_furniture_gameplay_suspended():
+		return true
+	if is_instance_valid(_save_dialog) and _save_dialog.visible:
+		return true
+	if is_instance_valid(_expansion_purchase_panel) and _expansion_purchase_panel.visible:
+		return true
+	# Read-only property map uses middle-drag and wheel independently from
+	# furniture placement input. Keep camera navigation active over the map.
+	if (
+		is_instance_valid(_expansion_grid_renderer)
+		and _expansion_grid_renderer.is_grid_visible()
+	):
+		return false
+	return _is_furniture_placement_blocked_by_ui()
+
+
 func _refresh_furniture_placement_input_state() -> void:
 	if is_instance_valid(_camera_controller):
 		_camera_controller.set_navigation_enabled(
-			not _is_furniture_placement_blocked_by_ui()
+			not _is_camera_navigation_blocked_by_ui()
 		)
 	if not is_instance_valid(_furniture_placement_interaction):
 		return
@@ -1784,8 +1837,14 @@ func _initialize_customer_analytics_panel() -> bool:
 
 
 func _close_expansion_purchase_panel_for_modal() -> void:
-	if is_instance_valid(_expansion_purchase_panel) and _expansion_purchase_panel.visible:
-		_expansion_purchase_panel.close_panel()
+	# Kept as a shared modal hook for existing UI flows. Manual expansion panels
+	# are intentionally not initialized in the upgrade-driven progression.
+	if is_instance_valid(_expansion_purchase_panel):
+		_expansion_purchase_panel.hide()
+	if is_instance_valid(_expansion_building_panel):
+		_expansion_building_panel.hide()
+	if is_instance_valid(_expansion_building_renderer):
+		_expansion_building_renderer.set_active(false)
 
 
 func _on_expansion_button_pressed() -> void:
@@ -1795,8 +1854,6 @@ func _on_expansion_button_pressed() -> void:
 		return
 
 	var enable_grid: bool = not _expansion_grid_renderer.is_grid_visible()
-	if not enable_grid and is_instance_valid(_expansion_purchase_panel):
-		_expansion_purchase_panel.close_panel()
 	if enable_grid:
 		if is_instance_valid(_employee_recruitment_panel) and _employee_recruitment_panel.visible:
 			_employee_recruitment_panel.hide()
@@ -1818,35 +1875,22 @@ func _on_expansion_button_pressed() -> void:
 
 	_expansion_grid_renderer.set_grid_visible(enable_grid)
 	_camera_controller.set_expansion_navigation_mode(enable_grid)
-	_expansion_button.text = "TUTUP LAHAN" if enable_grid else "LAHAN"
+	_expansion_button.text = "TUTUP PETA" if enable_grid else "PETA"
 	_refresh_furniture_placement_input_state()
 	print(
-		"[EXPANSION] Grid visualization ",
+		"[EXPANSION] Property map visualization ",
 		"enabled." if enable_grid else "disabled.",
 		" Camera controls: middle mouse drag / mouse wheel zoom."
 	)
 
 
-func _on_expansion_preview_chunk_selected(chunk_coordinate: Vector2i) -> void:
-	if not is_instance_valid(_expansion_purchase_panel):
-		return
-	if not _expansion_grid_renderer.is_grid_visible():
-		return
-	_expansion_purchase_panel.open_for_chunk(chunk_coordinate)
-	_refresh_furniture_placement_input_state()
-
-
-func _on_expansion_purchase_panel_closed() -> void:
-	_refresh_furniture_placement_input_state()
-
-
 func _configure_expansion_button_style() -> void:
 	_expansion_button.custom_minimum_size = Vector2(140.0, 36.0)
 	_expansion_button.focus_mode = Control.FOCUS_NONE
-	_expansion_button.text = "LAHAN"
+	_expansion_button.text = "PETA"
 	_expansion_button.tooltip_text = (
-		"Tampilkan grid properti. Middle mouse: geser kamera. "
-		+ "Scroll wheel: zoom."
+		"Tampilkan peta properti dan area pengembangan. Middle mouse: geser kamera. "
+		+ "Scroll wheel: zoom. Ekspansi bisnis akan terbuka otomatis melalui upgrade."
 	)
 	_expansion_button.add_theme_font_size_override("font_size", 12)
 

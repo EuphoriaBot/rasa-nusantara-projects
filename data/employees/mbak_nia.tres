@@ -1,6 +1,6 @@
-[gd_resource type="Resource" script_class="EmployeeData" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="EmployeeData" format=3 uid="uid://dor0qhfjt4sdb"]
 
-[ext_resource type="Script" path="res://scripts/core/employee_data.gd" id="1"]
+[ext_resource type="Script" uid="uid://bmfdkmtxgshif" path="res://scripts/core/employee_data.gd" id="1"]
 
 [resource]
 script = ExtResource("1")
@@ -10,5 +10,4 @@ role = "Kepala Dapur"
 description = "Mengawasi alur produksi dan membantu menjaga konsistensi pesanan."
 hire_cost = 100000
 unlocks_auto_cooking = true
-required_business_level = 5
-default_station_id = ""
+required_business_level = 10
