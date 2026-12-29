@@ -219,6 +219,17 @@ func _ready() -> void:
 	assert(_building_system.get_placement_count() == 3)
 	print("[PASS] Building placement enforces land-type compatibility")
 
+	# Historical manual placements remain persisted, but the current automatic
+	# connected-property presentation must not show their obsolete detached art.
+	assert(not _renderer.are_legacy_placements_visible())
+	_renderer.set_legacy_placements_visible(false)
+	assert(not _renderer.are_legacy_placements_visible())
+	assert(_building_system.get_placement_count() == 3)
+	assert(_building_system.has_placement(str(first_record["placement_id"])))
+	assert(_building_system.has_placement(str(rotated_record["placement_id"])))
+	assert(_building_system.has_placement(str(garden_record["placement_id"])))
+	print("[PASS] Legacy detached building visuals stay hidden without deleting historical placement records")
+
 	# The authoritative JSON snapshot must contain both building records and economy changes.
 	var disk_result: Dictionary = SaveManager.load_game(_test_path)
 	assert(disk_result.get("error", ERR_FILE_NOT_FOUND) == OK)

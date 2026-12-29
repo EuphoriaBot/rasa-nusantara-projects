@@ -16,6 +16,9 @@ var _building_system: RestaurantExpansionBuildingSystem
 var _expansion_system: RestaurantExpansionSystem
 var _save_session: SaveSession
 var _active: bool = false
+# Historical manual placements remain in SaveData for compatibility, but the
+# connected automatic restaurant presentation hides their obsolete standalone art.
+var _legacy_placements_visible: bool = false
 var _last_mouse_world_position: Vector2 = Vector2(INF, INF)
 
 
@@ -98,6 +101,15 @@ func set_active(active: bool) -> void:
 
 func is_active() -> bool:
 	return _active
+
+
+func set_legacy_placements_visible(visible: bool) -> void:
+	_legacy_placements_visible = visible
+	queue_redraw()
+
+
+func are_legacy_placements_visible() -> bool:
+	return _legacy_placements_visible
 
 
 func get_preview_state() -> Dictionary:
@@ -189,8 +201,9 @@ func _draw() -> void:
 		return
 	var cell_size: Vector2 = Vector2(grid_data.cell_size)
 
-	for record in _building_system.get_placed_buildings():
-		_draw_placed_building(record, cell_size)
+	if _legacy_placements_visible:
+		for record in _building_system.get_placed_buildings():
+			_draw_placed_building(record, cell_size)
 
 	if _active:
 		_draw_preview(cell_size)

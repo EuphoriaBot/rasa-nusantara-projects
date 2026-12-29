@@ -1062,8 +1062,9 @@ func _initialize_restaurant_expansion_system() -> bool:
 		)
 		return false
 
-	# Restore and render legacy placed buildings without exposing manual placement.
-	# New business progression will expand the property automatically on upgrades.
+	# Restore historical manual placements for save compatibility, but hide their
+	# obsolete standalone visuals. The connected automatic renderer now owns the
+	# visible property expansion presentation.
 	if not _expansion_building_renderer.setup(
 		_restaurant_expansion_building_system,
 		_restaurant_expansion_system,
@@ -1072,6 +1073,7 @@ func _initialize_restaurant_expansion_system() -> bool:
 		push_error("Failed to initialize RestaurantExpansionBuildingRenderer.")
 		return false
 	_expansion_building_renderer.set_active(false)
+	_expansion_building_renderer.set_legacy_placements_visible(false)
 
 	_automatic_restaurant_expansion_system = (
 		AUTOMATIC_RESTAURANT_EXPANSION_SYSTEM_SCRIPT.new()
