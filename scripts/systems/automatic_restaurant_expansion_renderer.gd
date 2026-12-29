@@ -99,7 +99,7 @@ func _is_east_corridor_expansion(record: Dictionary) -> bool:
 	if str(record.get("ownership_source", "manual")) != "automatic":
 		return false
 	var business_level: int = int(record.get("business_level", 0))
-	if business_level < FIRST_EXPANSION_LEVEL or business_level > 20:
+	if business_level < FIRST_EXPANSION_LEVEL or business_level > 30:
 		return false
 	var grid_data: RestaurantExpansionGridData = _expansion_system.get_grid_data()
 	if grid_data == null:
@@ -230,6 +230,16 @@ func get_attached_facility_style(business_level: int, chunk_type: String) -> Str
 		18: return "service_area"
 		19: return "themed_garden"
 		20: return "plaza"
+		21: return "central_kitchen"
+		22: return "warehouse"
+		23: return "sumatra_pavilion"
+		24: return "kalimantan_pavilion"
+		25: return "sulawesi_pavilion"
+		26: return "spice_garden"
+		27: return "family_dining_iii"
+		28: return "dropoff_parking"
+		29: return "sanitation_service"
+		30: return "fountain_courtyard"
 		_: return chunk_type
 
 
@@ -253,7 +263,15 @@ func _draw_attached_restaurant_wing(
 	var foundation_strip: float = 20.0
 	var wall_thickness: float = 42.0
 	var facility_style: String = get_attached_facility_style(business_level, chunk_type)
-	var is_outdoor: bool = facility_style in ["garden", "themed_garden", "parking", "plaza"]
+	var is_outdoor: bool = facility_style in [
+		"garden",
+		"themed_garden",
+		"parking",
+		"plaza",
+		"spice_garden",
+		"dropoff_parking",
+		"fountain_courtyard"
+	]
 	var top_inset: float = 14.0 if is_outdoor and draw_top_wall else (55.0 if draw_top_wall else 0.0)
 	var bottom_inset: float = 14.0 if is_outdoor and draw_bottom_wall else (55.0 if draw_bottom_wall else 0.0)
 	var right_inset: float = 14.0 if is_outdoor and draw_right_wall else (foundation_strip + wall_thickness if draw_right_wall else 0.0)
@@ -340,14 +358,16 @@ func _draw_attached_restaurant_wing(
 
 
 func _get_attached_floor_color(chunk_type: String, business_level: int) -> Color:
-	if business_level == 17 or chunk_type == "parking":
+	if business_level in [17, 28] or chunk_type == "parking":
 		return Color("#777B78")
-	if business_level == 14 or business_level == 19 or chunk_type == "garden":
+	if business_level in [14, 19, 26] or chunk_type == "garden":
 		return Color("#78945E")
-	if business_level == 20 or chunk_type == "decorative_area":
+	if business_level in [20, 30] or chunk_type == "decorative_area":
 		return Color("#C5B28F")
 	if chunk_type == "kitchen":
 		return Color("#A9A69A")
+	if chunk_type == "warehouse":
+		return Color("#9C866B")
 	if chunk_type == "service_area":
 		return Color("#B7A58B")
 	return RESTAURANT_WING_FLOOR_COLOR
@@ -357,22 +377,38 @@ func _draw_attached_facility(rect: Rect2, facility_style: String) -> void:
 	match facility_style:
 		"kitchen":
 			_draw_attached_kitchen(rect)
+		"central_kitchen":
+			_draw_attached_central_kitchen(rect)
+		"warehouse":
+			_draw_attached_warehouse(rect)
 		"regional_pavilion":
 			_draw_attached_pavilion(rect)
+		"sumatra_pavilion", "kalimantan_pavilion", "sulawesi_pavilion":
+			_draw_attached_regional_pavilion(rect, facility_style)
 		"garden":
 			_draw_attached_garden(rect, false)
+		"spice_garden":
+			_draw_attached_spice_garden(rect)
 		"family_dining":
 			_draw_attached_family_dining(rect)
+		"family_dining_iii":
+			_draw_attached_family_dining_iii(rect)
 		"vip_dining":
 			_draw_attached_vip_dining(rect)
 		"parking":
 			_draw_attached_parking(rect)
+		"dropoff_parking":
+			_draw_attached_dropoff_parking(rect)
 		"service_area":
 			_draw_attached_service_area(rect)
+		"sanitation_service":
+			_draw_attached_sanitation_service(rect)
 		"themed_garden":
 			_draw_attached_garden(rect, true)
 		"plaza":
 			_draw_attached_plaza(rect)
+		"fountain_courtyard":
+			_draw_attached_fountain_courtyard(rect)
 		_:
 			_draw_attached_dining_tables(rect)
 
@@ -410,6 +446,259 @@ func _draw_attached_vip_dining(rect: Rect2) -> void:
 			var angle: float = float(angle_index) * PI * 0.5
 			var seat_position: Vector2 = center + Vector2(cos(angle), sin(angle)) * 36.0
 			draw_rect(Rect2(seat_position - Vector2(6.0, 6.0), Vector2(12.0, 12.0)), Color("#4D3729"), true)
+
+
+func _draw_attached_central_kitchen(rect: Rect2) -> void:
+	if rect.size.x < 180.0 or rect.size.y < 130.0:
+		return
+	var counter_color: Color = Color("#626A67")
+	var steel_color: Color = Color("#C6C9BE")
+	var counter_width: float = rect.size.x - 36.0
+	draw_rect(
+		Rect2(rect.position + Vector2(18.0, 18.0), Vector2(counter_width, 48.0)),
+		counter_color,
+		true
+	)
+	draw_rect(
+		Rect2(rect.position + Vector2(18.0, 18.0), Vector2(counter_width, 9.0)),
+		steel_color,
+		true
+	)
+	var prep_count: int = maxi(2, floori(counter_width / 118.0))
+	var prep_step: float = counter_width / float(prep_count)
+	for index in range(prep_count):
+		var prep_rect := Rect2(
+			Vector2(rect.position.x + 20.0 + float(index) * prep_step, rect.position.y + 96.0),
+			Vector2(minf(78.0, prep_step - 16.0), 60.0)
+		)
+		draw_rect(prep_rect, Color("#7D6049"), true)
+		draw_rect(prep_rect.grow(-8.0), Color("#D6B47C"), true)
+		draw_rect(prep_rect, OUTLINE, false, 2.0)
+	var island_rect := Rect2(
+		Vector2(rect.position.x + rect.size.x * 0.28, rect.position.y + rect.size.y * 0.66),
+		Vector2(rect.size.x * 0.44, 42.0)
+	)
+	draw_rect(island_rect, Color("#77766D"), true)
+	draw_rect(island_rect.grow(-7.0), steel_color, true)
+	for burner_index in range(3):
+		var burner_center: Vector2 = Vector2(
+			island_rect.position.x + island_rect.size.x * (float(burner_index) + 0.5) / 3.0,
+			island_rect.get_center().y
+		)
+		draw_circle(burner_center, 9.0, Color("#4B4F4C"))
+		draw_circle(burner_center, 4.0, Color("#C27C42"))
+
+
+func _draw_attached_warehouse(rect: Rect2) -> void:
+	if rect.size.x < 140.0 or rect.size.y < 120.0:
+		return
+	var rack_count: int = maxi(2, floori((rect.size.x - 28.0) / 132.0))
+	var rack_step: float = (rect.size.x - 28.0) / float(rack_count)
+	for rack_index in range(rack_count):
+		var rack_rect := Rect2(
+			Vector2(rect.position.x + 14.0 + float(rack_index) * rack_step, rect.position.y + 26.0),
+			Vector2(minf(86.0, rack_step - 12.0), rect.size.y - 52.0)
+		)
+		if rack_rect.size.x <= 0.0:
+			continue
+		draw_rect(rack_rect, Color("#74543B"), true)
+		for shelf_row in range(2):
+			var shelf_y: float = rack_rect.position.y + 28.0 + float(shelf_row) * (rack_rect.size.y * 0.48)
+			draw_rect(
+				Rect2(Vector2(rack_rect.position.x + 5.0, shelf_y), Vector2(rack_rect.size.x - 10.0, 7.0)),
+				Color("#D3B17B"),
+				true
+			)
+			var crate_rect := Rect2(
+				Vector2(rack_rect.position.x + 10.0, shelf_y - 23.0),
+				Vector2(rack_rect.size.x - 20.0, 22.0)
+			)
+			draw_rect(crate_rect, Color("#B9824B"), true)
+			draw_rect(crate_rect, OUTLINE, false, 2.0)
+
+
+func _draw_attached_regional_pavilion(rect: Rect2, region_style: String) -> void:
+	if rect.size.x < 160.0 or rect.size.y < 140.0:
+		return
+	var roof_color: Color = Color("#9B4F35")
+	var accent_color: Color = Color("#E3BB75")
+	match region_style:
+		"sumatra_pavilion":
+			roof_color = Color("#A64E38")
+			accent_color = Color("#E7C17B")
+		"kalimantan_pavilion":
+			roof_color = Color("#55764E")
+			accent_color = Color("#D9B16C")
+		"sulawesi_pavilion":
+			roof_color = Color("#8B563B")
+			accent_color = Color("#E4D0A0")
+	var deck_rect := Rect2(rect.position + Vector2(12.0, 16.0), rect.size - Vector2(24.0, 32.0))
+	draw_rect(deck_rect, Color("#B68D60"), true)
+	var roof_rect := Rect2(
+		deck_rect.position + Vector2(28.0, 28.0),
+		deck_rect.size - Vector2(56.0, 56.0)
+	)
+	draw_rect(roof_rect, roof_color.darkened(0.22), true)
+	draw_rect(roof_rect.grow(-12.0), roof_color, true)
+	draw_rect(roof_rect, OUTLINE, false, 4.0)
+	for post_position in [
+		deck_rect.position + Vector2(12.0, 12.0),
+		Vector2(deck_rect.end.x - 28.0, deck_rect.position.y + 12.0),
+		Vector2(deck_rect.position.x + 12.0, deck_rect.end.y - 28.0),
+		deck_rect.end - Vector2(28.0, 28.0)
+	]:
+		draw_rect(Rect2(post_position, Vector2(16.0, 16.0)), accent_color, true)
+	var stripe_y: float = roof_rect.position.y + roof_rect.size.y * 0.35
+	draw_rect(
+		Rect2(Vector2(roof_rect.position.x + 18.0, stripe_y), Vector2(roof_rect.size.x - 36.0, 8.0)),
+		accent_color,
+		true
+	)
+	var table_center: Vector2 = roof_rect.get_center()
+	draw_rect(Rect2(table_center - Vector2(42.0, 22.0), Vector2(84.0, 44.0)), Color("#D8B47B"), true)
+	draw_rect(Rect2(table_center - Vector2(42.0, 22.0), Vector2(84.0, 44.0)), OUTLINE, false, 2.0)
+
+
+func _draw_attached_spice_garden(rect: Rect2) -> void:
+	if rect.size.x < 150.0 or rect.size.y < 120.0:
+		return
+	draw_rect(rect, Color("#6F8B55"), true)
+	var path_color: Color = Color("#D8C49A")
+	draw_rect(
+		Rect2(Vector2(rect.position.x, rect.get_center().y - 13.0), Vector2(rect.size.x, 26.0)),
+		path_color,
+		true
+	)
+	var bed_count: int = maxi(2, floori((rect.size.x - 36.0) / 142.0))
+	var bed_step: float = (rect.size.x - 24.0) / float(bed_count)
+	for bed_index in range(bed_count):
+		for row_index in range(2):
+			var bed_rect := Rect2(
+				Vector2(
+					rect.position.x + 12.0 + float(bed_index) * bed_step,
+					rect.position.y + 24.0 + float(row_index) * (rect.size.y * 0.52)
+				),
+				Vector2(bed_step - 18.0, maxf(38.0, rect.size.y * 0.29))
+			)
+			draw_rect(bed_rect, Color("#79563A"), true)
+			draw_rect(bed_rect.grow(-6.0), Color("#7FA45B"), true)
+			var plant_step: float = maxf(24.0, bed_rect.size.x / 4.0)
+			var plant_x: float = bed_rect.position.x + 16.0
+			while plant_x < bed_rect.end.x - 8.0:
+				var plant_center: Vector2 = Vector2(plant_x, bed_rect.get_center().y)
+				draw_circle(plant_center, 7.0, Color("#3F7141"))
+				draw_rect(Rect2(plant_center - Vector2(2.0, 8.0), Vector2(4.0, 16.0)), Color("#B4C76E"), true)
+				plant_x += plant_step
+
+
+func _draw_attached_family_dining_iii(rect: Rect2) -> void:
+	if rect.size.x < 160.0 or rect.size.y < 130.0:
+		return
+	var table_count: int = maxi(2, floori((rect.size.x - 60.0) / 170.0))
+	var table_step: float = rect.size.x / float(table_count + 1)
+	for index in range(table_count):
+		var table_center: Vector2 = Vector2(
+			rect.position.x + table_step * float(index + 1),
+			rect.position.y + rect.size.y * 0.38
+		)
+		var table_rect := Rect2(table_center - Vector2(44.0, 25.0), Vector2(88.0, 50.0))
+		draw_rect(table_rect, Color("#815332"), true)
+		draw_rect(table_rect.grow(-7.0), Color("#E0BD83"), true)
+		for seat_offset in [Vector2(-42.0, -40.0), Vector2(30.0, -40.0), Vector2(-42.0, 28.0), Vector2(30.0, 28.0)]:
+			draw_rect(Rect2(table_center + seat_offset, Vector2(16.0, 12.0)), Color("#4D3729"), true)
+	var communal_rect := Rect2(
+		Vector2(rect.position.x + rect.size.x * 0.18, rect.position.y + rect.size.y * 0.72),
+		Vector2(rect.size.x * 0.64, 25.0)
+	)
+	draw_rect(communal_rect, Color("#815332"), true)
+	draw_rect(communal_rect.grow(-5.0), Color("#E0BD83"), true)
+
+
+func _draw_attached_dropoff_parking(rect: Rect2) -> void:
+	if rect.size.x < 150.0 or rect.size.y < 120.0:
+		return
+	draw_rect(rect, Color("#777B78"), true)
+	var lane_y: float = rect.position.y + rect.size.y * 0.66
+	draw_line(
+		Vector2(rect.position.x + 10.0, lane_y),
+		Vector2(rect.end.x - 10.0, lane_y),
+		Color("#F0E2BD"),
+		4.0
+	)
+	var canopy_rect := Rect2(
+		Vector2(rect.position.x + 18.0, rect.position.y + 16.0),
+		Vector2(rect.size.x - 36.0, rect.size.y * 0.28)
+	)
+	draw_rect(canopy_rect, Color("#6C503B"), true)
+	draw_rect(canopy_rect.grow(-7.0), Color("#D4B078"), true)
+	var bay_count: int = maxi(2, floori(rect.size.x / 126.0))
+	var bay_step: float = rect.size.x / float(bay_count)
+	for bay_index in range(bay_count):
+		var bay_center: Vector2 = Vector2(
+			rect.position.x + bay_step * (float(bay_index) + 0.5),
+			rect.position.y + rect.size.y * 0.51
+		)
+		var vehicle_rect := Rect2(bay_center - Vector2(18.0, 24.0), Vector2(36.0, 48.0))
+		var vehicle_color: Color = Color("#B95B45") if bay_index % 2 == 0 else Color("#527B8D")
+		draw_rect(vehicle_rect, vehicle_color, true)
+		draw_rect(vehicle_rect.grow(-7.0), Color("#B8D2D5"), true)
+		draw_rect(vehicle_rect, OUTLINE, false, 2.0)
+
+
+func _draw_attached_sanitation_service(rect: Rect2) -> void:
+	if rect.size.x < 150.0 or rect.size.y < 120.0:
+		return
+	var counter_rect := Rect2(
+		Vector2(rect.position.x + 14.0, rect.position.y + 18.0),
+		Vector2(rect.size.x - 28.0, 48.0)
+	)
+	draw_rect(counter_rect, Color("#66716D"), true)
+	draw_rect(counter_rect.grow(-7.0), Color("#D2CBB9"), true)
+	var fixture_count: int = maxi(2, floori((rect.size.x - 40.0) / 116.0))
+	var fixture_step: float = (rect.size.x - 28.0) / float(fixture_count)
+	for fixture_index in range(fixture_count):
+		var fixture_center: Vector2 = Vector2(
+			rect.position.x + 14.0 + fixture_step * (float(fixture_index) + 0.5),
+			rect.position.y + rect.size.y * 0.62
+		)
+		var fixture_rect := Rect2(fixture_center - Vector2(28.0, 26.0), Vector2(56.0, 52.0))
+		draw_rect(fixture_rect, Color("#8F806B"), true)
+		draw_rect(fixture_rect.grow(-7.0), Color("#DCE3DA"), true)
+		draw_circle(fixture_center, 7.0, Color("#6C9C9B"))
+		for side_offset in [Vector2(-34.0, -5.0), Vector2(22.0, -5.0)]:
+			draw_rect(Rect2(fixture_center + side_offset, Vector2(12.0, 12.0)), Color("#5B5144"), true)
+
+
+func _draw_attached_fountain_courtyard(rect: Rect2) -> void:
+	if rect.size.x < 150.0 or rect.size.y < 120.0:
+		return
+	draw_rect(rect, Color("#75915C"), true)
+	var path_color: Color = Color("#D8C6A2")
+	draw_rect(
+		Rect2(Vector2(rect.position.x, rect.get_center().y - 18.0), Vector2(rect.size.x, 36.0)),
+		path_color,
+		true
+	)
+	draw_rect(
+		Rect2(Vector2(rect.get_center().x - 18.0, rect.position.y), Vector2(36.0, rect.size.y)),
+		path_color,
+		true
+	)
+	var fountain_center: Vector2 = rect.get_center()
+	var fountain_radius: float = minf(54.0, minf(rect.size.x, rect.size.y) * 0.24)
+	draw_circle(fountain_center, fountain_radius + 12.0, Color("#9B8664"))
+	draw_circle(fountain_center, fountain_radius, Color("#66999A"))
+	draw_circle(fountain_center, fountain_radius * 0.48, Color("#C1E0D5"))
+	draw_circle(fountain_center, fountain_radius * 0.18, Color("#E6F0DA"))
+	var bench_positions: Array[Vector2] = [
+		Vector2(rect.position.x + rect.size.x * 0.24, rect.position.y + rect.size.y * 0.25),
+		Vector2(rect.position.x + rect.size.x * 0.76, rect.position.y + rect.size.y * 0.25),
+		Vector2(rect.position.x + rect.size.x * 0.24, rect.position.y + rect.size.y * 0.78),
+		Vector2(rect.position.x + rect.size.x * 0.76, rect.position.y + rect.size.y * 0.78)
+	]
+	for bench_center in bench_positions:
+		draw_rect(Rect2(bench_center - Vector2(24.0, 7.0), Vector2(48.0, 14.0)), Color("#79563A"), true)
+		draw_rect(Rect2(bench_center - Vector2(20.0, 4.0), Vector2(40.0, 8.0)), Color("#C99B60"), true)
 
 
 func _draw_attached_garden(rect: Rect2, themed: bool) -> void:
