@@ -1,0 +1,248 @@
+extends Node2D
+
+const CUSTOMER_SCENE: PackedScene = preload(
+	"res://scenes/customers/customer_system.tscn"
+)
+const PRODUCTION_DATA: ProductionUpgradeData = preload(
+	"res://data/upgrades/production_equipment.tres"
+)
+const EMPLOYEE_DATA: EmployeeData = preload(
+	"res://data/employees/mas_joko.tres"
+)
+const GRID_DATA: RestaurantExpansionGridData = preload(
+	"res://data/expansion/restaurant_expansion_grid.tres"
+)
+
+const BUSINESS_LEVEL_CATALOG: BusinessLevelCatalog = preload(
+	"res://data/business_levels/business_level_catalog.tres"
+)
+const BUSINESS_VISUAL_STAGE_CATALOG: BusinessVisualStageCatalog = preload(
+	"res://data/business_visual_stages/business_visual_stage_catalog.tres"
+)
+
+var _customer: CustomerSystem
+var _cooking: CookingSystem
+var _upgrade: UpgradeSystem
+var _employee: EmployeeSystem
+var _session: SaveSession
+var _expansion: RestaurantExpansionSystem
+var _automatic: AutomaticRestaurantExpansionSystem
+var _visual_stage_root: Node2D
+var _visual_stage_controller: BusinessVisualStageController
+var _automatic_renderer: AutomaticRestaurantExpansionRenderer
+var _test_path: String
+
+
+func _ready() -> void:
+	_test_path = "user://automatic_restaurant_expansion_%s_%s.json" % [
+		OS.get_process_id(),
+		Time.get_ticks_usec()
+	]
+	var original_snapshot: Dictionary = GameState.capture_economy_progress(
+		SaveData.create_default()
+	)
+	assert(not original_snapshot.is_empty())
+	assert(GameState.restore_economy_progress(SaveData.create_default()))
+	_run_tests()
+	_cleanup_test_files()
+	if is_instance_valid(_automatic_renderer): _automatic_renderer.queue_free()
+	if is_instance_valid(_visual_stage_controller): _visual_stage_controller.queue_free()
+	if is_instance_valid(_visual_stage_root): _visual_stage_root.queue_free()
+	if is_instance_valid(_automatic): _automatic.queue_free()
+	if is_instance_valid(_expansion): _expansion.queue_free()
+	if is_instance_valid(_session): _session.queue_free()
+	if is_instance_valid(_upgrade): _upgrade.queue_free()
+	if is_instance_valid(_cooking): _cooking.queue_free()
+	if is_instance_valid(_customer): _customer.queue_free()
+	if is_instance_valid(_employee): _employee.queue_free()
+	await get_tree().process_frame
+	assert(GameState.restore_economy_progress(original_snapshot))
+	print("[SUCCESS] All AutomaticRestaurantExpansionSystem tests passed!")
+
+
+func _run_tests() -> void:
+	assert(_has_expected_expansion_capacity(
+		GRID_DATA.max_expansion_chunks,
+		SaveData.MAX_RESTAURANT_EXPANSION_CHUNKS
+	))
+	print("[PASS] Expansion storage preserves 128 legacy chunks and reserves all 40 automatic progression chunks")
+
+	_customer = CUSTOMER_SCENE.instantiate() as CustomerSystem
+	add_child(_customer)
+	_cooking = CookingSystem.new()
+	_cooking.customer_system = _customer
+	add_child(_cooking)
+	_upgrade = UpgradeSystem.new()
+	_upgrade.cooking_system = _cooking
+	_upgrade.production_data = PRODUCTION_DATA
+	add_child(_upgrade)
+	_employee = EmployeeSystem.new()
+	_employee.employee_data = EMPLOYEE_DATA
+	add_child(_employee)
+
+	_session = SaveSession.new()
+	_session.autosave_interval = 3600.0
+	add_child(_session)
+	assert(_session.start_session(_upgrade, _employee, _test_path) == OK)
+
+	# Simulate reaching the Level 10 restaurant before Phase 2 begins.
+	for level in range(1, 10):
+		assert(GameState.try_advance_business_level(level, level + 1))
+	assert(GameState.get_warung_level() == 10)
+
+	var property_root := Node2D.new()
+	property_root.name = "AutomaticExpansionProperty"
+	add_child(property_root)
+	_expansion = RestaurantExpansionSystem.new()
+	add_child(_expansion)
+	assert(_expansion.setup(GRID_DATA, property_root))
+	assert(_session.attach_restaurant_expansion_system(_expansion) == OK)
+
+	# Existing manually owned land remains untouched; progression adds beside it.
+	assert(_expansion.claim_chunk(Vector2i(4, 0), "dining_area", 250000))
+	assert(_session.save_now() == OK)
+
+	_automatic = AutomaticRestaurantExpansionSystem.new()
+	add_child(_automatic)
+	assert(_automatic.setup(_expansion, _session))
+	assert(_automatic.is_initialized())
+	assert(_automatic.validate_blueprints())
+	for level in range(11, 51):
+		var blueprint: Dictionary = _automatic.get_blueprint_for_level(level)
+		assert(not blueprint.is_empty())
+		assert(not str(blueprint.get("display_name", "")).is_empty())
+	assert(_automatic.get_blueprint_for_level(10).is_empty())
+	assert(_automatic.get_blueprint_for_level(51).is_empty())
+	assert(_automatic.get_last_applied_business_level() == 10)
+	_visual_stage_root = Node2D.new()
+	_visual_stage_root.name = "TestBusinessVisualRoot"
+	add_child(_visual_stage_root)
+	_visual_stage_controller = BusinessVisualStageController.new()
+	_visual_stage_controller.name = "TestBusinessVisualStageController"
+	add_child(_visual_stage_controller)
+	assert(_visual_stage_controller.setup(
+		_visual_stage_root,
+		BUSINESS_VISUAL_STAGE_CATALOG,
+		BUSINESS_LEVEL_CATALOG,
+		10
+	))
+	_automatic_renderer = AutomaticRestaurantExpansionRenderer.new()
+	_automatic_renderer.name = "TestAutomaticExpansionRenderer"
+	property_root.add_child(_automatic_renderer)
+	assert(_automatic_renderer.setup(
+		_expansion,
+		_automatic,
+		_visual_stage_controller
+	))
+	assert(_automatic.get_blueprint_for_level(13).get("chunk_type", "") == "regional_pavilion")
+	assert(_automatic.get_blueprint_for_level(16).get("display_name", "") == "Area Makan VIP")
+	assert(_automatic.get_blueprint_for_level(31).get("display_name", "") == "Festival Kuliner Nusantara")
+	assert(_automatic.get_blueprint_for_level(36).get("display_name", "") == "Rooftop Dining Nusantara")
+	assert(_automatic.get_blueprint_for_level(39).get("display_name", "") == "Fine Dining Nusantara")
+	assert(_automatic.get_blueprint_for_level(22).get("chunk_type", "") == "warehouse")
+	assert(_automatic.get_blueprint_for_level(25).get("display_name", "") == "Paviliun Cita Rasa Sulawesi")
+	assert(_automatic.get_blueprint_for_level(31).get("display_name", "") == "Festival Kuliner Nusantara")
+	assert(_automatic.get_blueprint_for_level(36).get("display_name", "") == "Rooftop Dining Nusantara")
+	assert(_automatic.get_blueprint_for_level(39).get("display_name", "") == "Fine Dining Nusantara")
+	assert(_automatic.get_blueprint_for_level(42).get("chunk_type", "") == "warehouse")
+	assert(_automatic.get_blueprint_for_level(50).get("display_name", "") == "Grand Culinary Estate")
+	assert(_automatic.get_blueprint_for_level(10).is_empty())
+	assert(_automatic.get_blueprint_for_level(51).is_empty())
+	print("[PASS] Automatic expansion attaches to the existing Level 10 restaurant and save")
+	print("[PASS] Signature expansion blueprints are registered for VIP, festival, rooftop, fine dining, and Level 50")
+
+	assert(GameState.try_advance_business_level(10, 11))
+	var balance_before: int = GameState.get_money()
+	assert(_automatic.apply_business_level(11))
+	assert(_automatic.get_last_applied_business_level() == 11)
+	assert(_expansion.get_expansion_chunk_count() == 2)
+	assert(GameState.get_money() == balance_before)
+	var manual_record: Dictionary = _expansion.get_expansion_chunk(Vector2i(4, 0))
+	assert(manual_record.get("ownership_source", "") == "manual")
+	assert(int(manual_record.get("purchase_cost", -1)) == 250000)
+	var automatic_records: Array[Dictionary] = _automatic.get_automatic_expansion_chunks()
+	assert(automatic_records.size() == 1)
+	assert(automatic_records[0].get("ownership_source", "") == "automatic")
+	assert(int(automatic_records[0].get("business_level", 0)) == 11)
+	assert(int(automatic_records[0].get("purchase_cost", -1)) == 0)
+	assert(automatic_records[0].get("chunk_type", "") == "dining_area")
+	var automatic_coordinate := Vector2i(
+		int(automatic_records[0].get("chunk_x", 0)),
+		int(automatic_records[0].get("chunk_y", 0))
+	)
+	var logical_chunk_rect: Rect2 = _expansion.get_chunk_local_rect(automatic_coordinate)
+	var visual_chunk_rect: Rect2 = _automatic_renderer.get_display_rect(automatic_records[0])
+	var grid_data: RestaurantExpansionGridData = _expansion.get_grid_data()
+	var core_rect: Rect2i = grid_data.get_core_chunk_rect()
+	var primary_east_coordinate := Vector2i(
+		core_rect.position.x + core_rect.size.x,
+		core_rect.position.y
+	)
+	var active_stage: BusinessVisualStage = _visual_stage_controller.get_active_stage()
+	var wing_top: Marker2D = active_stage.get_node("ExpansionAnchors/WingJoinTop") as Marker2D
+	var wing_bottom: Marker2D = active_stage.get_node("ExpansionAnchors/WingJoinBottom") as Marker2D
+	var synthetic_primary_record: Dictionary = automatic_records[0].duplicate(true)
+	synthetic_primary_record["chunk_x"] = primary_east_coordinate.x
+	synthetic_primary_record["chunk_y"] = primary_east_coordinate.y
+	var continuous_wing_rect: Rect2 = _automatic_renderer.get_display_rect(synthetic_primary_record)
+	var expected_wing_top: Vector2 = _automatic_renderer.to_local(wing_top.global_position)
+	var expected_wing_bottom: Vector2 = _automatic_renderer.to_local(wing_bottom.global_position)
+	var primary_chunk_rect: Rect2 = _expansion.get_chunk_local_rect(primary_east_coordinate)
+	assert(is_equal_approx(continuous_wing_rect.position.x, expected_wing_top.x))
+	assert(is_equal_approx(continuous_wing_rect.position.y, expected_wing_top.y))
+	assert(is_equal_approx(continuous_wing_rect.end.y, expected_wing_bottom.y))
+	assert(is_equal_approx(continuous_wing_rect.end.x, primary_chunk_rect.end.x))
+	assert(continuous_wing_rect.size.y > primary_chunk_rect.size.y)
+	print("[PASS] First eastward expansion extends the restaurant shell across its full facade height without an internal side wall")
+
+	# The fixture deliberately owns the preferred east chunk manually. The automatic
+	# expansion must use another free chunk and must not paint over that property.
+	var manual_chunk_rect: Rect2 = _expansion.get_chunk_local_rect(Vector2i(4, 0))
+	assert(not visual_chunk_rect.intersects(manual_chunk_rect))
+	if automatic_coordinate != primary_east_coordinate:
+		assert(is_equal_approx(visual_chunk_rect.position.x, logical_chunk_rect.position.x))
+		assert(is_equal_approx(visual_chunk_rect.position.y, logical_chunk_rect.position.y))
+	print("[PASS] Automatic expansion preserves manually owned land and only merges into an unblocked east edge")
+	print("[PASS] Level 11 adds a free dining area and preserves manually owned land")
+
+	assert(_automatic.apply_business_level(11))
+	assert(_expansion.get_expansion_chunk_count() == 2)
+	assert(GameState.try_advance_business_level(11, 12))
+	assert(_automatic.apply_business_level(12))
+	assert(_automatic.get_last_applied_business_level() == 12)
+	assert(_automatic.get_automatic_expansion_chunks().size() == 2)
+	var level_twelve_found: bool = false
+	for record in _automatic.get_automatic_expansion_chunks():
+		if int(record.get("business_level", 0)) == 12:
+			level_twelve_found = true
+			assert(record.get("chunk_type", "") == "kitchen")
+	assert(level_twelve_found)
+	assert(_expansion.get_expansion_chunk_count() == 3)
+	print("[PASS] Level 12 adds a production kitchen and repeated application is idempotent")
+
+	var loaded: Dictionary = SaveManager.load_game(_test_path)
+	assert(loaded["error"] == OK)
+	assert(loaded["data"]["business"]["level"] == 12)
+	assert(loaded["data"]["business"]["automatic_expansion_level"] == 12)
+	assert(loaded["data"]["restaurant_expansion"]["records"].size() == 3)
+	var persisted_automatic_count: int = 0
+	for record in loaded["data"]["restaurant_expansion"]["records"]:
+		if str(record.get("ownership_source", "manual")) == "automatic":
+			persisted_automatic_count += 1
+	assert(persisted_automatic_count == 2)
+	print("[PASS] Automatic expansion chunks and the progression watermark persist together")
+
+	assert(_session.commit_automatic_restaurant_expansion(14, Vector2i(8, 0), "garden") == ERR_INVALID_PARAMETER)
+	assert(_automatic.get_last_applied_business_level() == 12)
+	assert(_expansion.get_expansion_chunk_count() == 3)
+	print("[PASS] Out-of-sequence automatic expansion transactions are rejected safely")
+
+
+func _cleanup_test_files() -> void:
+	for path in [_test_path, _test_path + ".tmp", _test_path + ".bak"]:
+		if FileAccess.file_exists(path):
+			var error: Error = DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+			assert(error == OK)
+
+func _has_expected_expansion_capacity(grid_limit: int, save_limit: int) -> bool:
+	return grid_limit == 168 and save_limit == 168

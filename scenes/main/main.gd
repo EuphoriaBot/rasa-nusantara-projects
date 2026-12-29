@@ -43,6 +43,9 @@ const RESTAURANT_EXPANSION_GRID_DATA: Resource = preload(
 const RESTAURANT_EXPANSION_SYSTEM_SCRIPT: Script = preload(
 	"res://scripts/systems/restaurant_expansion_system.gd"
 )
+const AUTOMATIC_RESTAURANT_EXPANSION_SYSTEM_SCRIPT: Script = preload(
+	"res://scripts/systems/automatic_restaurant_expansion_system.gd"
+)
 const RESTAURANT_EXPANSION_BUILDING_CATALOG: RestaurantExpansionBuildingCatalog = preload(
 	"res://data/expansion/restaurant_expansion_building_catalog.tres"
 )
@@ -155,6 +158,10 @@ var _restaurant_layout_occupancy_system
 var _restaurant_layout_synchronization_system
 var _restaurant_expansion_system: RestaurantExpansionSystem
 var _restaurant_expansion_building_system: RestaurantExpansionBuildingSystem
+var _automatic_restaurant_expansion_system: AutomaticRestaurantExpansionSystem
+@onready var _automatic_restaurant_expansion_renderer: AutomaticRestaurantExpansionRenderer = (
+	$World/ExpansionRoot/AutomaticExpansionRenderer
+)
 var _furniture_placement_system: FurniturePlacementSystem
 var _furniture_inventory_system: FurnitureInventorySystem
 var _furniture_purchase_system: FurniturePurchaseSystem
@@ -713,7 +720,7 @@ func _on_business_level_upgraded(
 	_remaining_balance: int
 ) -> void:
 	if _business_visual_transition_running:
-		push_warning("A business visual transition is already running.")
+		push_warning("A business progression transition is already running.")
 		return
 	if _business_visual_stage_controller == null:
 		push_error("Business visual stage controller is unavailable after upgrade.")
@@ -726,40 +733,55 @@ func _on_business_level_upgraded(
 	if is_instance_valid(_production_station_panel) and _production_station_panel.visible:
 		_production_station_panel.close_panel()
 
-	# Freeze customer movement and production during the short building
-	# transformation. The transition Tween uses PROCESS pause mode so it can
-	# finish while the gameplay tree is paused.
-	var previous_pause_state: bool = get_tree().paused
-	get_tree().paused = true
-	var transition_accepted: bool = (
-		_business_visual_stage_controller.transition_to_business_level(new_level)
-	)
-	var transition_succeeded: bool = false
-	if transition_accepted:
-		transition_succeeded = await (
-			_business_visual_stage_controller.wait_for_transition()
+	# Phase 1 transforms the visible business only through Level 10. From
+	# Level 11 onward the same restaurant is preserved and its property grows.
+	if new_level <= 10:
+		var previous_pause_state: bool = get_tree().paused
+		get_tree().paused = true
+		var transition_accepted: bool = (
+			_business_visual_stage_controller.transition_to_business_level(new_level)
 		)
-	get_tree().paused = previous_pause_state
-	_business_visual_transition_running = false
-	_refresh_furniture_placement_input_state()
-
-	if not transition_succeeded:
-		push_warning(
-			"Animated business transition failed. Applying the validated visual stage immediately."
-		)
-		if not _business_visual_stage_controller.apply_business_level(new_level):
+		var transition_succeeded: bool = false
+		if transition_accepted:
+			transition_succeeded = await (
+				_business_visual_stage_controller.wait_for_transition()
+			)
+		get_tree().paused = previous_pause_state
+		if not transition_succeeded:
+			push_warning(
+				"Animated business transition failed. Applying the validated visual stage immediately."
+			)
+			if not _business_visual_stage_controller.apply_business_level(new_level):
+				_business_visual_transition_running = false
+				push_error(
+					"Business level %d was saved, but its visual stage could not be applied." % new_level
+				)
+				return
+	else:
+		if not is_instance_valid(_automatic_restaurant_expansion_system):
+			_business_visual_transition_running = false
+			push_error("Automatic restaurant expansion system is unavailable after upgrade.")
+			return
+		if not _automatic_restaurant_expansion_system.apply_business_level(new_level):
+			_business_visual_transition_running = false
 			push_error(
-				"Business level %d was saved, but its visual stage could not be applied." % new_level
+				"Business level %d was saved, but automatic property expansion failed." % new_level
 			)
 			return
 
 	if not _apply_business_capacity(new_level):
+		_business_visual_transition_running = false
 		get_tree().paused = true
 		push_error("Business level %d was upgraded, but runtime capacity could not be applied." % new_level)
 		return
 
 	_update_employee_working_visual()
-	print("[BUSINESS] New business visual stage active: ", new_level)
+	_business_visual_transition_running = false
+	_refresh_furniture_placement_input_state()
+	if new_level <= 10:
+		print("[BUSINESS] New business transformation stage active: ", new_level)
+	else:
+		print("[BUSINESS] Existing Nusantara restaurant automatically expanded to Level ", new_level)
 
 
 func _initialize_business_visual_stage_controller() -> bool:
@@ -1050,6 +1072,28 @@ func _initialize_restaurant_expansion_system() -> bool:
 		push_error("Failed to initialize RestaurantExpansionBuildingRenderer.")
 		return false
 	_expansion_building_renderer.set_active(false)
+
+	_automatic_restaurant_expansion_system = (
+		AUTOMATIC_RESTAURANT_EXPANSION_SYSTEM_SCRIPT.new()
+		as AutomaticRestaurantExpansionSystem
+	)
+	_automatic_restaurant_expansion_system.name = "AutomaticRestaurantExpansionSystem"
+	add_child(_automatic_restaurant_expansion_system)
+	if not _automatic_restaurant_expansion_system.setup(
+		_restaurant_expansion_system,
+		_save_session
+	):
+		push_error("Failed to initialize AutomaticRestaurantExpansionSystem.")
+		return false
+
+	if not _automatic_restaurant_expansion_renderer.setup(
+		_restaurant_expansion_system,
+		_automatic_restaurant_expansion_system,
+		_business_visual_stage_controller
+	):
+		push_error("Failed to initialize AutomaticRestaurantExpansionRenderer.")
+		return false
+
 	if is_instance_valid(_expansion_purchase_panel):
 		_expansion_purchase_panel.hide()
 	if is_instance_valid(_expansion_building_panel):

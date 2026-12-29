@@ -19,8 +19,8 @@ func _ready() -> void:
 
 func _run_tests() -> void:
 	assert(BUSINESS_CATALOG.is_valid())
-	assert(BUSINESS_CATALOG.get_max_customer_capacity() == 25)
-	assert(BUSINESS_CATALOG.get_max_active_menu_slots() == 12)
+	assert(BUSINESS_CATALOG.get_max_customer_capacity() == 105)
+	assert(BUSINESS_CATALOG.get_max_active_menu_slots() == 20)
 	_pass("Business catalog exposes maximum runtime capacity")
 
 	var customer_path: Node2D = CUSTOMER_PATH_SCENE.instantiate() as Node2D
@@ -34,7 +34,8 @@ func _run_tests() -> void:
 	assert(queue.get_capacity() == 5)
 	assert(queue.get_queue_line_capacity() == 5)
 	assert(customer_path.get_node_or_null("WaitingSlots/WaitingSlot25") != null)
-	_pass("Queue path provides five physical line slots and twenty-five waiting slots")
+	assert(customer_path.get_node_or_null("WaitingSlots/WaitingSlot100") != null)
+	_pass("Queue path provides five physical line slots and one hundred waiting slots")
 
 	assert(queue.set_customer_capacity(8))
 	assert(queue.get_capacity() == 8)
@@ -65,11 +66,14 @@ func _run_tests() -> void:
 	assert(queue.get_capacity() == 12)
 	assert(queue.set_customer_capacity(18))
 	assert(queue.set_customer_capacity(25))
-	assert(queue.get_capacity() == 25)
+	assert(queue.set_customer_capacity(50))
+	assert(queue.set_customer_capacity(75))
+	assert(queue.set_customer_capacity(105))
+	assert(queue.get_capacity() == 105)
 	_pass("Total customer capacity counts queue and waiting customers and can grow safely")
 
 	assert(not queue.set_customer_capacity(0))
-	assert(not queue.set_customer_capacity(26))
+	assert(not queue.set_customer_capacity(106))
 	_pass("Invalid customer capacity values are rejected")
 
 	var unlock_system := ProductUnlockSystem.new()
@@ -83,7 +87,7 @@ func _run_tests() -> void:
 		["drink_counter"],
 		BUSINESS_CATALOG.get_max_active_menu_slots()
 	))
-	assert(menu_system.get_max_active_slots() == 12)
+	assert(menu_system.get_max_active_slots() == 20)
 	assert(menu_system.can_set_max_active_slots(7))
 	assert(menu_system.set_max_active_slots(7))
 	assert(menu_system.get_max_active_slots() == 7)

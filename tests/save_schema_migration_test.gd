@@ -216,6 +216,49 @@ func _ready() -> void:
 	assert(SaveData.migrate(invalid_v9_level)["error"] == ERR_INVALID_DATA)
 	print("[PASS] Version-9 migration rejects business levels outside the former five-stage range")
 
+
+	# Version-10 saves already use the ten-stage identity map. Version 11 adds
+	# the automatic expansion watermark without changing owned land or buildings.
+	var version_ten: Dictionary = current.duplicate(true)
+	version_ten["schema_version"] = SaveData.BUSINESS_PROGRESSION_V2_SCHEMA_VERSION
+	version_ten["business"]["level"] = 8
+	version_ten["business"].erase("automatic_expansion_level")
+	version_ten["economy"]["money"] = 4567890
+	version_ten["economy"]["total_earnings"] = 12345678
+	version_ten["restaurant_expansion"]["records"] = [{
+		"chunk_id": "expansion_p4_p0",
+		"chunk_x": 4,
+		"chunk_y": 0,
+		"chunk_type": "dining_area",
+		"purchase_cost": 250000
+	}]
+	version_ten["restaurant_expansion_buildings"]["records"] = [{
+		"placement_id": "building_000001",
+		"building_id": "dining_hall",
+		"chunk_x": 4,
+		"chunk_y": 0,
+		"cell_x": 2,
+		"cell_y": 2,
+		"footprint_x": 12,
+		"footprint_y": 10,
+		"rotation_degrees": 0,
+		"purchase_cost": 1500000
+	}]
+	var migrated_v10: Dictionary = SaveData.migrate(version_ten)
+	assert(migrated_v10["error"] == OK)
+	assert(migrated_v10["migrated"])
+	assert(migrated_v10["data"]["schema_version"] == SaveData.SCHEMA_VERSION)
+	assert(migrated_v10["data"]["business"]["level"] == 8)
+	assert(migrated_v10["data"]["business"]["automatic_expansion_level"] == 10)
+	assert(migrated_v10["data"]["economy"]["money"] == 4567890)
+	assert(migrated_v10["data"]["economy"]["total_earnings"] == 12345678)
+	assert(migrated_v10["data"]["restaurant_expansion"]["records"].size() == 1)
+	assert(migrated_v10["data"]["restaurant_expansion"]["records"][0]["purchase_cost"] == 250000)
+	assert(migrated_v10["data"]["restaurant_expansion_buildings"]["records"].size() == 1)
+	assert(migrated_v10["data"]["restaurant_expansion_buildings"]["records"][0]["purchase_cost"] == 1500000)
+	assert(not version_ten["business"].has("automatic_expansion_level"))
+	print("[PASS] Version-10 migration adds the expansion watermark and preserves economy, owned land, and placed buildings")
+
 	# Invalid reputation data is rejected rather than silently normalized.
 	var invalid_reputation: Dictionary = current.duplicate(true)
 	invalid_reputation["restaurant_reputation"]["recent_scores"] = [101]

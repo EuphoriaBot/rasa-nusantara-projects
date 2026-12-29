@@ -12,7 +12,10 @@ const RESTAURANT_REPUTATION_SCHEMA_VERSION: int = 7
 const RESTAURANT_EXPANSION_SCHEMA_VERSION: int = 8
 const RESTAURANT_BUILDING_PLACEMENT_SCHEMA_VERSION: int = 9
 const BUSINESS_PROGRESSION_V2_SCHEMA_VERSION: int = 10
-const SCHEMA_VERSION: int = BUSINESS_PROGRESSION_V2_SCHEMA_VERSION
+const AUTOMATIC_RESTAURANT_EXPANSION_SCHEMA_VERSION: int = 11
+const SCHEMA_VERSION: int = AUTOMATIC_RESTAURANT_EXPANSION_SCHEMA_VERSION
+const MAX_BUSINESS_LEVEL: int = 50
+const FIRST_AUTOMATIC_EXPANSION_LEVEL: int = 11
 
 # Maximum safe integer for JSON serialization.
 const MAX_SAFE_INTEGER: int = 9007199254740991
@@ -24,7 +27,7 @@ const MAX_FURNITURE_GRID_COORDINATE: int = 100000
 const MAX_STATION_IDS: int = 1000
 const MAX_REPUTATION_RECENT_SCORES: int = 20
 const MAX_REPUTATION_PROCESSED_ORDERS: int = 100
-const MAX_RESTAURANT_EXPANSION_CHUNKS: int = 128
+const MAX_RESTAURANT_EXPANSION_CHUNKS: int = 168
 const MAX_RESTAURANT_BUILDING_PLACEMENTS: int = 2048
 const MAX_EXPANSION_BUILDING_FOOTPRINT_CELLS: int = 196
 const EXPANSION_CHUNK_DIMENSIONS_CELLS: Vector2i = Vector2i(16, 16)
@@ -70,7 +73,9 @@ static func create_default() -> Dictionary:
 		},
 
 		"business": {
-			"level": 1
+			"level": 1,
+			# Level 10 is the base restaurant property; automatic expansion starts at 11.
+			"automatic_expansion_level": 10
 		},
 
 		"upgrades": {
@@ -534,6 +539,21 @@ static func migrate(data: Variant) -> Dictionary:
 		snapshot["schema_version"] = BUSINESS_PROGRESSION_V2_SCHEMA_VERSION
 		numeric_version = BUSINESS_PROGRESSION_V2_SCHEMA_VERSION
 
+	# Version 10 -> 11: expand business progression to Level 50 and introduce
+	# an automatic-expansion watermark. Existing land/building records remain intact.
+	if numeric_version == BUSINESS_PROGRESSION_V2_SCHEMA_VERSION:
+		var v10_snapshot: Dictionary = snapshot.duplicate(true)
+		var v10_business: Dictionary = v10_snapshot.get("business", {})
+		# No automatic areas existed before v11, so the baseline is Level 10.
+		v10_business["automatic_expansion_level"] = 10
+		v10_snapshot["business"] = v10_business
+		v10_snapshot["schema_version"] = AUTOMATIC_RESTAURANT_EXPANSION_SCHEMA_VERSION
+		var v10_upgrade_error: String = validate(v10_snapshot)
+		if not v10_upgrade_error.is_empty():
+			return _migration_result(ERR_INVALID_DATA, {}, v10_upgrade_error, false)
+		snapshot = v10_snapshot
+		numeric_version = AUTOMATIC_RESTAURANT_EXPANSION_SCHEMA_VERSION
+
 	var migrated_error: String = validate(snapshot)
 	if not migrated_error.is_empty():
 		return _migration_result(ERR_INVALID_DATA, {}, migrated_error, false)
@@ -588,10 +608,19 @@ static func _validate_core(
 	if typeof(business) != TYPE_DICTIONARY:
 		return "Missing or invalid business data."
 	var maximum_business_level: int = (
-		10 if expected_version >= BUSINESS_PROGRESSION_V2_SCHEMA_VERSION else 5
+		MAX_BUSINESS_LEVEL
+		if expected_version >= AUTOMATIC_RESTAURANT_EXPANSION_SCHEMA_VERSION
+		else (10 if expected_version >= BUSINESS_PROGRESSION_V2_SCHEMA_VERSION else 5)
 	)
 	if not is_valid_json_integer(business.get("level"), 1, maximum_business_level):
 		return "Invalid business level."
+	if expected_version >= AUTOMATIC_RESTAURANT_EXPANSION_SCHEMA_VERSION:
+		if not is_valid_json_integer(
+			business.get("automatic_expansion_level"),
+			10,
+			MAX_BUSINESS_LEVEL
+		):
+			return "Invalid automatic restaurant expansion level."
 
 	var upgrades: Variant = snapshot.get("upgrades")
 	if typeof(upgrades) != TYPE_DICTIONARY:
@@ -813,6 +842,22 @@ static func _validate_restaurant_expansion(value: Variant) -> String:
 		var purchase_cost: Variant = record.get("purchase_cost", 0)
 		if not is_valid_json_integer(purchase_cost, 0):
 			return "Invalid restaurant expansion purchase cost."
+		var ownership_source: Variant = record.get("ownership_source", "manual")
+		if typeof(ownership_source) != TYPE_STRING or str(ownership_source) not in ["manual", "automatic"]:
+			return "Invalid restaurant expansion ownership source."
+		var expansion_business_level: Variant = record.get("business_level", 0)
+		if str(ownership_source) == "automatic":
+			if not is_valid_json_integer(
+				expansion_business_level,
+				FIRST_AUTOMATIC_EXPANSION_LEVEL,
+				MAX_BUSINESS_LEVEL
+			):
+				return "Invalid automatic expansion business level."
+			if int(purchase_cost) != 0:
+				return "Automatic restaurant expansion chunks cannot have a purchase cost."
+		else:
+			if not is_valid_json_integer(expansion_business_level, 0, 0):
+				return "Manual expansion chunks cannot claim an automatic business level."
 		coordinate_lookup[coordinate_key] = coordinate
 
 	if not _are_expansion_records_connected(coordinate_lookup):

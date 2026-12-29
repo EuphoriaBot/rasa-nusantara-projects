@@ -107,16 +107,22 @@ func _run_tests() -> void:
 	assert(_finished_levels.size() == finished_before_same_level)
 	print("[PASS] Reapplying the current level does not replay the transition")
 
-	# Invalid targets and invalid durations preserve the active stage.
+	# Expansion upgrades do not replay or replace the final restaurant visual.
 	var final_stage: BusinessVisualStage = controller.get_active_stage()
-	var invalid_level_result: bool = controller.transition_to_business_level(11, 0.01, 0.01)
+	var started_before_expansion: int = _started_transitions.size()
+	var finished_before_expansion: int = _finished_levels.size()
+	assert(controller.transition_to_business_level(11, 0.01, 0.01))
+	assert(controller.transition_to_business_level(50, 0.01, 0.01))
+	assert(_started_transitions.size() == started_before_expansion)
+	assert(_finished_levels.size() == finished_before_expansion)
+	var invalid_level_result: bool = controller.transition_to_business_level(51, 0.01, 0.01)
 	var invalid_duration_result: bool = controller.transition_to_business_level(9, -0.1, 0.01)
 	assert(not invalid_level_result)
 	assert(not invalid_duration_result)
 	assert(controller.get_active_stage() == final_stage)
 	assert(controller.get_active_business_level() == 10)
 	assert(environment_root.get_child_count() == 1)
-	print("[PASS] Invalid levels and negative durations preserve the current stage")
+	print("[PASS] Expansion levels preserve the restaurant stage; invalid levels and durations are rejected")
 
 	assert(_changed_levels == [1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
 	assert(_started_transitions == [
@@ -125,7 +131,7 @@ func _run_tests() -> void:
 		Vector2i(9, 10)
 	])
 	assert(_finished_levels == [2, 3, 4, 5, 6, 7, 8, 9, 10])
-	assert(_rejected_levels == [3, 11, 9])
+	assert(_rejected_levels == [3, 51, 9])
 	print("[PASS] Transition lifecycle signals are emitted exactly once and in order")
 
 	print("[SUCCESS] All BusinessVisualTransition tests passed!")

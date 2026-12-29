@@ -21,6 +21,7 @@ const TRANSITION_START_SCALE: float = 0.985
 
 var _environment_root: Node2D
 var _visual_catalog: BusinessVisualStageCatalog
+var _business_catalog: BusinessLevelCatalog
 var _active_stage: BusinessVisualStage
 var _initialized: bool = false
 var _transitioning: bool = false
@@ -48,12 +49,14 @@ func setup(
 
 	_environment_root = environment_root
 	_visual_catalog = visual_catalog
+	_business_catalog = business_catalog
 	_initialized = true
 
 	if not apply_business_level(initial_business_level):
 		_initialized = false
 		_environment_root = null
 		_visual_catalog = null
+		_business_catalog = null
 		return false
 
 	return true
@@ -80,11 +83,17 @@ func apply_business_level(business_level: int) -> bool:
 			business_level,
 			"Business visual environment root is unavailable."
 		)
+	var visual_level: int = _resolve_visual_level(business_level)
+	if visual_level <= 0:
+		return _reject_stage_change(
+			business_level,
+			"Business level is outside the configured progression catalog."
+		)
 	if is_instance_valid(_active_stage):
-		if _active_stage.business_level == business_level:
+		if _active_stage.business_level == visual_level:
 			return true
 
-	var new_stage: BusinessVisualStage = _create_validated_stage(business_level)
+	var new_stage: BusinessVisualStage = _create_validated_stage(visual_level)
 	if new_stage == null:
 		return false
 
@@ -135,14 +144,20 @@ func transition_to_business_level(
 			business_level,
 			"Business visual transition durations cannot be negative."
 		)
+	var visual_level: int = _resolve_visual_level(business_level)
+	if visual_level <= 0:
+		return _reject_stage_change(
+			business_level,
+			"Business level is outside the configured progression catalog."
+		)
 	if is_instance_valid(_active_stage):
-		if _active_stage.business_level == business_level:
+		if _active_stage.business_level == visual_level:
 			_last_transition_succeeded = true
 			return true
 
 	# Instantiate and validate the destination before animating the current
 	# environment. A bad scene must never leave the player with an empty world.
-	var new_stage: BusinessVisualStage = _create_validated_stage(business_level)
+	var new_stage: BusinessVisualStage = _create_validated_stage(visual_level)
 	if new_stage == null:
 		return false
 
@@ -159,7 +174,7 @@ func transition_to_business_level(
 
 	_transitioning = true
 	_last_transition_succeeded = false
-	transition_started.emit(previous_level, business_level)
+	transition_started.emit(previous_level, visual_level)
 
 	# A crossfade keeps the environment visible while the new business stage
 	# appears. PROCESS pause mode allows this short animation to finish while
@@ -195,7 +210,7 @@ func transition_to_business_level(
 		_on_transition_tween_finished.bind(
 			new_stage,
 			previous_stage,
-			business_level
+			visual_level
 		)
 	)
 	return true
@@ -347,6 +362,13 @@ func get_employee_anchor(station_id: String) -> Marker2D:
 		return null
 	return _active_stage.get_employee_anchor(station_id)
 
+
+
+
+func _resolve_visual_level(business_level: int) -> int:
+	if not is_instance_valid(_business_catalog) or not _business_catalog.has_level(business_level):
+		return 0
+	return mini(business_level, _visual_catalog.get_stage_count())
 
 func _reject_stage_change(business_level: int, reason: String) -> bool:
 	stage_change_rejected.emit(business_level, reason)

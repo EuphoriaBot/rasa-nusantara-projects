@@ -18,6 +18,8 @@ func _ready() -> void:
 
 	# Test 3: Default progression
 	assert(data["business"]["level"] == 1)
+	assert(data["business"]["automatic_expansion_level"] == 10)
+	assert(data["schema_version"] == SaveData.AUTOMATIC_RESTAURANT_EXPANSION_SCHEMA_VERSION)
 
 	assert(
 		data["upgrades"]["production_equipment"] == 1
@@ -57,6 +59,17 @@ func _ready() -> void:
 	assert(SaveData.is_valid(data))
 
 	print("[PASS] Valid player progression")
+
+	var expansion_progression: Dictionary = data.duplicate(true)
+	expansion_progression["business"]["level"] = 50
+	expansion_progression["business"]["automatic_expansion_level"] = 50
+	assert(SaveData.is_valid(expansion_progression))
+	expansion_progression["business"]["level"] = 51
+	assert(not SaveData.is_valid(expansion_progression))
+	expansion_progression = data.duplicate(true)
+	expansion_progression["business"]["automatic_expansion_level"] = 51
+	assert(not SaveData.is_valid(expansion_progression))
+	print("[PASS] Save schema accepts Level 50 and rejects levels above the progression cap")
 
 	# Test 6: JSON serialization
 	var json_text: String = JSON.stringify(data)

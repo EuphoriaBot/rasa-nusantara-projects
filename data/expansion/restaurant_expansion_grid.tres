@@ -9,4 +9,4 @@ chunk_dimensions_cells = Vector2i(16, 16)
 grid_origin = Vector2(-1024, -512)
 core_chunk_origin = Vector2i(0, 0)
 core_chunk_dimensions = Vector2i(4, 2)
-max_expansion_chunks = 128
+max_expansion_chunks = 168

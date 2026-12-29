@@ -22,7 +22,7 @@ const OrderStatus = preload(
 
 # Configuration
 const MAX_QUEUE_SIZE: int = 5
-const MAX_CUSTOMER_CAPACITY: int = 25
+const MAX_CUSTOMER_CAPACITY: int = 105
 const ARRIVAL_INTERVAL: float = 3.0
 const STARTING_CUSTOMERS: int = 1
 

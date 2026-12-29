@@ -224,7 +224,7 @@ func _assert_active_layout_markers(
 	assert(stage != null)
 
 	var seen_customer_cells: Dictionary = {}
-	for marker_path in CUSTOMER_SLOT_PATHS:
+	for marker_path in _get_all_customer_slot_paths(profile.business_level >= 10):
 		var marker: Marker2D = customer_path.get_node(NodePath(marker_path)) as Marker2D
 		assert(marker != null)
 		var local_position: Vector2 = stage.to_local(marker.global_position)
@@ -281,13 +281,21 @@ func _on_synchronization_completed(
 	station_anchor_count: int,
 	_station_visual_count: int
 ) -> void:
-	assert(customer_marker_count == CUSTOMER_SLOT_PATHS.size())
+	assert(customer_marker_count == _get_all_customer_slot_paths(business_level >= 10).size())
 	assert(station_anchor_count == STATION_IDS.size())
 	_completed_levels.append(business_level)
 
 
 func _on_setup_rejected(reason: String) -> void:
 	_rejected_setup_reasons.append(reason)
+
+
+func _get_all_customer_slot_paths(include_expansion_slots: bool = false) -> Array[String]:
+	var result: Array[String] = CUSTOMER_SLOT_PATHS.duplicate()
+	if include_expansion_slots:
+		for slot in range(26, 101):
+			result.append("WaitingSlots/WaitingSlot%d" % slot)
+	return result
 
 
 func _transforms_match(first: Transform2D, second: Transform2D) -> bool:

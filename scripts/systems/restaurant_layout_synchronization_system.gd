@@ -270,7 +270,7 @@ func _build_synchronization_plan(business_level: int) -> Dictionary:
 	if entrance_marker == null:
 		return {"error": "CustomerPath is missing EntrancePoint."}
 
-	for marker_path in CUSTOMER_PATH_MARKERS:
+	for marker_path in _get_all_customer_path_markers():
 		var marker: Marker2D = _customer_path.get_node_or_null(
 			NodePath(marker_path)
 		) as Marker2D
@@ -279,8 +279,9 @@ func _build_synchronization_plan(business_level: int) -> Dictionary:
 		if not _is_finite_vector2(marker.position):
 			return {"error": "CustomerPath marker has a non-finite position: %s" % marker_path}
 
+	var reserved_customer_markers: Array[String] = _get_reserved_customer_markers(business_level)
 	var customer_marker_cells: Dictionary = {}
-	for marker_path in RESERVED_CUSTOMER_MARKERS:
+	for marker_path in reserved_customer_markers:
 		var marker: Marker2D = _customer_path.get_node_or_null(
 			NodePath(marker_path)
 		) as Marker2D
@@ -367,7 +368,7 @@ func _build_synchronization_plan(business_level: int) -> Dictionary:
 		"entrance_global_position": entrance_anchor.global_position,
 		"primary_station_transform": primary_station_transform,
 		"station_visual_targets": station_visual_targets,
-		"customer_marker_count": RESERVED_CUSTOMER_MARKERS.size(),
+		"customer_marker_count": reserved_customer_markers.size(),
 		"station_anchor_count": SUPPORTED_STATION_IDS.size(),
 		"station_visual_count": station_visual_targets.size()
 	}
@@ -408,6 +409,21 @@ func _emit_synchronization_completed(plan: Dictionary) -> void:
 		int(plan["business_level"]),
 		")."
 	)
+
+
+func _get_all_customer_path_markers() -> Array[String]:
+	var result: Array[String] = CUSTOMER_PATH_MARKERS.duplicate()
+	for slot in range(26, 101):
+		result.append("WaitingSlots/WaitingSlot%d" % slot)
+	return result
+
+
+func _get_reserved_customer_markers(business_level: int) -> Array[String]:
+	var result: Array[String] = RESERVED_CUSTOMER_MARKERS.duplicate()
+	if business_level >= 10:
+		for slot in range(26, 101):
+			result.append("WaitingSlots/WaitingSlot%d" % slot)
+	return result
 
 
 func _get_active_stage() -> BusinessVisualStage:

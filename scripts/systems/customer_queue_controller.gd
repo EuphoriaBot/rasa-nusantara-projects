@@ -12,8 +12,8 @@ const CUSTOMER_NPC_SCENE = preload(
 )
 
 const MAX_QUEUE_LINE_CAPACITY: int = 5
-const MAX_WAITING_AREA_SLOTS: int = 25
-const MAX_CUSTOMER_CAPACITY: int = 25
+const MAX_WAITING_AREA_SLOTS: int = 100
+const MAX_CUSTOMER_CAPACITY: int = 105
 const DEFAULT_CUSTOMER_CAPACITY: int = 5
 const REQUIRED_MARKER_PATHS: Array[String] = [
 	"SpawnPoint",

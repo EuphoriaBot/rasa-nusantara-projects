@@ -276,7 +276,9 @@ func get_chunk_distance_from_core(chunk_coordinate: Vector2i) -> int:
 func claim_chunk(
 	chunk_coordinate: Vector2i,
 	chunk_type: String,
-	purchase_cost: int = 0
+	purchase_cost: int = 0,
+	ownership_source: String = "manual",
+	business_level: int = 0
 ) -> bool:
 	var rejection_reason: String = _get_claim_rejection_reason(
 		chunk_coordinate,
@@ -284,6 +286,13 @@ func claim_chunk(
 	)
 	if purchase_cost < 0 or purchase_cost > 9007199254740991:
 		rejection_reason = "invalid_purchase_cost"
+	elif ownership_source not in ["manual", "automatic"]:
+		rejection_reason = "invalid_ownership_source"
+	elif ownership_source == "automatic":
+		if business_level < 11 or business_level > 50 or purchase_cost != 0:
+			rejection_reason = "invalid_automatic_expansion_record"
+	elif business_level != 0:
+		rejection_reason = "manual_expansion_cannot_have_automatic_level"
 	if not rejection_reason.is_empty():
 		expansion_chunk_rejected.emit(chunk_coordinate, rejection_reason)
 		return false
@@ -293,7 +302,9 @@ func claim_chunk(
 		"chunk_x": chunk_coordinate.x,
 		"chunk_y": chunk_coordinate.y,
 		"chunk_type": chunk_type,
-		"purchase_cost": purchase_cost
+		"purchase_cost": purchase_cost,
+		"ownership_source": ownership_source,
+		"business_level": business_level
 	}
 	_expansion_chunks[_coordinate_key(chunk_coordinate)] = record
 	expansion_chunk_claimed.emit(
@@ -408,12 +419,25 @@ func restore_snapshot(snapshot: Variant) -> bool:
 		var purchase_cost_value: Variant = record.get("purchase_cost", 0)
 		if not _is_integer_value(purchase_cost_value) or int(purchase_cost_value) < 0:
 			return _reject_snapshot("Expansion snapshot contains an invalid purchase cost.")
+		var ownership_source_value: Variant = record.get("ownership_source", "manual")
+		if typeof(ownership_source_value) != TYPE_STRING or str(ownership_source_value) not in ["manual", "automatic"]:
+			return _reject_snapshot("Expansion snapshot contains an invalid ownership source.")
+		var business_level_value: Variant = record.get("business_level", 0)
+		if not _is_integer_value(business_level_value):
+			return _reject_snapshot("Expansion snapshot contains an invalid business level.")
+		if str(ownership_source_value) == "automatic":
+			if int(business_level_value) < 11 or int(business_level_value) > 50 or int(purchase_cost_value) != 0:
+				return _reject_snapshot("Automatic expansion snapshot metadata is invalid.")
+		elif int(business_level_value) != 0:
+			return _reject_snapshot("Manual expansion snapshots cannot include an automatic business level.")
 		candidate[key] = {
 			"chunk_id": _make_chunk_id(coordinate),
 			"chunk_x": coordinate.x,
 			"chunk_y": coordinate.y,
 			"chunk_type": chunk_type,
-			"purchase_cost": int(purchase_cost_value)
+			"purchase_cost": int(purchase_cost_value),
+			"ownership_source": str(ownership_source_value),
+			"business_level": int(business_level_value)
 		}
 
 	if not _are_chunks_connected_to_core(candidate):

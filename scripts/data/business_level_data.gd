@@ -3,6 +3,7 @@ extends Resource
 
 const MAX_CURRENCY_AMOUNT: int = 9007199254740991
 const MAX_CAPACITY: int = 1000
+const MAX_BUSINESS_LEVEL: int = 50
 
 @export_group("Identity")
 @export var level: int = 1
@@ -41,8 +42,8 @@ func is_valid() -> bool:
 
 
 func validate() -> String:
-	if level < 1:
-		return "Business level must be at least 1."
+	if level < 1 or level > MAX_BUSINESS_LEVEL:
+		return "Business level must be between 1 and 50."
 
 	if business_type not in [
 		"cart",
@@ -106,6 +107,14 @@ func validate() -> String:
 			return "Upgraded business levels must have a positive cost."
 		if required_total_earnings <= 0:
 			return "Upgraded business levels must require total earnings."
+
+	# Level 1-10 transform the business identity. Level 11-50 expand the
+	# existing Nusantara restaurant, so they must reuse its identity and stage.
+	if level > 10:
+		if business_type != "premium_restaurant":
+			return "Business levels above 10 must retain the premium restaurant identity."
+		if visual_stage_id != "premium_restaurant":
+			return "Business levels above 10 must reuse the premium restaurant visual stage."
 
 	var registered_features: Dictionary = {}
 	for feature_id in unlocked_feature_ids:

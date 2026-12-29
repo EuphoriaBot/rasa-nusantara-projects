@@ -120,3 +120,229 @@ position = Vector2(-24, 88)
 
 [node name="WaitingSlot25" type="Marker2D" parent="WaitingSlots"]
 position = Vector2(-88, 72)
+
+[node name="WaitingSlot26" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(-272, 160)
+
+[node name="WaitingSlot27" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(-240, 160)
+
+[node name="WaitingSlot28" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(-208, 160)
+
+[node name="WaitingSlot29" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(-176, 160)
+
+[node name="WaitingSlot30" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(-144, 160)
+
+[node name="WaitingSlot31" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(-112, 160)
+
+[node name="WaitingSlot32" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(-80, 160)
+
+[node name="WaitingSlot33" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(-48, 160)
+
+[node name="WaitingSlot34" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(-16, 160)
+
+[node name="WaitingSlot35" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(80, 160)
+
+[node name="WaitingSlot36" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(112, 160)
+
+[node name="WaitingSlot37" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(144, 160)
+
+[node name="WaitingSlot38" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(176, 160)
+
+[node name="WaitingSlot39" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(208, 160)
+
+[node name="WaitingSlot40" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(240, 160)
+
+[node name="WaitingSlot41" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(-272, 192)
+
+[node name="WaitingSlot42" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(-240, 192)
+
+[node name="WaitingSlot43" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(-208, 192)
+
+[node name="WaitingSlot44" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(-176, 192)
+
+[node name="WaitingSlot45" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(-144, 192)
+
+[node name="WaitingSlot46" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(-112, 192)
+
+[node name="WaitingSlot47" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(-80, 192)
+
+[node name="WaitingSlot48" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(-48, 192)
+
+[node name="WaitingSlot49" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(-16, 192)
+
+[node name="WaitingSlot50" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(80, 192)
+
+[node name="WaitingSlot51" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(112, 192)
+
+[node name="WaitingSlot52" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(144, 192)
+
+[node name="WaitingSlot53" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(176, 192)
+
+[node name="WaitingSlot54" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(208, 192)
+
+[node name="WaitingSlot55" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(240, 192)
+
+[node name="WaitingSlot56" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(-272, 224)
+
+[node name="WaitingSlot57" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(-240, 224)
+
+[node name="WaitingSlot58" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(-208, 224)
+
+[node name="WaitingSlot59" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(-176, 224)
+
+[node name="WaitingSlot60" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(-144, 224)
+
+[node name="WaitingSlot61" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(-112, 224)
+
+[node name="WaitingSlot62" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(-80, 224)
+
+[node name="WaitingSlot63" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(-48, 224)
+
+[node name="WaitingSlot64" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(-16, 224)
+
+[node name="WaitingSlot65" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(80, 224)
+
+[node name="WaitingSlot66" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(112, 224)
+
+[node name="WaitingSlot67" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(144, 224)
+
+[node name="WaitingSlot68" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(176, 224)
+
+[node name="WaitingSlot69" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(208, 224)
+
+[node name="WaitingSlot70" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(240, 224)
+
+[node name="WaitingSlot71" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(-272, 256)
+
+[node name="WaitingSlot72" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(-240, 256)
+
+[node name="WaitingSlot73" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(-208, 256)
+
+[node name="WaitingSlot74" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(-176, 256)
+
+[node name="WaitingSlot75" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(-144, 256)
+
+[node name="WaitingSlot76" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(-112, 256)
+
+[node name="WaitingSlot77" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(-80, 256)
+
+[node name="WaitingSlot78" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(-48, 256)
+
+[node name="WaitingSlot79" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(-16, 256)
+
+[node name="WaitingSlot80" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(80, 256)
+
+[node name="WaitingSlot81" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(112, 256)
+
+[node name="WaitingSlot82" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(144, 256)
+
+[node name="WaitingSlot83" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(176, 256)
+
+[node name="WaitingSlot84" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(208, 256)
+
+[node name="WaitingSlot85" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(240, 256)
+
+[node name="WaitingSlot86" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(-272, 288)
+
+[node name="WaitingSlot87" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(-240, 288)
+
+[node name="WaitingSlot88" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(-208, 288)
+
+[node name="WaitingSlot89" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(-176, 288)
+
+[node name="WaitingSlot90" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(-144, 288)
+
+[node name="WaitingSlot91" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(-112, 288)
+
+[node name="WaitingSlot92" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(-80, 288)
+
+[node name="WaitingSlot93" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(-48, 288)
+
+[node name="WaitingSlot94" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(-16, 288)
+
+[node name="WaitingSlot95" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(80, 288)
+
+[node name="WaitingSlot96" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(112, 288)
+
+[node name="WaitingSlot97" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(144, 288)
+
+[node name="WaitingSlot98" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(176, 288)
+
+[node name="WaitingSlot99" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(208, 288)
+
+[node name="WaitingSlot100" type="Marker2D" parent="WaitingSlots"]
+position = Vector2(240, 288)
+

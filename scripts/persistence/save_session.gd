@@ -1123,6 +1123,76 @@ func commit_business_level_upgrade(
 	return OK
 
 
+# Read the last automatically expanded business level from the authoritative snapshot.
+func get_automatic_expansion_level() -> int:
+	if not _active:
+		return 0
+	var business: Dictionary = _base_snapshot.get("business", {})
+	return int(business.get("automatic_expansion_level", 10))
+
+
+# Add one progression-owned property chunk without charging the player.
+# The expansion ownership and watermark are committed together; either both
+# persist, or the runtime chunk and watermark are rolled back.
+func commit_automatic_restaurant_expansion(
+	target_business_level: int,
+	chunk_coordinate: Vector2i,
+	chunk_type: String
+) -> Error:
+	if not _active or not has_restaurant_expansion_system():
+		return ERR_UNCONFIGURED
+	if _transaction_in_progress:
+		return ERR_BUSY
+	if (
+		target_business_level > GameState.get_warung_level()
+		or target_business_level < SaveData.FIRST_AUTOMATIC_EXPANSION_LEVEL
+		or target_business_level > SaveData.MAX_BUSINESS_LEVEL
+		or target_business_level != get_automatic_expansion_level() + 1
+	):
+		return ERR_INVALID_PARAMETER
+	if not _restaurant_expansion_system.can_claim_chunk(chunk_coordinate, chunk_type):
+		return ERR_INVALID_PARAMETER
+
+	var previous_expansion: Dictionary = _restaurant_expansion_system.create_snapshot()
+	var previous_business: Dictionary = _base_snapshot.get("business", {}).duplicate(true)
+	_transaction_in_progress = true
+
+	if not _restaurant_expansion_system.claim_chunk(
+		chunk_coordinate,
+		chunk_type,
+		0,
+		"automatic",
+		target_business_level
+	):
+		_transaction_in_progress = false
+		return ERR_INVALID_PARAMETER
+
+	var business: Dictionary = _base_snapshot.get("business", {}).duplicate(true)
+	business["automatic_expansion_level"] = target_business_level
+	_base_snapshot["business"] = business
+	var candidate: Dictionary = capture_progress()
+	if candidate.is_empty():
+		_restaurant_expansion_system.restore_snapshot(previous_expansion)
+		_base_snapshot["business"] = previous_business
+		_transaction_in_progress = false
+		return ERR_INVALID_DATA
+
+	var save_error: Error = _commit_snapshot(candidate)
+	if save_error != OK:
+		_restaurant_expansion_system.restore_snapshot(previous_expansion)
+		_base_snapshot["business"] = previous_business
+	_transaction_in_progress = false
+	if save_error != OK:
+		return _report_save_error(save_error)
+
+	print(
+		"[EXPANSION][AUTO] Level ", target_business_level,
+		" added ", chunk_type, " at chunk ", chunk_coordinate,
+		" without a land purchase."
+	)
+	return OK
+
+
 # Unlock a production station and charge its cost as one persisted transaction.
 # Runtime station state and money are rolled back if persistence fails.
 func commit_station_unlock(station_id: String) -> Error:

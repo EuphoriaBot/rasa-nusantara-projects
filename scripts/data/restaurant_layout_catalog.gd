@@ -50,10 +50,10 @@ func validate_against_business_catalog(
 		return "Business level catalog is invalid."
 	if visual_catalog == null or not visual_catalog.is_valid():
 		return "Business visual stage catalog is invalid."
-	if profiles.size() != business_catalog.get_level_count():
-		return "Restaurant layout count does not match business levels."
 	if profiles.size() != visual_catalog.get_stage_count():
-		return "Restaurant layout count does not match business visual stages."
+		return "Restaurant layout count does not match business transformation stages."
+	if business_catalog.get_max_level() < profiles.size():
+		return "Business progression does not contain every restaurant layout stage."
 
 	for profile in profiles:
 		var business_data: BusinessLevelData = (
@@ -96,6 +96,12 @@ func validate_against_business_catalog(
 
 		if not grid_is_inside_stage:
 			return "Restaurant layout grid exceeds the visual stage footprint."
+
+	var final_layout_id: String = profiles[-1].layout_id
+	for business_level in range(profiles.size() + 1, business_catalog.get_max_level() + 1):
+		var business_data: BusinessLevelData = business_catalog.get_level_data(business_level)
+		if business_data == null or business_data.visual_stage_id != final_layout_id:
+			return "Expansion levels must reuse the final restaurant layout."
 
 	return ""
 

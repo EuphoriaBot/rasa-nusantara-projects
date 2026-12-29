@@ -146,13 +146,16 @@ func _run_tests() -> void:
 	assert(_captured_layout_levels == [1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
 	_pass("Reapplying the active visual stage does not duplicate layout changes")
 
-	# A rejected visual-stage change must leave the runtime profile untouched.
-	assert(not visual_controller.apply_business_level(11))
+	# Phase 2 upgrades keep the final restaurant layout; only property chunks grow.
+	assert(visual_controller.apply_business_level(11))
+	assert(layout_system.apply_business_level(11))
+	assert(layout_system.apply_business_level(50))
 	assert(layout_system.get_active_business_level() == 10)
 	assert(layout_system.get_active_layout_id() == "premium_restaurant")
 	assert(_captured_layout_levels == [1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
-	assert(_captured_rejected_levels == [])
-	_pass("Rejected visual stage requests preserve the active restaurant layout")
+	assert(not layout_system.apply_business_level(51))
+	assert(_captured_rejected_levels == [51])
+	_pass("Level 11-50 reuse the same restaurant layout while invalid level 51 is rejected")
 
 	_test_invalid_setup(environment_root)
 

@@ -42,8 +42,10 @@ func validate_against_business_catalog(
 		return catalog_error
 	if business_catalog == null or not business_catalog.is_valid():
 		return "Business level catalog is invalid."
-	if business_catalog.get_level_count() != stages.size():
-		return "Business visual stage count does not match business level count."
+	if stages.size() != 10:
+		return "Business visual catalog must contain exactly ten transformation stages."
+	if business_catalog.get_max_level() < stages.size():
+		return "Business progression does not contain all transformation levels."
 
 	for stage_data in stages:
 		var business_data: BusinessLevelData = business_catalog.get_level_data(
@@ -53,6 +55,12 @@ func validate_against_business_catalog(
 			return "Business level is missing for visual stage: %s" % stage_data.visual_stage_id
 		if business_data.visual_stage_id != stage_data.visual_stage_id:
 			return "Business level and visual stage IDs do not match."
+
+	var final_stage_id: String = stages[-1].visual_stage_id
+	for business_level in range(stages.size() + 1, business_catalog.get_max_level() + 1):
+		var business_data: BusinessLevelData = business_catalog.get_level_data(business_level)
+		if business_data == null or business_data.visual_stage_id != final_stage_id:
+			return "Business expansion levels must reuse the final transformation stage."
 
 	return ""
 

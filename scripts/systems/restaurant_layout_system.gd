@@ -54,14 +54,17 @@ func setup(
 	if not visual_stage_controller.has_signal("stage_changed"):
 		return false
 
+	if not business_catalog.has_level(initial_business_level):
+		return false
+	var layout_level: int = mini(initial_business_level, visual_catalog.get_stage_count())
 	var controller_level: int = int(
 		visual_stage_controller.call("get_active_business_level")
 	)
-	if controller_level != initial_business_level:
+	if controller_level != layout_level:
 		return false
 
 	var initial_profile: RestaurantLayoutProfileData = (
-		layout_catalog.get_profile_for_level(initial_business_level)
+		layout_catalog.get_profile_for_level(layout_level)
 	)
 	if initial_profile == null:
 		return false
@@ -135,17 +138,20 @@ func apply_business_level(business_level: int) -> bool:
 			"Business visual stage controller is unavailable."
 		)
 
+	if not _business_catalog.has_level(business_level):
+		return _reject_layout_change(business_level, REASON_INVALID_LEVEL)
+	var layout_level: int = mini(business_level, _visual_catalog.get_stage_count())
 	var active_visual_level: int = int(
 		_visual_stage_controller.call("get_active_business_level")
 	)
-	if active_visual_level != business_level:
+	if active_visual_level != layout_level:
 		return _reject_layout_change(
 			business_level,
 			REASON_VISUAL_STAGE_MISMATCH
 		)
 
 	var profile: RestaurantLayoutProfileData = (
-		_layout_catalog.get_profile_for_level(business_level)
+		_layout_catalog.get_profile_for_level(layout_level)
 	)
 	if profile == null:
 		return _reject_layout_change(

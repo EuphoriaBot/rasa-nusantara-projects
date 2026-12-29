@@ -82,7 +82,7 @@ func _run_tests() -> void:
 	assert(_create_progression_system())
 	assert(_progression.is_initialized())
 	assert(GameState.get_warung_level() == 1)
-	print("[PASS] Progression system initializes against the active Save Schema v10 session")
+	print("[PASS] Progression system initializes against the active Save Schema v11 session")
 
 	var preview: Dictionary = _progression.get_upgrade_preview()
 	assert(preview["current_level"] == 1)
@@ -145,7 +145,7 @@ func _run_tests() -> void:
 	assert(_create_progression_system())
 	print("[PASS] Fresh session restores the committed Level 2 business and balance")
 
-	for target_level in range(3, 11):
+	for target_level in range(3, 51):
 		var next_data: BusinessLevelData = BUSINESS_CATALOG.get_level_data(target_level)
 		assert(next_data != null)
 		var required_balance: int = maxi(0, next_data.upgrade_cost - GameState.get_money())
@@ -164,21 +164,21 @@ func _run_tests() -> void:
 		assert(saved["data"]["economy"]["money"] == GameState.get_money())
 		print("[PASS] Sequential catalog-driven upgrade reaches Level %d (%s)" % [target_level, next_data.display_name])
 
-	assert(GameState.get_warung_level() == 10)
+	assert(GameState.get_warung_level() == 50)
 	assert(_progression.is_max_level())
 	assert(not _progression.can_upgrade())
 	assert(_progression.get_upgrade_block_reason() == BusinessProgressionSystem.REASON_MAX_LEVEL)
 	before_balance = GameState.get_money()
 	assert(not _progression.try_upgrade())
-	assert(GameState.get_warung_level() == 10)
+	assert(GameState.get_warung_level() == 50)
 	assert(GameState.get_money() == before_balance)
-	print("[PASS] Level 10 is the end of the transformation phase and rejects further upgrades")
+	print("[PASS] Level 50 is the progression cap after the expansion phase")
 
 	loaded = SaveManager.load_game(_test_path)
 	assert(loaded["error"] == OK)
-	assert(loaded["data"]["business"]["level"] == 10)
+	assert(loaded["data"]["business"]["level"] == 50)
 	assert(loaded["data"]["economy"]["money"] == GameState.get_money())
-	print("[PASS] Level 10 business progression and economy remain persisted")
+	print("[PASS] Level 50 business progression and economy remain persisted")
 
 
 func _on_business_level_upgraded(_previous_level: int, new_level: int, _remaining_balance: int) -> void:

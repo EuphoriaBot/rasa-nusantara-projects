@@ -88,14 +88,18 @@ func _run_tests() -> void:
 		assert(controller.get_employee_anchor("stove") != null)
 	print("[PASS] Level 2 through Level 10 apply their matching visual stages independently")
 
-	# Test 5: An unsupported level cannot remove the last valid visual stage.
+	# Test 5: Expansion levels reuse the Level 10 restaurant without scene replacement.
 	var level_ten_stage: BusinessVisualStage = controller.get_active_stage()
-	assert(not controller.apply_business_level(11))
+	assert(controller.apply_business_level(11))
+	assert(controller.apply_business_level(25))
+	assert(controller.apply_business_level(50))
 	assert(controller.get_active_stage() == level_ten_stage)
 	assert(controller.get_active_business_level() == 10)
 	assert(environment_root.get_child_count() == 1)
-	assert(_captured_rejected_levels == [11])
-	print("[PASS] Invalid level requests preserve the current visual and emit rejection")
+	assert(not controller.apply_business_level(51))
+	assert(controller.get_active_stage() == level_ten_stage)
+	assert(_captured_rejected_levels == [51])
+	print("[PASS] Level 11-50 preserve the same Level 10 restaurant scene; out-of-range levels are rejected")
 
 	# Test 6: Stage change notifications fire once for each successful stage swap.
 	assert(_captured_stage_levels == [1, 2, 3, 4, 5, 6, 7, 8, 9, 10])

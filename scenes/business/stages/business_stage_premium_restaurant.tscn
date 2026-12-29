@@ -141,3 +141,11 @@ position = Vector2(-75, -247)
 
 [node name="Grill" type="Marker2D" parent="Anchors/EmployeeAnchors"]
 position = Vector2(305, -272)
+
+[node name="ExpansionAnchors" type="Node2D" parent="."]
+
+[node name="WingJoinTop" type="Marker2D" parent="ExpansionAnchors"]
+position = Vector2(548, -405)
+
+[node name="WingJoinBottom" type="Marker2D" parent="ExpansionAnchors"]
+position = Vector2(548, 220)

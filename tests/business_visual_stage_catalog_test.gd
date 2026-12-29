@@ -27,6 +27,7 @@ func _run_tests() -> void:
 	# Test 2: Every business level has exactly one ordered visual stage.
 	assert(VISUAL_CATALOG.get_stage_count() == 10)
 	assert(VISUAL_CATALOG.validate_against_business_catalog(BUSINESS_CATALOG).is_empty())
+	assert(VISUAL_CATALOG.validate_against_business_catalog(BUSINESS_CATALOG).is_empty())
 	print("[PASS] Ten visual stages map one-to-one to business transformation levels")
 
 	# Test 3: Visual IDs remain aligned with the existing business level data.

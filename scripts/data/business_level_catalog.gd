@@ -9,8 +9,8 @@ func is_valid() -> bool:
 
 
 func validate() -> String:
-	if levels.is_empty():
-		return "Business level catalog cannot be empty."
+	if levels.size() != BusinessLevelData.MAX_BUSINESS_LEVEL:
+		return "Business level catalog must contain exactly 50 levels."
 
 	var registered_visual_stages: Dictionary = {}
 	var previous_level: BusinessLevelData = null
@@ -35,9 +35,13 @@ func validate() -> String:
 					return "Duplicate business level number."
 			return "Business levels must be contiguous and ordered from level 1."
 
-		if registered_visual_stages.has(level_data.visual_stage_id):
-			return "Duplicate business visual stage ID."
-		registered_visual_stages[level_data.visual_stage_id] = true
+		if expected_level <= 10:
+			if registered_visual_stages.has(level_data.visual_stage_id):
+				return "Duplicate business visual stage ID in the transformation phase."
+			registered_visual_stages[level_data.visual_stage_id] = true
+		else:
+			if level_data.visual_stage_id != "premium_restaurant":
+				return "Expansion levels must reuse the premium restaurant visual stage."
 
 		if previous_level != null:
 			if level_data.upgrade_cost <= previous_level.upgrade_cost:

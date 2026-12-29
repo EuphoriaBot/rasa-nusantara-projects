@@ -30,12 +30,12 @@ func _ready() -> void:
 	assert(BUSINESS_CATALOG.is_valid())
 	print("[PASS] Business level catalog initializes with valid progression data")
 
-	assert(BUSINESS_CATALOG.get_level_count() == 10)
-	assert(BUSINESS_CATALOG.get_max_level() == 10)
-	for expected_level in range(1, 11):
+	assert(BUSINESS_CATALOG.get_level_count() == 50)
+	assert(BUSINESS_CATALOG.get_max_level() == 50)
+	for expected_level in range(1, 51):
 		assert(BUSINESS_CATALOG.has_level(expected_level))
 		assert(BUSINESS_CATALOG.get_level_data(expected_level).level == expected_level)
-	print("[PASS] Ten business transformation levels are contiguous and ordered")
+	print("[PASS] Fifty business levels are contiguous and ordered")
 
 	var level_one: BusinessLevelData = BUSINESS_CATALOG.get_level_data(1)
 	assert(level_one.display_name == "Gerobak Dorong")
@@ -77,8 +77,8 @@ func _ready() -> void:
 		previous_customers = level_data.max_customer_capacity
 		previous_employees = level_data.max_employee_capacity
 		previous_slots = level_data.max_active_menu_slots
-	assert(BUSINESS_CATALOG.get_max_customer_capacity() == 25)
-	assert(BUSINESS_CATALOG.get_max_active_menu_slots() == 12)
+	assert(BUSINESS_CATALOG.get_max_customer_capacity() == 105)
+	assert(BUSINESS_CATALOG.get_max_active_menu_slots() == 20)
 	print("[PASS] Customer, employee, and menu capacities never decrease")
 
 	assert(BUSINESS_CATALOG.get_level_data(1).unlocked_feature_ids.has("basic_counter"))
@@ -97,10 +97,23 @@ func _ready() -> void:
 
 	assert(BUSINESS_CATALOG.get_next_level_data(1).level == 2)
 	assert(BUSINESS_CATALOG.get_next_level_data(9).level == 10)
-	assert(BUSINESS_CATALOG.get_next_level_data(10) == null)
+	assert(BUSINESS_CATALOG.get_next_level_data(10).level == 11)
+	assert(BUSINESS_CATALOG.get_next_level_data(49).level == 50)
+	assert(BUSINESS_CATALOG.get_next_level_data(50) == null)
 	assert(BUSINESS_CATALOG.get_level_data(0) == null)
+	assert(BUSINESS_CATALOG.get_level_data(51) == null)
 	assert(BUSINESS_CATALOG.get_level_data(99) == null)
-	print("[PASS] Next-level lookup and Level 10 maximum behavior")
+	for expansion_level in range(11, 51):
+		var expansion_data: BusinessLevelData = BUSINESS_CATALOG.get_level_data(expansion_level)
+		assert(expansion_data.business_type == "premium_restaurant")
+		assert(expansion_data.visual_stage_id == "premium_restaurant")
+		assert(expansion_data.display_name == "Restoran Nusantara")
+	assert(BUSINESS_CATALOG.get_level_data(11).unlocked_feature_ids.has("automatic_restaurant_expansion"))
+	assert(BUSINESS_CATALOG.get_level_data(13).unlocked_feature_ids.has("regional_pavilion_expansion"))
+	assert(BUSINESS_CATALOG.get_level_data(16).unlocked_feature_ids.has("vip_dining_expansion"))
+	assert(BUSINESS_CATALOG.get_level_data(36).unlocked_feature_ids.has("rooftop_dining_expansion"))
+	assert(BUSINESS_CATALOG.get_level_data(50).unlocked_feature_ids.has("grand_culinary_estate"))
+	print("[PASS] Level 11-50 keep the same restaurant identity and expose automatic expansion milestones")
 
 	var modified_level: BusinessLevelData = BUSINESS_CATALOG.get_level_data(2)
 	modified_level.display_name = "Changed Name"

@@ -14,7 +14,7 @@ const MAX_CHUNK_CELLS: int = 4096
 @export var core_chunk_dimensions: Vector2i = Vector2i(4, 2)
 
 @export_group("Limits")
-@export var max_expansion_chunks: int = 128
+@export var max_expansion_chunks: int = 168
 
 
 func validate() -> String:

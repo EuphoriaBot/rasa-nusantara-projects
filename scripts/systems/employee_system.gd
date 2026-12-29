@@ -141,7 +141,7 @@ func _is_valid_employee_data(record: EmployeeData) -> bool:
 		and not record.display_name.strip_edges().is_empty()
 		and record.hire_cost > 0
 		and record.required_business_level >= 1
-		and record.required_business_level <= 10
+		and record.required_business_level <= 50
 		and (
 			record.default_station_id.is_empty()
 			or record.has_valid_default_station_assignment()
