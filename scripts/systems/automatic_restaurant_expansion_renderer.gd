@@ -65,15 +65,25 @@ func is_initialized() -> bool:
 func _draw() -> void:
 	if not is_initialized():
 		return
-	for record in _automatic_system.get_automatic_expansion_chunks():
+	var automatic_records: Array[Dictionary] = (
+		_automatic_system.get_automatic_expansion_chunks()
+	)
+	for record in automatic_records:
 		var rect: Rect2 = get_display_rect(record)
 		if rect.size.x <= 0.0 or rect.size.y <= 0.0:
 			continue
-		if _is_primary_east_restaurant_expansion(record):
+		if _is_east_corridor_expansion(record):
+			var coordinate := Vector2i(
+				int(record.get("chunk_x", 0)),
+				int(record.get("chunk_y", 0))
+			)
 			_draw_attached_restaurant_wing(
 				rect,
 				str(record.get("chunk_type", "dining_area")),
-				int(record.get("business_level", 0))
+				int(record.get("business_level", 0)),
+				not _has_east_corridor_neighbor(coordinate + Vector2i.UP),
+				not _has_east_corridor_neighbor(coordinate + Vector2i.DOWN),
+				not _has_east_corridor_neighbor(coordinate + Vector2i.RIGHT)
 			)
 		else:
 			_draw_module(
@@ -83,23 +93,63 @@ func _draw() -> void:
 			)
 
 
-func _is_primary_east_restaurant_expansion(record: Dictionary) -> bool:
+func _is_east_corridor_expansion(record: Dictionary) -> bool:
 	if not is_initialized():
 		return false
-	if int(record.get("business_level", 0)) < FIRST_EXPANSION_LEVEL:
+	if str(record.get("ownership_source", "manual")) != "automatic":
+		return false
+	var business_level: int = int(record.get("business_level", 0))
+	if business_level < FIRST_EXPANSION_LEVEL or business_level > 20:
 		return false
 	var grid_data: RestaurantExpansionGridData = _expansion_system.get_grid_data()
 	if grid_data == null:
 		return false
 	var core_rect: Rect2i = grid_data.get_core_chunk_rect()
 	var core_right: int = core_rect.position.x + core_rect.size.x
+	var core_top: int = core_rect.position.y
+	var core_bottom: int = core_top + core_rect.size.y
 	var coordinate := Vector2i(
 		int(record.get("chunk_x", 0)),
 		int(record.get("chunk_y", 0))
 	)
-	# Only the first free chunk directly east of the core may merge into the
-	# restaurant shell. If manually owned land blocks this edge, never paint over it.
-	return coordinate == Vector2i(core_right, core_rect.position.y)
+	if coordinate.x < core_right:
+		return false
+	if coordinate.y == core_top:
+		if coordinate.x == core_right:
+			return true
+		return _has_automatic_chunk_at(Vector2i(coordinate.x - 1, coordinate.y))
+	if coordinate.y == core_bottom - 1:
+		if not _has_automatic_chunk_at(Vector2i(coordinate.x, core_top)):
+			return false
+		if coordinate.x > core_right:
+			return _has_automatic_chunk_at(Vector2i(coordinate.x - 1, coordinate.y))
+		return true
+	return false
+
+
+func _has_automatic_chunk_at(coordinate: Vector2i) -> bool:
+	if not is_initialized():
+		return false
+	for record in _automatic_system.get_automatic_expansion_chunks():
+		if (
+			int(record.get("chunk_x", 2147483647)) == coordinate.x
+			and int(record.get("chunk_y", 2147483647)) == coordinate.y
+		):
+			return true
+	return false
+
+
+func _has_east_corridor_neighbor(coordinate: Vector2i) -> bool:
+	if not is_initialized():
+		return false
+	for record in _automatic_system.get_automatic_expansion_chunks():
+		var record_coordinate := Vector2i(
+			int(record.get("chunk_x", 2147483647)),
+			int(record.get("chunk_y", 2147483647))
+		)
+		if record_coordinate == coordinate and _is_east_corridor_expansion(record):
+			return true
+	return false
 
 
 func get_display_rect(record: Dictionary) -> Rect2:
@@ -112,12 +162,38 @@ func get_display_rect(record: Dictionary) -> Rect2:
 	var logical_rect: Rect2 = _expansion_system.get_chunk_local_rect(coordinate)
 	if logical_rect.size == Vector2.ZERO:
 		return logical_rect
-	if not _is_primary_east_restaurant_expansion(record):
+	if not _is_east_corridor_expansion(record):
+		return logical_rect
+	return get_east_corridor_segment_rect(record)
+
+
+# Public geometry helper used by visual integration tests. It maps the two
+# east-side property rows into adjoining upper/lower restaurant wings while
+# leaving the saved chunk coordinates untouched.
+func get_east_corridor_segment_rect(record: Dictionary) -> Rect2:
+	if not is_initialized():
+		return Rect2()
+	var coordinate := Vector2i(
+		int(record.get("chunk_x", 0)),
+		int(record.get("chunk_y", 0))
+	)
+	var logical_rect: Rect2 = _expansion_system.get_chunk_local_rect(coordinate)
+	if logical_rect.size == Vector2.ZERO:
+		return logical_rect
+	var grid_data: RestaurantExpansionGridData = _expansion_system.get_grid_data()
+	if grid_data == null:
+		return logical_rect
+	var core_rect: Rect2i = grid_data.get_core_chunk_rect()
+	var core_right: int = core_rect.position.x + core_rect.size.x
+	var core_top: int = core_rect.position.y
+	var core_bottom: int = core_top + core_rect.size.y
+	if coordinate.x < core_right:
+		return logical_rect
+	if coordinate.y != core_top and coordinate.y != core_bottom - 1:
 		return logical_rect
 
 	var active_stage: BusinessVisualStage = (
-		_visual_stage_controller.get_active_stage()
-		as BusinessVisualStage
+		_visual_stage_controller.get_active_stage() as BusinessVisualStage
 	)
 	if not is_instance_valid(active_stage):
 		return logical_rect
@@ -132,23 +208,42 @@ func get_display_rect(record: Dictionary) -> Rect2:
 
 	var shell_top: Vector2 = to_local(join_top.global_position)
 	var shell_bottom: Vector2 = to_local(join_bottom.global_position)
-	var attached_rect := Rect2(
-		Vector2(shell_top.x, shell_top.y),
-		Vector2(logical_rect.end.x - shell_top.x, shell_bottom.y - shell_top.y)
+	var segment_left: float = shell_top.x if coordinate.x == core_right else logical_rect.position.x
+	var segment_top: float = shell_top.y if coordinate.y == core_top else shell_bottom.y
+	var segment_bottom: float = shell_bottom.y if coordinate.y == core_top else logical_rect.end.y
+	var segment_rect := Rect2(
+		Vector2(segment_left, segment_top),
+		Vector2(logical_rect.end.x - segment_left, segment_bottom - segment_top)
 	)
-	if attached_rect.size.x <= 0.0 or attached_rect.size.y <= 0.0:
+	if segment_rect.size.x <= 0.0 or segment_rect.size.y <= 0.0:
 		return logical_rect
-	return attached_rect
+	return segment_rect
+
+
+func get_attached_facility_style(business_level: int, chunk_type: String) -> String:
+	match business_level:
+		13: return "regional_pavilion"
+		14: return "garden"
+		15: return "family_dining"
+		16: return "vip_dining"
+		17: return "parking"
+		18: return "service_area"
+		19: return "themed_garden"
+		20: return "plaza"
+		_: return chunk_type
 
 
 func _draw_attached_restaurant_wing(
 	rect: Rect2,
 	chunk_type: String,
-	business_level: int
+	business_level: int,
+	draw_top_wall: bool,
+	draw_bottom_wall: bool,
+	draw_right_wall: bool
 ) -> void:
-	# Redraw the existing right edge as one larger restaurant envelope. The
-	# overlap deliberately covers the old right wall, so no internal border
-	# remains between the original building and its new dining wing.
+	# Every east-corridor chunk is a zone inside one shared restaurant envelope.
+	# Only exposed perimeter edges are drawn; adjacent expansion chunks have no
+	# divider, second foundation, or detached-building outline.
 	var outer_right: float = rect.end.x
 	var inner_left: float = rect.position.x
 	var top: float = rect.position.y
@@ -157,87 +252,287 @@ func _draw_attached_restaurant_wing(
 	var shell_height: float = rect.size.y
 	var foundation_strip: float = 20.0
 	var wall_thickness: float = 42.0
-	var floor_top: float = top + 55.0
-	var floor_bottom: float = bottom - 55.0
-	var floor_right: float = outer_right - foundation_strip - wall_thickness
+	var facility_style: String = get_attached_facility_style(business_level, chunk_type)
+	var is_outdoor: bool = facility_style in ["garden", "themed_garden", "parking", "plaza"]
+	var top_inset: float = 14.0 if is_outdoor and draw_top_wall else (55.0 if draw_top_wall else 0.0)
+	var bottom_inset: float = 14.0 if is_outdoor and draw_bottom_wall else (55.0 if draw_bottom_wall else 0.0)
+	var right_inset: float = 14.0 if is_outdoor and draw_right_wall else (foundation_strip + wall_thickness if draw_right_wall else 0.0)
+	var floor_top: float = top + top_inset
+	var floor_bottom: float = bottom - bottom_inset
+	var floor_right: float = outer_right - right_inset
+	var floor_rect := Rect2(
+		Vector2(inner_left, floor_top),
+		Vector2(maxf(0.0, floor_right - inner_left), maxf(0.0, floor_bottom - floor_top))
+	)
 
-	# One continuous foundation and one continuous interior floor.
 	draw_rect(rect, RESTAURANT_FOUNDATION_COLOR, true)
-	draw_rect(
-		Rect2(
-			Vector2(inner_left, floor_top),
-			Vector2(maxf(0.0, floor_right - inner_left), floor_bottom - floor_top)
-		),
-		RESTAURANT_WING_FLOOR_COLOR,
-		true
-	)
-	_draw_restaurant_floor_details(
-		Rect2(
-			Vector2(inner_left, floor_top),
-			Vector2(maxf(0.0, floor_right - inner_left), floor_bottom - floor_top)
-		)
-	)
+	draw_rect(floor_rect, _get_attached_floor_color(chunk_type, business_level), true)
+	if not is_outdoor:
+		_draw_restaurant_floor_details(floor_rect)
 
-	# Extend the back and front walls across the new width. The left edge is
-	# intentionally open and has no outline or divider.
-	var wall_run_width: float = maxf(0.0, outer_right - inner_left - foundation_strip)
-	draw_rect(Rect2(Vector2(inner_left, top), Vector2(wall_run_width, 45.0)), RESTAURANT_WALL_COLOR, true)
-	draw_rect(Rect2(Vector2(inner_left, top), Vector2(wall_run_width, 18.0)), RESTAURANT_TRIM_COLOR, true)
-	draw_rect(
-		Rect2(Vector2(inner_left, bottom - 55.0), Vector2(wall_run_width, 35.0)),
-		RESTAURANT_WALL_COLOR,
-		true
-	)
+	var exposed_right_inset: float = 0.0
+	if draw_right_wall:
+		exposed_right_inset = 14.0 if is_outdoor else foundation_strip
+	var wall_run_width: float = maxf(0.0, outer_right - inner_left - exposed_right_inset)
+	if is_outdoor:
+		# Gardens, parking and plazas remain open-air facilities. Their outer
+		# boundary is a low curb/hedge instead of an enclosing restaurant wall.
+		if draw_top_wall:
+			draw_rect(Rect2(Vector2(inner_left, top), Vector2(wall_run_width, 14.0)), Color("#527347"), true)
+			draw_line(Vector2(inner_left, top + 14.0), Vector2(inner_left + wall_run_width, top + 14.0), RESTAURANT_TRIM_COLOR, 2.0)
+		if draw_bottom_wall:
+			draw_rect(Rect2(Vector2(inner_left, bottom - 14.0), Vector2(wall_run_width, 14.0)), Color("#527347"), true)
+		if draw_right_wall:
+			draw_rect(Rect2(Vector2(outer_right - 14.0, top), Vector2(14.0, shell_height)), Color("#527347"), true)
+	else:
+		if draw_top_wall:
+			draw_rect(Rect2(Vector2(inner_left, top), Vector2(wall_run_width, 45.0)), RESTAURANT_WALL_COLOR, true)
+			draw_rect(Rect2(Vector2(inner_left, top), Vector2(wall_run_width, 18.0)), RESTAURANT_TRIM_COLOR, true)
+		if draw_bottom_wall:
+			draw_rect(
+				Rect2(Vector2(inner_left, bottom - 55.0), Vector2(wall_run_width, 35.0)),
+				RESTAURANT_WALL_COLOR,
+				true
+			)
+		if draw_right_wall:
+			draw_rect(
+				Rect2(
+					Vector2(outer_right - foundation_strip - wall_thickness, top + 45.0),
+					Vector2(wall_thickness, maxf(0.0, shell_height - 100.0))
+				),
+				RESTAURANT_WALL_COLOR,
+				true
+			)
+			draw_rect(
+				Rect2(Vector2(outer_right - foundation_strip, top), Vector2(foundation_strip, shell_height)),
+				RESTAURANT_FOUNDATION_COLOR,
+				true
+			)
 
-	# The only new vertical wall is the exterior wall at the far-right edge.
-	draw_rect(
-		Rect2(
-			Vector2(outer_right - foundation_strip - wall_thickness, top + 45.0),
-			Vector2(wall_thickness, shell_height - 100.0)
-		),
-		RESTAURANT_WALL_COLOR,
-		true
-	)
-	draw_rect(
-		Rect2(Vector2(outer_right - foundation_strip, top), Vector2(foundation_strip, shell_height)),
-		RESTAURANT_FOUNDATION_COLOR,
-		true
-	)
+	# Repeating trim pillars follow the same indoor facade across adjoining zones.
+	if draw_top_wall and not is_outdoor:
+		var pillar_x: float = inner_left + 96.0
+		while pillar_x < outer_right - 90.0:
+			draw_rect(
+				Rect2(Vector2(pillar_x, top + 45.0), Vector2(18.0, 28.0)),
+				RESTAURANT_TRIM_COLOR,
+				true
+			)
+			pillar_x += 230.0
 
-	# Repeating pillars make the extension read as the same facade, not a second building.
-	var pillar_x: float = inner_left + 96.0
-	while pillar_x < outer_right - 90.0:
-		draw_rect(
-			Rect2(Vector2(pillar_x, top + 45.0), Vector2(18.0, 28.0)),
-			RESTAURANT_TRIM_COLOR,
-			true
-		)
-		pillar_x += 230.0
-
-	var interior_rect := Rect2(
-		Vector2(inner_left + 45.0, floor_top + 24.0),
-		Vector2(maxf(0.0, floor_right - inner_left - 90.0), floor_bottom - floor_top - 48.0)
-	)
-	match chunk_type:
-		"kitchen":
-			_draw_attached_kitchen(interior_rect)
-		"regional_pavilion":
-			_draw_attached_pavilion(interior_rect)
-		_:
-			_draw_attached_dining_tables(interior_rect)
+	var interior_rect := floor_rect.grow(-24.0)
+	if interior_rect.size.x > 0.0 and interior_rect.size.y > 0.0:
+		_draw_attached_facility(interior_rect, facility_style)
 
 	var title: String = _get_module_title(chunk_type, business_level)
 	var font: Font = ThemeDB.fallback_font
 	if font != null:
+		var title_y: float = top + (28.0 if is_outdoor else 34.0)
 		draw_string(
 			font,
-			Vector2(inner_left + 28.0, top + 34.0),
+			Vector2(inner_left + 28.0, title_y),
 			title.to_upper(),
 			HORIZONTAL_ALIGNMENT_LEFT,
 			minf(shell_width - 70.0, 540.0),
 			17,
 			LABEL_COLOR
 		)
+
+
+func _get_attached_floor_color(chunk_type: String, business_level: int) -> Color:
+	if business_level == 17 or chunk_type == "parking":
+		return Color("#777B78")
+	if business_level == 14 or business_level == 19 or chunk_type == "garden":
+		return Color("#78945E")
+	if business_level == 20 or chunk_type == "decorative_area":
+		return Color("#C5B28F")
+	if chunk_type == "kitchen":
+		return Color("#A9A69A")
+	if chunk_type == "service_area":
+		return Color("#B7A58B")
+	return RESTAURANT_WING_FLOOR_COLOR
+
+
+func _draw_attached_facility(rect: Rect2, facility_style: String) -> void:
+	match facility_style:
+		"kitchen":
+			_draw_attached_kitchen(rect)
+		"regional_pavilion":
+			_draw_attached_pavilion(rect)
+		"garden":
+			_draw_attached_garden(rect, false)
+		"family_dining":
+			_draw_attached_family_dining(rect)
+		"vip_dining":
+			_draw_attached_vip_dining(rect)
+		"parking":
+			_draw_attached_parking(rect)
+		"service_area":
+			_draw_attached_service_area(rect)
+		"themed_garden":
+			_draw_attached_garden(rect, true)
+		"plaza":
+			_draw_attached_plaza(rect)
+		_:
+			_draw_attached_dining_tables(rect)
+
+
+func _draw_attached_family_dining(rect: Rect2) -> void:
+	if rect.size.x < 120.0 or rect.size.y < 100.0:
+		return
+	var row_count: int = 2 if rect.size.y >= 170.0 else 1
+	var row_spacing: float = rect.size.y / float(row_count + 1)
+	var x_step: float = 150.0
+	var x: float = rect.position.x + 72.0
+	while x <= rect.end.x - 48.0:
+		for row in range(row_count):
+			_draw_table(Vector2(x, rect.position.y + row_spacing * float(row + 1)))
+		x += x_step
+
+
+func _draw_attached_vip_dining(rect: Rect2) -> void:
+	if rect.size.x < 150.0 or rect.size.y < 110.0:
+		return
+	draw_rect(
+		Rect2(rect.position + Vector2(12.0, 10.0), rect.size - Vector2(24.0, 20.0)),
+		Color("#79513E"),
+		false,
+		5.0
+	)
+	var table_y: float = rect.position.y + rect.size.y * 0.5
+	var table_count: int = maxi(1, floori((rect.size.x - 80.0) / 150.0))
+	var spacing: float = rect.size.x / float(table_count + 1)
+	for index in range(table_count):
+		var center := Vector2(rect.position.x + spacing * float(index + 1), table_y)
+		draw_circle(center, 27.0, Color("#8B5A36"))
+		draw_circle(center, 20.0, Color("#E7C98D"))
+		for angle_index in range(4):
+			var angle: float = float(angle_index) * PI * 0.5
+			var seat_position: Vector2 = center + Vector2(cos(angle), sin(angle)) * 36.0
+			draw_rect(Rect2(seat_position - Vector2(6.0, 6.0), Vector2(12.0, 12.0)), Color("#4D3729"), true)
+
+
+func _draw_attached_garden(rect: Rect2, themed: bool) -> void:
+	if rect.size.x < 120.0 or rect.size.y < 100.0:
+		return
+	draw_rect(rect, Color("#78945E"), true)
+	var path_color: Color = Color("#D6C29B")
+	draw_rect(
+		Rect2(Vector2(rect.position.x, rect.get_center().y - 14.0), Vector2(rect.size.x, 28.0)),
+		path_color,
+		true
+	)
+	draw_rect(
+		Rect2(Vector2(rect.get_center().x - 14.0, rect.position.y), Vector2(28.0, rect.size.y)),
+		path_color,
+		true
+	)
+	var tree_centers: Array[Vector2] = [
+		Vector2(rect.position.x + rect.size.x * 0.22, rect.position.y + rect.size.y * 0.28),
+		Vector2(rect.position.x + rect.size.x * 0.78, rect.position.y + rect.size.y * 0.28),
+		Vector2(rect.position.x + rect.size.x * 0.22, rect.position.y + rect.size.y * 0.76),
+		Vector2(rect.position.x + rect.size.x * 0.78, rect.position.y + rect.size.y * 0.76)
+	]
+	for center in tree_centers:
+		draw_rect(Rect2(center + Vector2(-5.0, 8.0), Vector2(10.0, 18.0)), Color("#704A2E"), true)
+		draw_circle(center, 20.0, Color("#376A3D"))
+		draw_rect(Rect2(center - Vector2(7.0, 7.0), Vector2(14.0, 14.0)), Color("#78A85D"), true)
+	if themed:
+		var feature_center: Vector2 = rect.get_center()
+		draw_rect(
+			Rect2(feature_center - Vector2(34.0, 26.0), Vector2(68.0, 52.0)),
+			Color("#9C7951"),
+			true
+		)
+		draw_circle(feature_center, 18.0, Color("#5E9A9A"))
+		draw_circle(feature_center, 9.0, Color("#B9E1D3"))
+		for offset in [Vector2(-58.0, -42.0), Vector2(58.0, -42.0), Vector2(-58.0, 42.0), Vector2(58.0, 42.0)]:
+			draw_rect(Rect2(feature_center + offset - Vector2(5.0, 5.0), Vector2(10.0, 10.0)), Color("#D7A65A"), true)
+
+
+func _draw_attached_parking(rect: Rect2) -> void:
+	if rect.size.x < 140.0 or rect.size.y < 100.0:
+		return
+	draw_rect(rect, Color("#777B78"), true)
+	var lane_y: float = rect.position.y + rect.size.y * 0.5
+	draw_line(Vector2(rect.position.x + 10.0, lane_y), Vector2(rect.end.x - 10.0, lane_y), Color("#E5D8B7"), 3.0)
+	var bay_count: int = maxi(2, floori(rect.size.x / 112.0))
+	var bay_width: float = rect.size.x / float(bay_count)
+	for index in range(bay_count + 1):
+		var bay_x: float = rect.position.x + float(index) * bay_width
+		draw_line(Vector2(bay_x, rect.position.y + 8.0), Vector2(bay_x, lane_y - 8.0), Color("#E8D88A"), 2.0)
+		draw_line(Vector2(bay_x, lane_y + 8.0), Vector2(bay_x, rect.end.y - 8.0), Color("#E8D88A"), 2.0)
+	var car_colors: Array[Color] = [Color("#B95B45"), Color("#527B8D"), Color("#D8C08A"), Color("#55734F")]
+	for index in range(mini(4, bay_count)):
+		var car_width: float = minf(42.0, bay_width - 18.0)
+		var car_height: float = minf(58.0, rect.size.y * 0.32)
+		var car_rect := Rect2(
+			Vector2(
+				rect.position.x + float(index) * bay_width + (bay_width - car_width) * 0.5,
+				rect.position.y + rect.size.y * 0.13
+			),
+			Vector2(car_width, car_height)
+		)
+		draw_rect(car_rect, car_colors[index], true)
+		draw_rect(car_rect.grow(-7.0), Color("#B8D2D5"), true)
+		draw_rect(car_rect, OUTLINE, false, 2.0)
+
+
+func _draw_attached_service_area(rect: Rect2) -> void:
+	if rect.size.x < 130.0 or rect.size.y < 100.0:
+		return
+	var counter_height: float = minf(48.0, rect.size.y * 0.25)
+	draw_rect(
+		Rect2(Vector2(rect.position.x + 12.0, rect.position.y + 12.0), Vector2(rect.size.x - 24.0, counter_height)),
+		Color("#6F5140"),
+		true
+	)
+	draw_rect(
+		Rect2(Vector2(rect.position.x + 20.0, rect.position.y + 20.0), Vector2(rect.size.x - 40.0, maxf(10.0, counter_height - 16.0))),
+		Color("#D6B27B"),
+		true
+	)
+	var station_count: int = maxi(2, floori((rect.size.x - 32.0) / 100.0))
+	var station_step: float = rect.size.x / float(station_count)
+	for index in range(station_count):
+		var station_rect := Rect2(
+			Vector2(rect.position.x + float(index) * station_step + 12.0, rect.position.y + counter_height + 42.0),
+			Vector2(minf(58.0, station_step - 20.0), minf(42.0, rect.size.y * 0.28))
+		)
+		if station_rect.size.x > 8.0 and station_rect.size.y > 8.0:
+			draw_rect(station_rect, Color("#8D7358"), true)
+			draw_rect(station_rect.grow(-6.0), Color("#E0C99A"), true)
+
+
+func _draw_attached_plaza(rect: Rect2) -> void:
+	if rect.size.x < 150.0 or rect.size.y < 120.0:
+		return
+	draw_rect(rect, Color("#C5B28F"), true)
+	var tile_step: float = 48.0
+	var x: float = rect.position.x + tile_step
+	while x < rect.end.x:
+		draw_line(Vector2(x, rect.position.y), Vector2(x, rect.end.y), Color(0.31, 0.25, 0.18, 0.12), 1.0)
+		x += tile_step
+	var y: float = rect.position.y + tile_step
+	while y < rect.end.y:
+		draw_line(Vector2(rect.position.x, y), Vector2(rect.end.x, y), Color(0.31, 0.25, 0.18, 0.12), 1.0)
+		y += tile_step
+	var center: Vector2 = rect.get_center()
+	var fountain_size: float = minf(74.0, minf(rect.size.x, rect.size.y) * 0.28)
+	draw_rect(
+		Rect2(
+			center - Vector2(fountain_size, fountain_size),
+			Vector2(fountain_size * 2.0, fountain_size * 2.0)
+		),
+		Color("#9D8A69"),
+		true
+	)
+	draw_circle(center, fountain_size * 0.68, Color("#6E9FA0"))
+	draw_circle(center, fountain_size * 0.34, Color("#B8DFD6"))
+	for offset in [Vector2(-1.0, -1.0), Vector2(1.0, -1.0), Vector2(-1.0, 1.0), Vector2(1.0, 1.0)]:
+		var booth_center: Vector2 = center + Vector2(offset.x * rect.size.x * 0.31, offset.y * rect.size.y * 0.27)
+		draw_rect(Rect2(booth_center - Vector2(24.0, 18.0), Vector2(48.0, 36.0)), Color("#8B5032"), true)
+		draw_rect(Rect2(booth_center - Vector2(18.0, 12.0), Vector2(36.0, 24.0)), Color("#D6A45F"), true)
 
 
 func _draw_restaurant_floor_details(rect: Rect2) -> void:
@@ -286,13 +581,31 @@ func _draw_attached_kitchen(rect: Rect2) -> void:
 func _draw_attached_pavilion(rect: Rect2) -> void:
 	if rect.size.x < 180.0 or rect.size.y < 180.0:
 		return
-	var roof_rect := Rect2(
-		rect.position + Vector2(28.0, 30.0),
-		rect.size - Vector2(56.0, 60.0)
+	var deck_rect := Rect2(
+		rect.position + Vector2(10.0, 12.0),
+		rect.size - Vector2(20.0, 24.0)
 	)
-	draw_rect(roof_rect, Color("#754126"), true)
-	draw_rect(roof_rect.grow(-14.0), Color("#98623A"), true)
+	draw_rect(deck_rect, Color("#B68D60"), true)
+	var roof_rect := Rect2(
+		deck_rect.position + Vector2(34.0, 28.0),
+		deck_rect.size - Vector2(68.0, 56.0)
+	)
+	draw_rect(roof_rect, Color("#5E3928"), true)
+	draw_rect(roof_rect.grow(-12.0), Color("#8B5131"), true)
 	draw_rect(roof_rect, OUTLINE, false, 4.0)
+	for post_position in [
+		deck_rect.position + Vector2(18.0, 18.0),
+		Vector2(deck_rect.end.x - 34.0, deck_rect.position.y + 18.0),
+		Vector2(deck_rect.position.x + 18.0, deck_rect.end.y - 34.0),
+		deck_rect.end - Vector2(34.0, 34.0)
+	]:
+		draw_rect(Rect2(post_position, Vector2(18.0, 18.0)), Color("#E1BC7D"), true)
+	var table_center: Vector2 = roof_rect.get_center()
+	draw_rect(
+		Rect2(table_center - Vector2(34.0, 20.0), Vector2(68.0, 40.0)),
+		Color("#D8B47B"),
+		true
+	)
 
 
 func _draw_module(rect: Rect2, chunk_type: String, business_level: int) -> void:

@@ -1924,7 +1924,7 @@ func _on_expansion_button_pressed() -> void:
 	print(
 		"[EXPANSION] Property map visualization ",
 		"enabled." if enable_grid else "disabled.",
-		" Camera controls: middle mouse drag / mouse wheel zoom."
+		" Camera controls: left or middle mouse drag / mouse wheel zoom."
 	)
 
 
@@ -1933,8 +1933,9 @@ func _configure_expansion_button_style() -> void:
 	_expansion_button.focus_mode = Control.FOCUS_NONE
 	_expansion_button.text = "PETA"
 	_expansion_button.tooltip_text = (
-		"Tampilkan peta properti dan area pengembangan. Middle mouse: geser kamera. "
-		+ "Scroll wheel: zoom. Ekspansi bisnis akan terbuka otomatis melalui upgrade."
+		"Tampilkan peta properti dan area pengembangan. Saat PETA terbuka, "
+		+ "tahan klik kiri atau tengah lalu geser untuk memindahkan kamera. "
+		+ "Scroll wheel: zoom. Ekspansi bisnis terbuka otomatis melalui upgrade."
 	)
 	_expansion_button.add_theme_font_size_override("font_size", 12)
 

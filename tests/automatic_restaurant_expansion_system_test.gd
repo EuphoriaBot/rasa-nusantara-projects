@@ -98,8 +98,8 @@ func _run_tests() -> void:
 	assert(_expansion.setup(GRID_DATA, property_root))
 	assert(_session.attach_restaurant_expansion_system(_expansion) == OK)
 
-	# Existing manually owned land remains untouched; progression adds beside it.
-	assert(_expansion.claim_chunk(Vector2i(4, 0), "dining_area", 250000))
+	# Existing manually owned land remains untouched while the curated east corridor stays free.
+	assert(_expansion.claim_chunk(Vector2i(0, 2), "dining_area", 250000))
 	assert(_session.save_now() == OK)
 
 	_automatic = AutomaticRestaurantExpansionSystem.new()
@@ -140,6 +140,26 @@ func _run_tests() -> void:
 	assert(_automatic.get_blueprint_for_level(36).get("display_name", "") == "Rooftop Dining Nusantara")
 	assert(_automatic.get_blueprint_for_level(39).get("display_name", "") == "Fine Dining Nusantara")
 	assert(_automatic.get_blueprint_for_level(22).get("chunk_type", "") == "warehouse")
+	var phase_two_visual_styles: Dictionary = {
+		11: "dining_area",
+		12: "kitchen",
+		13: "regional_pavilion",
+		14: "garden",
+		15: "family_dining",
+		16: "vip_dining",
+		17: "parking",
+		18: "service_area",
+		19: "themed_garden",
+		20: "plaza"
+	}
+	for level in range(11, 21):
+		var level_blueprint: Dictionary = _automatic.get_blueprint_for_level(level)
+		var level_style: String = _automatic_renderer.get_attached_facility_style(
+			level,
+			str(level_blueprint.get("chunk_type", ""))
+		)
+		assert(level_style == str(phase_two_visual_styles[level]))
+	print("[PASS] Levels 11-20 resolve to their dedicated connected-complex facility visuals")
 	assert(_automatic.get_blueprint_for_level(25).get("display_name", "") == "Paviliun Cita Rasa Sulawesi")
 	assert(_automatic.get_blueprint_for_level(31).get("display_name", "") == "Festival Kuliner Nusantara")
 	assert(_automatic.get_blueprint_for_level(36).get("display_name", "") == "Rooftop Dining Nusantara")
@@ -157,7 +177,7 @@ func _run_tests() -> void:
 	assert(_automatic.get_last_applied_business_level() == 11)
 	assert(_expansion.get_expansion_chunk_count() == 2)
 	assert(GameState.get_money() == balance_before)
-	var manual_record: Dictionary = _expansion.get_expansion_chunk(Vector2i(4, 0))
+	var manual_record: Dictionary = _expansion.get_expansion_chunk(Vector2i(0, 2))
 	assert(manual_record.get("ownership_source", "") == "manual")
 	assert(int(manual_record.get("purchase_cost", -1)) == 250000)
 	var automatic_records: Array[Dictionary] = _automatic.get_automatic_expansion_chunks()
@@ -193,11 +213,40 @@ func _run_tests() -> void:
 	assert(is_equal_approx(continuous_wing_rect.end.y, expected_wing_bottom.y))
 	assert(is_equal_approx(continuous_wing_rect.end.x, primary_chunk_rect.end.x))
 	assert(continuous_wing_rect.size.y > primary_chunk_rect.size.y)
+	var second_column_upper_record: Dictionary = {
+		"chunk_x": primary_east_coordinate.x + 1,
+		"chunk_y": primary_east_coordinate.y,
+		"ownership_source": "automatic",
+		"business_level": 13
+	}
+	var second_column_upper_rect: Rect2 = _automatic_renderer.get_east_corridor_segment_rect(
+		second_column_upper_record
+	)
+	assert(is_equal_approx(second_column_upper_rect.position.x, continuous_wing_rect.end.x))
+	assert(is_equal_approx(second_column_upper_rect.position.y, continuous_wing_rect.position.y))
+	assert(is_equal_approx(second_column_upper_rect.end.y, continuous_wing_rect.end.y))
+	var first_column_lower_record: Dictionary = {
+		"chunk_x": primary_east_coordinate.x,
+		"chunk_y": primary_east_coordinate.y + 1,
+		"ownership_source": "automatic",
+		"business_level": 12
+	}
+	var first_column_lower_rect: Rect2 = _automatic_renderer.get_east_corridor_segment_rect(
+		first_column_lower_record
+	)
+	assert(is_equal_approx(first_column_lower_rect.position.x, continuous_wing_rect.position.x))
+	assert(is_equal_approx(first_column_lower_rect.position.y, continuous_wing_rect.end.y))
+	assert(is_equal_approx(first_column_lower_rect.end.x, continuous_wing_rect.end.x))
+	assert(is_equal_approx(
+		first_column_lower_rect.end.y,
+		_expansion.get_chunk_local_rect(Vector2i(primary_east_coordinate.x, primary_east_coordinate.y + 1)).end.y
+	))
+	print("[PASS] East-corridor upper and lower facility zones share continuous edges without changing saved chunk coordinates")
 	print("[PASS] First eastward expansion extends the restaurant shell across its full facade height without an internal side wall")
 
-	# The fixture deliberately owns the preferred east chunk manually. The automatic
-	# expansion must use another free chunk and must not paint over that property.
-	var manual_chunk_rect: Rect2 = _expansion.get_chunk_local_rect(Vector2i(4, 0))
+	# A pre-owned southern property chunk must remain untouched while the automatic
+	# east corridor can merge into the restaurant without colliding with legacy land.
+	var manual_chunk_rect: Rect2 = _expansion.get_chunk_local_rect(Vector2i(0, 2))
 	assert(not visual_chunk_rect.intersects(manual_chunk_rect))
 	if automatic_coordinate != primary_east_coordinate:
 		assert(is_equal_approx(visual_chunk_rect.position.x, logical_chunk_rect.position.x))
@@ -232,9 +281,98 @@ func _run_tests() -> void:
 	assert(persisted_automatic_count == 2)
 	print("[PASS] Automatic expansion chunks and the progression watermark persist together")
 
-	assert(_session.commit_automatic_restaurant_expansion(14, Vector2i(8, 0), "garden") == ERR_INVALID_PARAMETER)
-	assert(_automatic.get_last_applied_business_level() == 12)
-	assert(_expansion.get_expansion_chunk_count() == 3)
+	var expected_level_coordinates: Dictionary = {
+		11: Vector2i(4, 0),
+		12: Vector2i(4, 1),
+		13: Vector2i(5, 0),
+		14: Vector2i(5, 1),
+		15: Vector2i(6, 0),
+		16: Vector2i(6, 1),
+		17: Vector2i(7, 0),
+		18: Vector2i(7, 1),
+		19: Vector2i(8, 0),
+		20: Vector2i(8, 1)
+	}
+	var expected_level_types: Dictionary = {
+		13: "regional_pavilion",
+		14: "garden",
+		15: "dining_area",
+		16: "dining_area",
+		17: "parking",
+		18: "service_area",
+		19: "garden",
+		20: "decorative_area"
+	}
+	for target_level in range(13, 21):
+		assert(GameState.try_advance_business_level(target_level - 1, target_level))
+		assert(_automatic.apply_business_level(target_level))
+		var target_record: Dictionary = _expansion.get_expansion_chunk(
+			expected_level_coordinates[target_level]
+		)
+		assert(target_record.get("ownership_source", "") == "automatic")
+		assert(int(target_record.get("business_level", 0)) == target_level)
+		assert(target_record.get("chunk_type", "") == expected_level_types[target_level])
+		print("[PASS] Level %d adds %s to the connected restaurant complex" % [
+			target_level,
+			str(_automatic.get_blueprint_for_level(target_level).get("display_name", "facility"))
+		])
+
+	assert(_automatic.get_last_applied_business_level() == 20)
+	assert(_automatic.get_automatic_expansion_chunks().size() == 10)
+	assert(_expansion.get_expansion_chunk_count() == 11)
+	var records_by_level: Dictionary = {}
+	for record in _automatic.get_automatic_expansion_chunks():
+		records_by_level[int(record.get("business_level", 0))] = record
+	var top_row_level_11: Rect2 = _automatic_renderer.get_display_rect(records_by_level[11])
+	var top_row_level_13: Rect2 = _automatic_renderer.get_display_rect(records_by_level[13])
+	var lower_row_level_12: Rect2 = _automatic_renderer.get_display_rect(records_by_level[12])
+	var lower_row_level_14: Rect2 = _automatic_renderer.get_display_rect(records_by_level[14])
+	assert(is_equal_approx(top_row_level_11.end.x, top_row_level_13.position.x))
+	assert(is_equal_approx(top_row_level_11.position.y, top_row_level_13.position.y))
+	assert(is_equal_approx(top_row_level_11.end.y, top_row_level_13.end.y))
+	assert(is_equal_approx(lower_row_level_12.end.x, lower_row_level_14.position.x))
+	assert(is_equal_approx(lower_row_level_12.position.y, lower_row_level_14.position.y))
+	assert(is_equal_approx(lower_row_level_12.end.y, lower_row_level_14.end.y))
+	assert(is_equal_approx(top_row_level_11.end.y, lower_row_level_12.position.y))
+	var upper_row_levels: Array[int] = [11, 13, 15, 17, 19]
+	var lower_row_levels: Array[int] = [12, 14, 16, 18, 20]
+	for column_index in range(upper_row_levels.size() - 1):
+		var upper_left_rect: Rect2 = _automatic_renderer.get_display_rect(
+			records_by_level[upper_row_levels[column_index]]
+		)
+		var upper_right_rect: Rect2 = _automatic_renderer.get_display_rect(
+			records_by_level[upper_row_levels[column_index + 1]]
+		)
+		var lower_left_rect: Rect2 = _automatic_renderer.get_display_rect(
+			records_by_level[lower_row_levels[column_index]]
+		)
+		var lower_right_rect: Rect2 = _automatic_renderer.get_display_rect(
+			records_by_level[lower_row_levels[column_index + 1]]
+		)
+		assert(is_equal_approx(upper_left_rect.end.x, upper_right_rect.position.x))
+		assert(is_equal_approx(lower_left_rect.end.x, lower_right_rect.position.x))
+	for column_index in range(upper_row_levels.size()):
+		var upper_rect: Rect2 = _automatic_renderer.get_display_rect(
+			records_by_level[upper_row_levels[column_index]]
+		)
+		var lower_rect: Rect2 = _automatic_renderer.get_display_rect(
+			records_by_level[lower_row_levels[column_index]]
+		)
+		assert(is_equal_approx(upper_rect.position.x, lower_rect.position.x))
+		assert(is_equal_approx(upper_rect.end.x, lower_rect.end.x))
+		assert(is_equal_approx(upper_rect.end.y, lower_rect.position.y))
+	print("[PASS] Levels 11-20 form a continuous five-column restaurant wing with adjoining upper/lower facility zones")
+
+	loaded = SaveManager.load_game(_test_path)
+	assert(loaded["error"] == OK)
+	assert(loaded["data"]["business"]["level"] == 20)
+	assert(loaded["data"]["business"]["automatic_expansion_level"] == 20)
+	assert(loaded["data"]["restaurant_expansion"]["records"].size() == 11)
+	print("[PASS] Levels 11-20 and all facility ownership records persist after save reload")
+
+	assert(_session.commit_automatic_restaurant_expansion(22, Vector2i(9, 0), "garden") == ERR_INVALID_PARAMETER)
+	assert(_automatic.get_last_applied_business_level() == 20)
+	assert(_expansion.get_expansion_chunk_count() == 11)
 	print("[PASS] Out-of-sequence automatic expansion transactions are rejected safely")
 
 

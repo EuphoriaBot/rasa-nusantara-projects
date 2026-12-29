@@ -10,6 +10,7 @@ var _expansion_system: RestaurantExpansionSystem
 var _navigation_enabled: bool = true
 var _expansion_navigation_mode: bool = false
 var _is_middle_dragging: bool = false
+var _is_left_dragging: bool = false
 var _last_navigation_bounds: Rect2 = Rect2()
 
 
@@ -46,6 +47,7 @@ func set_navigation_enabled(navigation_enabled: bool) -> void:
 	_navigation_enabled = navigation_enabled
 	if not navigation_enabled:
 		_is_middle_dragging = false
+		_is_left_dragging = false
 
 
 func is_navigation_enabled() -> bool:
@@ -56,6 +58,8 @@ func set_expansion_navigation_mode(expansion_mode_enabled: bool) -> void:
 	if _expansion_navigation_mode == expansion_mode_enabled:
 		return
 	_expansion_navigation_mode = expansion_mode_enabled
+	if not expansion_mode_enabled:
+		_is_left_dragging = false
 	_refresh_camera_limits()
 
 
@@ -79,6 +83,21 @@ func get_navigation_bounds() -> Rect2:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mouse_button := event as InputEventMouseButton
+
+		# Left-drag is reserved for the read-only property map so normal
+		# gameplay clicks and furniture placement remain unchanged.
+		if mouse_button.button_index == MOUSE_BUTTON_LEFT:
+			if not mouse_button.pressed:
+				if _is_left_dragging:
+					_is_left_dragging = false
+					get_viewport().set_input_as_handled()
+				return
+			if not _expansion_navigation_mode or not _can_navigate_from_pointer():
+				return
+			_is_left_dragging = true
+			get_viewport().set_input_as_handled()
+			return
+
 		if mouse_button.button_index == MOUSE_BUTTON_MIDDLE:
 			if not mouse_button.pressed:
 				if _is_middle_dragging:
@@ -87,10 +106,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				return
 			if not _can_navigate_from_pointer():
 				return
-			if mouse_button.pressed:
-				_is_middle_dragging = true
-				get_viewport().set_input_as_handled()
-				return
+			_is_middle_dragging = true
+			get_viewport().set_input_as_handled()
+			return
 
 		if not mouse_button.pressed or not _can_navigate_from_pointer():
 			return
@@ -101,13 +119,17 @@ func _unhandled_input(event: InputEvent) -> void:
 			_zoom_at_pointer(1.0 / ZOOM_FACTOR)
 			get_viewport().set_input_as_handled()
 
-	elif event is InputEventMouseMotion and _is_middle_dragging:
+	elif event is InputEventMouseMotion:
+		if not _is_middle_dragging and not _is_left_dragging:
+			return
 		if (
-			not _navigation_enabled
-			or get_tree().paused
-			or not is_instance_valid(_expansion_system)
+			 not _navigation_enabled
+			 or get_tree().paused
+			 or not is_instance_valid(_expansion_system)
+			 or (_is_left_dragging and not _expansion_navigation_mode)
 		):
 			_is_middle_dragging = false
+			_is_left_dragging = false
 			return
 		var motion := event as InputEventMouseMotion
 		global_position -= motion.relative / zoom
