@@ -103,8 +103,8 @@ func is_active() -> bool:
 	return _active
 
 
-func set_legacy_placements_visible(visible: bool) -> void:
-	_legacy_placements_visible = visible
+func set_legacy_placements_visible(should_be_visible: bool) -> void:
+	_legacy_placements_visible = should_be_visible
 	queue_redraw()
 
 

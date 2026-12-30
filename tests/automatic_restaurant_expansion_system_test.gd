@@ -170,16 +170,26 @@ func _run_tests() -> void:
 		37: "rooftop_garden",
 		38: "sky_lounge",
 		39: "fine_dining",
-		40: "chef_table_kitchen"
+		40: "chef_table_kitchen",
+		41: "main_production_kitchen",
+		42: "logistics_hub",
+		43: "private_vip_dining",
+		44: "grand_event_hall",
+		45: "heritage_gallery",
+		46: "poolside_garden",
+		47: "valet_parking",
+		48: "outdoor_dining_pavilion",
+		49: "grand_nusantara_pavilion",
+		50: "grand_culinary_estate"
 	}
-	for level in range(11, 41):
+	for level in range(11, 51):
 		var level_blueprint: Dictionary = _automatic.get_blueprint_for_level(level)
 		var level_style: String = _automatic_renderer.get_attached_facility_style(
 			level,
 			str(level_blueprint.get("chunk_type", ""))
 		)
 		assert(level_style == str(phase_two_visual_styles[level]))
-	print("[PASS] Levels 11-40 resolve to their dedicated connected-complex facility visuals")
+	print("[PASS] Levels 11-50 resolve to their dedicated connected-complex facility visuals")
 
 	var expected_level_descriptions: Dictionary = {
 		21: "Dapur persiapan terpusat menyatukan proses pencucian, pemotongan, dan persiapan bahan.",
@@ -201,7 +211,17 @@ func _run_tests() -> void:
 		37: "Rooftop Garden menyediakan ruang hijau di atas kompleks restoran.",
 		38: "Rooftop Lounge Keluarga menawarkan area bersantai premium untuk keluarga dan kelompok.",
 		39: "Fine Dining Nusantara menghadirkan pengalaman bersantap premium dengan tata meja eksklusif.",
-		40: "Dapur Chef's Table menyediakan area persiapan dan layanan khusus untuk pengalaman makan langsung."
+		40: "Dapur Chef's Table menyediakan area persiapan dan layanan khusus untuk pengalaman makan langsung.",
+		41: "Dapur Produksi Utama menambah lini produksi berkapasitas besar untuk mendukung seluruh area restoran.",
+		42: "Pusat Logistik Restoran mengatur penerimaan, penyimpanan, dan distribusi bahan baku ke seluruh dapur.",
+		43: "VIP Private Dining menyediakan ruang makan privat eksklusif untuk tamu dan pertemuan khusus.",
+		44: "Grand Event Hall menjadi ruang serbaguna untuk jamuan besar, perayaan, dan acara resmi.",
+		45: "Galeri Kuliner Nusantara menampilkan sejarah, ragam, dan warisan kuliner dari berbagai daerah.",
+		46: "Taman Tepi Kolam menghadirkan area hijau dan kolam refleksi untuk pengalaman bersantai.",
+		47: "Parkir Premium dan Valet menyediakan akses kendaraan dan layanan antar-jemput eksklusif.",
+		48: "Outdoor Dining Pavilion menawarkan pengalaman bersantap terbuka dengan pemandangan kompleks restoran.",
+		49: "Paviliun Agung Nusantara menjadi ruang utama untuk sajian dan acara budaya dari seluruh kepulauan.",
+		50: "Kompleks restoran mencapai tahap Grand Culinary Estate dengan seluruh fasilitas utama terintegrasi sebagai destinasi kuliner Nusantara."
 	}
 	var expected_blueprint_names: Dictionary = {
 		21: "Dapur Persiapan Terpusat",
@@ -223,15 +243,25 @@ func _run_tests() -> void:
 		37: "Rooftop Garden",
 		38: "Rooftop Lounge Keluarga",
 		39: "Fine Dining Nusantara",
-		40: "Dapur Chef's Table"
+		40: "Dapur Chef's Table",
+		41: "Dapur Produksi Utama",
+		42: "Pusat Logistik Restoran",
+		43: "VIP Private Dining",
+		44: "Grand Event Hall",
+		45: "Galeri Kuliner Nusantara",
+		46: "Taman Tepi Kolam",
+		47: "Parkir Premium dan Valet",
+		48: "Outdoor Dining Pavilion",
+		49: "Paviliun Agung Nusantara",
+		50: "Grand Culinary Estate"
 	}
-	for level in range(21, 41):
+	for level in range(21, 51):
 		var level_data: BusinessLevelData = BUSINESS_LEVEL_CATALOG.get_level_data(level)
 		var expected_blueprint: Dictionary = _automatic.get_blueprint_for_level(level)
 		assert(is_instance_valid(level_data))
 		assert(level_data.description == str(expected_level_descriptions[level]))
 		assert(expected_blueprint.get("display_name", "") == str(expected_blueprint_names[level]))
-	print("[PASS] Level 21-40 names and progression descriptions match their automatic facility blueprints")
+	print("[PASS] Level 21-50 names and progression descriptions match their automatic facility blueprints")
 	assert(_automatic.get_blueprint_for_level(25).get("display_name", "") == "Paviliun Cita Rasa Sulawesi")
 	assert(_automatic.get_blueprint_for_level(31).get("display_name", "") == "Festival Kuliner Nusantara")
 	assert(_automatic.get_blueprint_for_level(36).get("display_name", "") == "Rooftop Dining Nusantara")
@@ -383,7 +413,17 @@ func _run_tests() -> void:
 		37: Vector2i(17, 0),
 		38: Vector2i(17, 1),
 		39: Vector2i(18, 0),
-		40: Vector2i(18, 1)
+		40: Vector2i(18, 1),
+		41: Vector2i(19, 0),
+		42: Vector2i(19, 1),
+		43: Vector2i(20, 0),
+		44: Vector2i(20, 1),
+		45: Vector2i(21, 0),
+		46: Vector2i(21, 1),
+		47: Vector2i(22, 0),
+		48: Vector2i(22, 1),
+		49: Vector2i(23, 0),
+		50: Vector2i(23, 1)
 	}
 	var expected_level_types: Dictionary = {
 		13: "regional_pavilion",
@@ -413,7 +453,17 @@ func _run_tests() -> void:
 		37: "garden",
 		38: "dining_area",
 		39: "dining_area",
-		40: "kitchen"
+		40: "kitchen",
+		41: "kitchen",
+		42: "warehouse",
+		43: "dining_area",
+		44: "dining_area",
+		45: "decorative_area",
+		46: "garden",
+		47: "parking",
+		48: "dining_area",
+		49: "regional_pavilion",
+		50: "decorative_area"
 	}
 	for target_level in range(13, 21):
 		assert(GameState.try_advance_business_level(target_level - 1, target_level))
@@ -433,7 +483,7 @@ func _run_tests() -> void:
 	assert(_automatic.get_automatic_expansion_chunks().size() == 10)
 	assert(_expansion.get_expansion_chunk_count() == 11)
 
-	for expanded_level in range(21, 41):
+	for expanded_level in range(21, 51):
 		assert(GameState.try_advance_business_level(expanded_level - 1, expanded_level))
 		assert(_automatic.apply_business_level(expanded_level))
 		var expanded_record: Dictionary = _expansion.get_expansion_chunk(
@@ -448,17 +498,20 @@ func _run_tests() -> void:
 			str(_automatic.get_blueprint_for_level(expanded_level).get("display_name", "facility"))
 		])
 
-	assert(_automatic.get_last_applied_business_level() == 40)
-	assert(_automatic.get_automatic_expansion_chunks().size() == 30)
-	assert(_expansion.get_expansion_chunk_count() == 31)
-	var future_level_41_record: Dictionary = {
-		"chunk_x": 19,
+	assert(_automatic.get_last_applied_business_level() == 50)
+	assert(_automatic.get_automatic_expansion_chunks().size() == 40)
+	assert(_expansion.get_expansion_chunk_count() == 41)
+	var level_50_record: Dictionary = _expansion.get_expansion_chunk(Vector2i(23, 1))
+	assert(int(level_50_record.get("business_level", 0)) == 50)
+	assert(_automatic_renderer._is_east_corridor_expansion(level_50_record))
+	var beyond_cap_record: Dictionary = {
+		"chunk_x": 24,
 		"chunk_y": 0,
 		"ownership_source": "automatic",
-		"business_level": 41
+		"business_level": 51
 	}
-	assert(_automatic_renderer._is_east_corridor_expansion(future_level_41_record))
-	print("[PASS] Future Level 41-50 chunks remain eligible for the same connected restaurant corridor")
+	assert(not _automatic_renderer._is_east_corridor_expansion(beyond_cap_record))
+	print("[PASS] Level 50 completes the corridor and Level 51 is rejected beyond the progression cap")
 	var records_by_level: Dictionary = {}
 	for record in _automatic.get_automatic_expansion_chunks():
 		records_by_level[int(record.get("business_level", 0))] = record
@@ -473,8 +526,8 @@ func _run_tests() -> void:
 	assert(is_equal_approx(lower_row_level_12.position.y, lower_row_level_14.position.y))
 	assert(is_equal_approx(lower_row_level_12.end.y, lower_row_level_14.end.y))
 	assert(is_equal_approx(top_row_level_11.end.y, lower_row_level_12.position.y))
-	var upper_row_levels: Array[int] = [11, 13, 15, 17, 19, 21, 23, 25, 27, 29, 31, 33, 35, 37, 39]
-	var lower_row_levels: Array[int] = [12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40]
+	var upper_row_levels: Array[int] = [11, 13, 15, 17, 19, 21, 23, 25, 27, 29, 31, 33, 35, 37, 39, 41, 43, 45, 47, 49]
+	var lower_row_levels: Array[int] = [12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40, 42, 44, 46, 48, 50]
 	for column_index in range(upper_row_levels.size() - 1):
 		var upper_left_rect: Rect2 = _automatic_renderer.get_display_rect(
 			records_by_level[upper_row_levels[column_index]]
@@ -500,26 +553,26 @@ func _run_tests() -> void:
 		assert(is_equal_approx(upper_rect.position.x, lower_rect.position.x))
 		assert(is_equal_approx(upper_rect.end.x, lower_rect.end.x))
 		assert(is_equal_approx(upper_rect.end.y, lower_rect.position.y))
-	print("[PASS] Levels 11-40 form a continuous fifteen-column restaurant wing with adjoining upper/lower facility zones")
+	print("[PASS] Levels 11-50 form a continuous twenty-column restaurant wing with adjoining upper/lower facility zones")
 
 	loaded = SaveManager.load_game(_test_path)
 	assert(loaded["error"] == OK)
-	assert(loaded["data"]["business"]["level"] == 40)
-	assert(loaded["data"]["business"]["automatic_expansion_level"] == 40)
-	assert(loaded["data"]["restaurant_expansion"]["records"].size() == 31)
-	var level_21_to_40_persisted: int = 0
+	assert(loaded["data"]["business"]["level"] == 50)
+	assert(loaded["data"]["business"]["automatic_expansion_level"] == 50)
+	assert(loaded["data"]["restaurant_expansion"]["records"].size() == 41)
+	var level_21_to_50_persisted: int = 0
 	for saved_record in loaded["data"]["restaurant_expansion"]["records"]:
 		if (
 			str(saved_record.get("ownership_source", "manual")) == "automatic"
 			and int(saved_record.get("business_level", 0)) >= 21
 		):
-			level_21_to_40_persisted += 1
-	assert(level_21_to_40_persisted == 20)
-	print("[PASS] Levels 11-40 and all facility ownership records persist after save reload")
+			level_21_to_50_persisted += 1
+	assert(level_21_to_50_persisted == 30)
+	print("[PASS] Levels 11-50 and all facility ownership records persist after save reload")
 
-	assert(_session.commit_automatic_restaurant_expansion(42, Vector2i(19, 0), "garden") == ERR_INVALID_PARAMETER)
-	assert(_automatic.get_last_applied_business_level() == 40)
-	assert(_expansion.get_expansion_chunk_count() == 31)
+	assert(_session.commit_automatic_restaurant_expansion(52, Vector2i(24, 0), "garden") == ERR_INVALID_PARAMETER)
+	assert(_automatic.get_last_applied_business_level() == 50)
+	assert(_expansion.get_expansion_chunk_count() == 41)
 	print("[PASS] Out-of-sequence automatic expansion transactions are rejected safely")
 
 
