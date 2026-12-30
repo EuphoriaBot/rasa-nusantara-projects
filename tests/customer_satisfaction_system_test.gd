@@ -146,6 +146,8 @@ func _run_tests() -> void:
 		"Satisfaction wait incorrectly includes post-preparation customer exit time."
 	)
 	assert(first_result["satisfaction_basis"] == "time_until_order_ready")
+	assert(int(first_result["base_score"]) == int(first_result["score"]))
+	assert(int(first_result["facility_score_bonus"]) == 0)
 	assert(float(first_result["expected_cooking_seconds"]) == 4.0)
 	assert(int(first_result["score"]) >= 20)
 	assert(int(first_result["score"]) <= 100)
@@ -191,6 +193,25 @@ func _run_tests() -> void:
 	assert(SATISFACTION_SYSTEM_SCRIPT.get_rating_for_score(40) == "poor")
 	assert(SATISFACTION_SYSTEM_SCRIPT.get_rating_for_score(10) == "invalid")
 	print("[PASS] Satisfaction score and rating boundaries")
+
+	# Facility bonuses are runtime-only, validated, and capped before they
+	# influence the final customer satisfaction score.
+	assert(satisfaction_system.get_facility_score_bonus() == 0)
+	assert(not satisfaction_system.set_facility_score_bonus(-1))
+	assert(not satisfaction_system.set_facility_score_bonus(9))
+	assert(satisfaction_system.set_facility_score_bonus(5))
+	assert(satisfaction_system.get_facility_score_bonus() == 5)
+	assert(
+		SATISFACTION_SYSTEM_SCRIPT.apply_facility_score_bonus(85, 5) == 90
+	)
+	assert(
+		SATISFACTION_SYSTEM_SCRIPT.apply_facility_score_bonus(98, 5) == 100
+	)
+	assert(
+		SATISFACTION_SYSTEM_SCRIPT.apply_facility_score_bonus(10, 5) == -1
+	)
+	assert(satisfaction_system.set_facility_score_bonus(0))
+	print("[PASS] Facility satisfaction bonuses are validated and capped")
 
 	satisfaction_system.queue_free()
 	coordinator.queue_free()

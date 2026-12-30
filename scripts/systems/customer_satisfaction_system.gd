@@ -11,10 +11,12 @@ signal satisfaction_calculated(result: Dictionary)
 const MIN_EXPECTED_COOKING_SECONDS: float = 0.01
 const MIN_SCORE: int = 20
 const MAX_SCORE: int = 100
+const MAX_FACILITY_SCORE_BONUS: int = 8
 
 var _customer_system: CustomerSystem
 var _production_order_coordinator: ProductionOrderCoordinator
 var _pending_orders: Dictionary = {}
+var _facility_score_bonus: int = 0
 var _initialized: bool = false
 
 
@@ -78,6 +80,27 @@ func is_initialized() -> bool:
 
 func get_pending_order_count() -> int:
 	return _pending_orders.size()
+
+
+func set_facility_score_bonus(bonus: int) -> bool:
+	if not _initialized:
+		return false
+	if bonus < 0 or bonus > MAX_FACILITY_SCORE_BONUS:
+		return false
+	_facility_score_bonus = bonus
+	return true
+
+
+func get_facility_score_bonus() -> int:
+	return _facility_score_bonus
+
+
+static func apply_facility_score_bonus(base_score: int, bonus: int) -> int:
+	if base_score < MIN_SCORE or base_score > MAX_SCORE:
+		return -1
+	if bonus < 0:
+		return -1
+	return clampi(base_score + bonus, MIN_SCORE, MAX_SCORE)
 
 
 func has_pending_order(session_id: String, order_id: int) -> bool:
@@ -257,9 +280,13 @@ func _on_order_completed(
 	var expected_cooking_seconds: float = float(
 		pending_order["expected_cooking_seconds"]
 	)
-	var score: int = calculate_satisfaction_score(
+	var base_score: int = calculate_satisfaction_score(
 		service_wait_seconds,
 		expected_cooking_seconds
+	)
+	var score: int = apply_facility_score_bonus(
+		base_score,
+		_facility_score_bonus
 	)
 
 	# Remove before emitting so listeners cannot accidentally cause a duplicate
@@ -282,6 +309,8 @@ func _on_order_completed(
 		"delay_ratio": _round_to_two_decimals(
 			service_wait_seconds / expected_cooking_seconds
 		),
+		"base_score": base_score,
+		"facility_score_bonus": _facility_score_bonus,
 		"score": score,
 		"rating": get_rating_for_score(score)
 	}

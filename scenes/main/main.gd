@@ -46,6 +46,9 @@ const RESTAURANT_EXPANSION_SYSTEM_SCRIPT: Script = preload(
 const AUTOMATIC_RESTAURANT_EXPANSION_SYSTEM_SCRIPT: Script = preload(
 	"res://scripts/systems/automatic_restaurant_expansion_system.gd"
 )
+const RESTAURANT_FACILITY_EFFECT_SYSTEM_SCRIPT: Script = preload(
+	"res://scripts/systems/restaurant_facility_effect_system.gd"
+)
 const RESTAURANT_EXPANSION_BUILDING_CATALOG: RestaurantExpansionBuildingCatalog = preload(
 	"res://data/expansion/restaurant_expansion_building_catalog.tres"
 )
@@ -179,6 +182,7 @@ var _product_unlock_system: ProductUnlockSystem
 var _product_menu_system: ProductMenuSystem
 var _customer_order_system: CustomerOrderSystem
 var _customer_satisfaction_system: CustomerSatisfactionSystem
+var _restaurant_facility_effect_system: RestaurantFacilityEffectSystem
 var _restaurant_reputation_system: RestaurantReputationSystem
 var _production_station_manager: ProductionStationManager
 var _production_station_unlock_system: ProductionStationUnlockSystem
@@ -596,6 +600,15 @@ func _ready() -> void:
 		)
 		return
 
+	if not _initialize_restaurant_facility_effect_system():
+		get_tree().paused = true
+		call_deferred(
+			"_show_gameplay_initialization_issue",
+			"Efek fasilitas restoran gagal diinisialisasi."
+		)
+		return
+	_apply_production_upgrade_to_stations()
+
 	if not _initialize_restaurant_reputation_system():
 		get_tree().paused = true
 		call_deferred(
@@ -768,6 +781,14 @@ func _on_business_level_upgraded(
 				"Business level %d was saved, but automatic property expansion failed." % new_level
 			)
 			return
+
+	if not _refresh_restaurant_facility_effects(new_level):
+		_business_visual_transition_running = false
+		get_tree().paused = true
+		push_error(
+			"Business level %d was upgraded, but facility effects could not be refreshed." % new_level
+		)
+		return
 
 	if not _apply_business_capacity(new_level):
 		_business_visual_transition_running = false
@@ -1812,6 +1833,70 @@ func _initialize_customer_satisfaction_system() -> bool:
 	return true
 
 
+func _initialize_restaurant_facility_effect_system() -> bool:
+	if is_instance_valid(_restaurant_facility_effect_system):
+		return false
+	if not is_instance_valid(_customer_satisfaction_system):
+		return false
+
+	_restaurant_facility_effect_system = (
+		RESTAURANT_FACILITY_EFFECT_SYSTEM_SCRIPT.new()
+		as RestaurantFacilityEffectSystem
+	)
+	_restaurant_facility_effect_system.name = "RestaurantFacilityEffectSystem"
+	add_child(_restaurant_facility_effect_system)
+
+	var current_level: int = GameState.get_warung_level()
+	if not _restaurant_facility_effect_system.setup(current_level):
+		push_error("Failed to initialize RestaurantFacilityEffectSystem.")
+		_restaurant_facility_effect_system.queue_free()
+		_restaurant_facility_effect_system = null
+		return false
+
+	if not _customer_satisfaction_system.set_facility_score_bonus(
+		_restaurant_facility_effect_system.get_customer_satisfaction_bonus()
+	):
+		push_error("Failed to apply restaurant facility satisfaction bonus.")
+		_restaurant_facility_effect_system.queue_free()
+		_restaurant_facility_effect_system = null
+		return false
+
+	_log_restaurant_facility_effects()
+	return true
+
+
+func _refresh_restaurant_facility_effects(business_level: int) -> bool:
+	if not is_instance_valid(_restaurant_facility_effect_system):
+		return false
+	if not is_instance_valid(_customer_satisfaction_system):
+		return false
+	if not _restaurant_facility_effect_system.refresh_for_business_level(
+		business_level
+	):
+		return false
+	if not _customer_satisfaction_system.set_facility_score_bonus(
+		_restaurant_facility_effect_system.get_customer_satisfaction_bonus()
+	):
+		return false
+
+	_apply_production_upgrade_to_stations()
+	_log_restaurant_facility_effects()
+	return true
+
+
+func _log_restaurant_facility_effects() -> void:
+	if not is_instance_valid(_restaurant_facility_effect_system):
+		return
+	print(
+		"[FACILITY] Gameplay effects applied | Level ",
+		_restaurant_facility_effect_system.get_current_business_level(),
+		" | Production +",
+		_restaurant_facility_effect_system.get_production_speed_bonus_percent(),
+		"% | Customer satisfaction +",
+		_restaurant_facility_effect_system.get_customer_satisfaction_bonus()
+	)
+
+
 func _initialize_restaurant_reputation_system() -> bool:
 	if is_instance_valid(_restaurant_reputation_system):
 		return false
@@ -2240,7 +2325,13 @@ func _apply_production_upgrade_to_stations() -> void:
 	if not is_instance_valid(_production_station_manager):
 		return
 
+	if not is_instance_valid(_upgrade_system):
+		return
 	var multiplier: float = _upgrade_system.get_speed_multiplier()
+	if is_instance_valid(_restaurant_facility_effect_system):
+		multiplier *= (
+			_restaurant_facility_effect_system.get_production_speed_multiplier()
+		)
 	for station_id in _production_station_manager.get_station_ids():
 		if not _production_station_manager.set_station_production_speed_multiplier(
 			station_id,
