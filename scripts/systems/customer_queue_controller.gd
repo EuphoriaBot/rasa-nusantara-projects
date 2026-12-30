@@ -5,6 +5,7 @@ extends Node2D
 signal queue_changed(customer_count: int)
 signal queue_idle
 signal customer_spawned(customer_id: int, behavior_id: String, patience_seconds: float)
+signal customer_joined_queue(customer_id: int)
 signal customer_abandoned(customer_id: int, behavior_id: String)
 
 const CUSTOMER_NPC_SCENE = preload(
@@ -258,6 +259,7 @@ func add_customer() -> bool:
 	await customer.route_completed
 
 	_busy = false
+	customer_joined_queue.emit(customer.get_customer_id())
 	queue_changed.emit(get_customer_count())
 	queue_idle.emit()
 

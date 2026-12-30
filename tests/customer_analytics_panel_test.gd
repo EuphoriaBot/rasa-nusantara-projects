@@ -28,7 +28,7 @@ func _run_tests() -> void:
 	assert(not _panel.setup(null, _source, _source))
 	print("[PASS] Customer analytics panel rejects missing dependencies")
 
-	assert(_panel.setup(_source, _source, _source))
+	assert(_panel.setup(_source, _source, _source, _source))
 	assert(_panel.is_configured())
 	assert(not _panel.setup(_source, _source, _source))
 	print("[PASS] Customer analytics panel initializes once and connects data sources")
@@ -38,7 +38,8 @@ func _run_tests() -> void:
 	assert(int(snapshot["queue_capacity"]) == 5)
 	assert(str(snapshot["reputation_tier"]) == "unrated")
 	assert(int(snapshot["total_reviews"]) == 0)
-	print("[PASS] Initial queue and reputation state are displayed")
+	assert(int(snapshot["journey_metrics"].get("journeys_completed", -1)) == 0)
+	print("[PASS] Initial queue, reputation, and journey metrics are displayed")
 
 	_source.call("emit_customer_spawned", 1, "normal", 45.0)
 	_source.call("emit_customer_spawned", 2, "patient", 75.0)
@@ -90,6 +91,28 @@ func _run_tests() -> void:
 	snapshot = _panel.get_analytics_snapshot()
 	assert(int(snapshot["session_review_count"]) == 2)
 	print("[PASS] Session satisfaction average, mood, and invalid score filtering work correctly")
+
+	_source.call("emit_experience_updated", {
+		"journeys_completed": 4,
+		"customers_abandoned": 1,
+		"active_journeys": 2,
+		"queue_wait_samples": 4,
+		"visit_duration_samples": 4,
+		"average_queue_wait_seconds": 5.25,
+		"average_visit_duration_seconds": 18.5,
+		"preference_match_rate_percent": 75.0,
+		"behavior_metrics": {
+			"normal": {"completed": 2, "average_satisfaction": 90}
+		},
+		"recent_journeys": []
+	})
+	snapshot = _panel.get_analytics_snapshot()
+	var journey_metrics: Dictionary = snapshot["journey_metrics"]
+	assert(int(journey_metrics["journeys_completed"]) == 4)
+	assert(is_equal_approx(float(journey_metrics["average_queue_wait_seconds"]), 5.25))
+	assert(is_equal_approx(float(journey_metrics["average_visit_duration_seconds"]), 18.5))
+	assert(is_equal_approx(float(journey_metrics["preference_match_rate_percent"]), 75.0))
+	print("[PASS] Customer analytics panel refreshes customer journey and preference metrics")
 
 	_source.set("reputation_score", 85)
 	_source.set("reputation_tier", "good")

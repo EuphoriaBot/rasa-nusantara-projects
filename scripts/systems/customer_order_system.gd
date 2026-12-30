@@ -132,8 +132,9 @@ func generate_order(
 		_get_preferred_products(candidates, preferences)
 	)
 	var preference_strength: float = _get_preference_strength(preferences)
+	var preference_match_available: bool = not preferred_candidates.is_empty()
 	var preference_applied: bool = (
-		not preferred_candidates.is_empty()
+		preference_match_available
 		and preference_strength > 0.0
 		and _rng.randf() <= preference_strength
 	)
@@ -165,6 +166,7 @@ func generate_order(
 		"production_station_id": product.production_station_id,
 		"product_icon": product.icon,
 		"customer_behavior_id": str(preferences.get("customer_behavior_id", "normal")),
+		"preference_match_available": preference_match_available,
 		"preference_applied": preference_applied,
 		"status": OrderStatus.WAITING
 	}

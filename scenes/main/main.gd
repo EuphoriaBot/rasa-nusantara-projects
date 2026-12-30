@@ -182,6 +182,7 @@ var _product_unlock_system: ProductUnlockSystem
 var _product_menu_system: ProductMenuSystem
 var _customer_order_system: CustomerOrderSystem
 var _customer_satisfaction_system: CustomerSatisfactionSystem
+var _customer_experience_system: CustomerExperienceSystem
 var _restaurant_facility_effect_system: RestaurantFacilityEffectSystem
 var _restaurant_reputation_system: RestaurantReputationSystem
 var _production_station_manager: ProductionStationManager
@@ -565,6 +566,15 @@ func _ready() -> void:
 		_on_customer_abandoned
 	)
 
+	# Start journey tracking before the visual queue spawns its initial customer.
+	if not _initialize_customer_experience_system():
+		get_tree().paused = true
+		call_deferred(
+			"_show_gameplay_initialization_issue",
+			"Pelacakan perjalanan pelanggan gagal diinisialisasi."
+		)
+		return
+
 	# Initialize visual customer queue
 	var queue_configured: bool = (
 		_customer_system.setup_visual_queue(
@@ -597,6 +607,16 @@ func _ready() -> void:
 		call_deferred(
 			"_show_gameplay_initialization_issue",
 			"Sistem kepuasan pelanggan gagal diinisialisasi."
+		)
+		return
+
+	if not is_instance_valid(_customer_experience_system) or not _customer_experience_system.attach_satisfaction_system(
+		_customer_satisfaction_system
+	):
+		get_tree().paused = true
+		call_deferred(
+			"_show_gameplay_initialization_issue",
+			"Integrasi analitik perjalanan dan kepuasan pelanggan gagal."
 		)
 		return
 
@@ -1810,6 +1830,24 @@ func _initialize_production_order_coordinator() -> bool:
 	return true
 
 
+func _initialize_customer_experience_system() -> bool:
+	if is_instance_valid(_customer_experience_system):
+		return false
+	if not is_instance_valid(_customer_system):
+		return false
+
+	_customer_experience_system = CustomerExperienceSystem.new()
+	_customer_experience_system.name = "CustomerExperienceSystem"
+	add_child(_customer_experience_system)
+	if not _customer_experience_system.setup(_customer_system):
+		push_error("Failed to initialize CustomerExperienceSystem.")
+		_customer_experience_system.queue_free()
+		_customer_experience_system = null
+		return false
+	print("[CUSTOMER] Customer journey tracking initialized.")
+	return true
+
+
 func _initialize_customer_satisfaction_system() -> bool:
 	if is_instance_valid(_customer_satisfaction_system):
 		return false
@@ -1957,7 +1995,8 @@ func _initialize_customer_analytics_panel() -> bool:
 	if not _customer_analytics_panel.setup(
 		_customer_system,
 		_customer_satisfaction_system,
-		_restaurant_reputation_system
+		_restaurant_reputation_system,
+		_customer_experience_system
 	):
 		return false
 

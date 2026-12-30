@@ -5,12 +5,25 @@ signal customer_abandoned(customer_id: int, behavior_id: String)
 signal customer_count_changed(waiting: int, capacity: int)
 signal satisfaction_calculated(result: Dictionary)
 signal reputation_updated(snapshot: Dictionary, latest_review: Dictionary)
+signal experience_updated(snapshot: Dictionary)
 
 var waiting_customers: int = 2
 var queue_capacity: int = 5
 var reputation_score: int = 0
 var reputation_tier: String = "unrated"
 var total_reviews: int = 0
+var experience_snapshot: Dictionary = {
+	"journeys_completed": 0,
+	"customers_abandoned": 0,
+	"active_journeys": 0,
+	"queue_wait_samples": 0,
+	"visit_duration_samples": 0,
+	"average_queue_wait_seconds": -1.0,
+	"average_visit_duration_seconds": -1.0,
+	"preference_match_rate_percent": -1.0,
+	"behavior_metrics": {},
+	"recent_journeys": []
+}
 
 
 func get_waiting_customers() -> int:
@@ -56,3 +69,12 @@ func emit_satisfaction_calculated(result: Dictionary) -> void:
 
 func emit_reputation_updated(snapshot: Dictionary, latest_review: Dictionary) -> void:
 	reputation_updated.emit(snapshot, latest_review)
+
+
+func get_snapshot() -> Dictionary:
+	return experience_snapshot.duplicate(true)
+
+
+func emit_experience_updated(snapshot: Dictionary) -> void:
+	experience_snapshot = snapshot.duplicate(true)
+	experience_updated.emit(experience_snapshot.duplicate(true))

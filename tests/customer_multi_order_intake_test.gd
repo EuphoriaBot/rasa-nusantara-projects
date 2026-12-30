@@ -14,6 +14,7 @@ const OrderStatus = preload(
 @onready var _queue: CustomerQueueController = $CustomerQueueController
 
 var _customer_system: CustomerSystem
+var _joined_customer_ids: Array[int] = []
 
 
 func _ready() -> void:
@@ -42,11 +43,13 @@ func _ready() -> void:
 	add_child(_customer_system)
 	_customer_system.get_node("ArrivalTimer").stop()
 	assert(_customer_system.setup_order_system(order_system))
+	_customer_system.customer_queue_joined.connect(_on_customer_queue_joined)
 	assert(_customer_system.setup_visual_queue(_queue, _customer_path))
 
 	# Let the initial customer finish walking to queue slot one.
 	await get_tree().create_timer(1.0).timeout
 	assert(_queue.can_start_service())
+	assert(_joined_customer_ids.has(1))
 	print("[PASS] Multi-customer order intake test initialization")
 
 	# First accepted order leaves the order line and remains WAITING for a station.
@@ -71,6 +74,7 @@ func _ready() -> void:
 	# Add a second customer while the first customer's order is still pending.
 	var second_customer_added: bool = await _queue.add_customer()
 	assert(second_customer_added)
+	assert(_joined_customer_ids.has(2))
 	var second_order: Dictionary = await _customer_system.try_accept_next_customer_order()
 	assert(not second_order.is_empty())
 	assert(int(second_order["customer_id"]) == 2)
@@ -85,6 +89,7 @@ func _ready() -> void:
 	# A third order is independently accepted without deleting earlier records.
 	var third_customer_added: bool = await _queue.add_customer()
 	assert(third_customer_added)
+	assert(_joined_customer_ids.has(3))
 	var third_order: Dictionary = await _customer_system.try_accept_next_customer_order()
 	assert(not third_order.is_empty())
 	assert(int(third_order["customer_id"]) == 3)
@@ -102,3 +107,7 @@ func _ready() -> void:
 	print("[PASS] Empty order line cannot generate a duplicate order")
 
 	print("[SUCCESS] All CustomerMultiOrderIntake tests passed!")
+
+
+func _on_customer_queue_joined(customer_id: int) -> void:
+	_joined_customer_ids.append(customer_id)

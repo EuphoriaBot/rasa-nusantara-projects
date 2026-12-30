@@ -6,9 +6,11 @@ extends Node2D
 )
 
 @onready var _customer_path: Node2D = $CustomerPath
+var _joined_customer_ids: Array[int] = []
 
 
 func _ready() -> void:
+	_queue.customer_joined_queue.connect(_on_customer_joined_queue)
 	_queue.setup(_customer_path)
 
 	# Faster movement for automated testing only.
@@ -37,6 +39,8 @@ func _ready() -> void:
 
 		assert(added)
 		assert(_queue.get_customer_count() == i + 1)
+		assert(_joined_customer_ids.size() == i + 1)
+		assert(_joined_customer_ids[i] == i + 1)
 
 		var customer: CustomerNPC = (
 			_queue.get_customer_at(i)
@@ -126,6 +130,8 @@ func _ready() -> void:
 
 	assert(replacement_added)
 	assert(_queue.get_customer_count() == 5)
+	assert(_joined_customer_ids.size() == 6)
+	assert(_joined_customer_ids[5] == 6)
 
 	var replacement: CustomerNPC = (
 		_queue.get_customer_at(4)
@@ -251,3 +257,7 @@ func _get_slot_position(slot: int) -> Vector2:
 	)
 
 	return marker.global_position
+
+
+func _on_customer_joined_queue(customer_id: int) -> void:
+	_joined_customer_ids.append(customer_id)

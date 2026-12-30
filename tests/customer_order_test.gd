@@ -20,7 +20,7 @@ func _ready() -> void:
 
 	assert(not original_snapshot.is_empty())
 
-	_set_test_economy(500000, 3)
+	_set_test_economy(500000, 5)
 
 	# Create unlock system.
 	var unlock_system := ProductUnlockSystem.new()
@@ -235,6 +235,7 @@ func _ready() -> void:
 	assert(not preferred_order.is_empty())
 	assert(str(preferred_order["product_id"]) == "nasi_goreng")
 	assert(bool(preferred_order["preference_applied"]))
+	assert(bool(preferred_order["preference_match_available"]))
 	assert(str(preferred_order["customer_behavior_id"]) == "food_enthusiast")
 	print("[PASS] Food preference selects a matching active menu product")
 
@@ -253,6 +254,7 @@ func _ready() -> void:
 	assert(not fallback_order.is_empty())
 	assert(available_ids.has(str(fallback_order["product_id"])))
 	assert(not bool(fallback_order["preference_applied"]))
+	assert(not bool(fallback_order["preference_match_available"]))
 	print("[PASS] Unmatched food preferences fall back to the active menu")
 
 	# Test 12: Deactivated product exclusion.

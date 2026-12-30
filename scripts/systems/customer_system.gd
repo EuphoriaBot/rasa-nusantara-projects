@@ -10,6 +10,7 @@ signal customer_order_status_changed(customer_id: int, order: Dictionary)
 signal customer_order_removed(customer_id: int, session_id: String, order_id: int)
 signal customer_order_accepted(customer_id: int, order: Dictionary)
 signal customer_spawned(customer_id: int, behavior_id: String, patience_seconds: float)
+signal customer_queue_joined(customer_id: int)
 signal customer_abandoned(customer_id: int, behavior_id: String)
 
 # Dependencies
@@ -378,6 +379,8 @@ func setup_visual_queue(
 
 	if not _visual_queue.customer_spawned.is_connected(_on_visual_customer_spawned):
 		_visual_queue.customer_spawned.connect(_on_visual_customer_spawned)
+	if not _visual_queue.customer_joined_queue.is_connected(_on_visual_customer_joined_queue):
+		_visual_queue.customer_joined_queue.connect(_on_visual_customer_joined_queue)
 	if not _visual_queue.customer_abandoned.is_connected(_on_visual_customer_abandoned):
 		_visual_queue.customer_abandoned.connect(_on_visual_customer_abandoned)
 
@@ -392,6 +395,8 @@ func setup_visual_queue(
 		)
 		if _visual_queue.customer_spawned.is_connected(_on_visual_customer_spawned):
 			_visual_queue.customer_spawned.disconnect(_on_visual_customer_spawned)
+		if _visual_queue.customer_joined_queue.is_connected(_on_visual_customer_joined_queue):
+			_visual_queue.customer_joined_queue.disconnect(_on_visual_customer_joined_queue)
 		if _visual_queue.customer_abandoned.is_connected(_on_visual_customer_abandoned):
 			_visual_queue.customer_abandoned.disconnect(_on_visual_customer_abandoned)
 		_visual_queue = null
@@ -872,6 +877,12 @@ func _on_visual_customer_spawned(
 	patience_seconds: float
 ) -> void:
 	customer_spawned.emit(customer_id, behavior_id, patience_seconds)
+
+
+func _on_visual_customer_joined_queue(customer_id: int) -> void:
+	if customer_id <= 0:
+		return
+	customer_queue_joined.emit(customer_id)
 
 
 func _on_visual_customer_abandoned(

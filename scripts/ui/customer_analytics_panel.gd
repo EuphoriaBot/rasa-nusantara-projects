@@ -25,6 +25,8 @@ const MAX_RECENT_EVENTS: int = 5
 var _customer_system: Node
 var _satisfaction_system: Node
 var _reputation_system: Node
+var _experience_system: Node
+var _experience_snapshot: Dictionary = {}
 var _configured: bool = false
 
 # Operational counters are intentionally session-only. Persistent reputation
@@ -60,6 +62,11 @@ var _total_reviews_value_label: Label
 var _behavior_value_label: Label
 var _mood_value_label: Label
 var _recent_events_label: Label
+var _journey_queue_wait_label: Label
+var _journey_visit_duration_label: Label
+var _journey_preference_match_label: Label
+var _journey_outcomes_label: Label
+var _journey_behavior_label: Label
 
 
 func _ready() -> void:
@@ -71,7 +78,8 @@ func _ready() -> void:
 func setup(
 	customer_system: Node,
 	satisfaction_system: Node,
-	reputation_system: Node
+	reputation_system: Node,
+	experience_system: Node = null
 ) -> bool:
 	if _configured:
 		return false
@@ -91,10 +99,16 @@ func setup(
 		return false
 	if not reputation_system.has_signal("reputation_updated"):
 		return false
+	if is_instance_valid(experience_system):
+		if not experience_system.has_signal("experience_updated"):
+			return false
+		if not experience_system.has_method("get_snapshot"):
+			return false
 
 	_customer_system = customer_system
 	_satisfaction_system = satisfaction_system
 	_reputation_system = reputation_system
+	_experience_system = experience_system
 
 	_customer_system.connect(
 		"customer_spawned",
@@ -116,6 +130,15 @@ func setup(
 		"reputation_updated",
 		_on_reputation_updated
 	)
+	if is_instance_valid(_experience_system):
+		_experience_system.connect(
+			"experience_updated",
+			_on_experience_updated
+		)
+		var initial_experience: Variant = _experience_system.call("get_snapshot")
+		if typeof(initial_experience) == TYPE_DICTIONARY:
+			var initial_experience_dictionary: Dictionary = initial_experience
+			_experience_snapshot = initial_experience_dictionary.duplicate(true)
 
 	if _customer_system.has_method("get_waiting_customers"):
 		_waiting_customers = int(
@@ -189,7 +212,8 @@ func get_analytics_snapshot() -> Dictionary:
 		"reputation_score": _reputation_score,
 		"reputation_tier": _reputation_tier,
 		"total_reviews": _total_reviews,
-		"latest_mood": _latest_mood
+		"latest_mood": _latest_mood,
+		"journey_metrics": _experience_snapshot.duplicate(true)
 	}
 
 
@@ -276,6 +300,13 @@ func _on_reputation_updated(
 	_refresh_interface()
 
 
+func _on_experience_updated(snapshot: Dictionary) -> void:
+	if snapshot.is_empty():
+		return
+	_experience_snapshot = snapshot.duplicate(true)
+	_refresh_interface()
+
+
 func _add_recent_event(event_text: String) -> void:
 	_recent_events.push_front(event_text)
 	while _recent_events.size() > MAX_RECENT_EVENTS:
@@ -310,6 +341,7 @@ func _refresh_interface() -> void:
 	_mood_value_label.text = _latest_mood
 	_behavior_value_label.text = _build_behavior_summary()
 	_recent_events_label.text = _build_recent_events_text()
+	_refresh_journey_metrics()
 
 
 func _build_interface() -> void:
@@ -324,10 +356,10 @@ func _build_interface() -> void:
 	book.name = "AnalyticsBook"
 	book.set_anchors_preset(Control.PRESET_CENTER)
 	book.offset_left = -330.0
-	book.offset_top = -278.0
+	book.offset_top = -340.0
 	book.offset_right = 330.0
-	book.offset_bottom = 278.0
-	book.custom_minimum_size = Vector2(660.0, 556.0)
+	book.offset_bottom = 340.0
+	book.custom_minimum_size = Vector2(660.0, 680.0)
 	book.add_theme_stylebox_override(
 		"panel",
 		_make_stylebox(COLOR_WOOD, COLOR_GOLD, 4, 8)
@@ -348,6 +380,7 @@ func _build_interface() -> void:
 	_build_header(column)
 	_build_reputation_section(column)
 	_build_metric_grid(column)
+	_build_journey_section(column)
 	_build_behavior_section(column)
 	_build_recent_activity_section(column)
 
@@ -493,6 +526,96 @@ func _add_metric_card(
 	var value_label := _make_label(initial_value, 17, COLOR_TEXT)
 	column.add_child(value_label)
 	return value_label
+
+
+func _build_journey_section(parent: VBoxContainer) -> void:
+	var card := PanelContainer.new()
+	card.name = "CustomerJourneyCard"
+	card.add_theme_stylebox_override(
+		"panel",
+		_make_stylebox(COLOR_PAPER_DARK, COLOR_WOOD_LIGHT, 1, 5)
+	)
+	parent.add_child(card)
+
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 4)
+	card.add_child(column)
+	column.add_child(_make_label("PERJALANAN PELANGGAN — SESI INI", 9, COLOR_MUTED))
+
+	var grid := GridContainer.new()
+	grid.name = "JourneyMetricGrid"
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 4)
+	column.add_child(grid)
+	_journey_queue_wait_label = _add_metric_card(grid, "RATA-RATA ANTREAN", "—")
+	_journey_visit_duration_label = _add_metric_card(grid, "DURASI KUNJUNGAN", "—")
+	_journey_preference_match_label = _add_metric_card(grid, "PREFERENSI COCOK", "—")
+
+	_journey_outcomes_label = _make_label(
+		"Selesai 0  •  Meninggalkan antrean 0  •  Sedang dilayani 0",
+		9,
+		COLOR_TEXT
+	)
+	_journey_outcomes_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(_journey_outcomes_label)
+	_journey_behavior_label = _make_label(
+		"Kepuasan per tipe pelanggan: belum ada data.",
+		8,
+		COLOR_MUTED
+	)
+	_journey_behavior_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(_journey_behavior_label)
+
+
+func _refresh_journey_metrics() -> void:
+	if _journey_queue_wait_label == null:
+		return
+	var queue_samples: int = int(_experience_snapshot.get("queue_wait_samples", 0))
+	var visit_samples: int = int(_experience_snapshot.get("visit_duration_samples", 0))
+	var queue_average: float = float(_experience_snapshot.get("average_queue_wait_seconds", -1.0))
+	var visit_average: float = float(_experience_snapshot.get("average_visit_duration_seconds", -1.0))
+	var preference_rate: float = float(_experience_snapshot.get("preference_match_rate_percent", -1.0))
+	_journey_queue_wait_label.text = (
+		"%.1f dtk" % queue_average if queue_samples > 0 else "—"
+	)
+	_journey_visit_duration_label.text = (
+		"%.1f dtk" % visit_average if visit_samples > 0 else "—"
+	)
+	_journey_preference_match_label.text = (
+		"%.1f%%" % preference_rate if preference_rate >= 0.0 else "—"
+	)
+	_journey_outcomes_label.text = "Selesai %d  •  Meninggalkan antrean %d  •  Aktif %d" % [
+		int(_experience_snapshot.get("journeys_completed", 0)),
+		int(_experience_snapshot.get("customers_abandoned", 0)),
+		int(_experience_snapshot.get("active_journeys", 0))
+	]
+	_journey_behavior_label.text = _build_journey_behavior_summary()
+
+
+func _build_journey_behavior_summary() -> String:
+	var behavior_metrics_value: Variant = _experience_snapshot.get("behavior_metrics", {})
+	if typeof(behavior_metrics_value) != TYPE_DICTIONARY:
+		return "Kepuasan per tipe pelanggan: belum ada data."
+	var behavior_metrics: Dictionary = behavior_metrics_value
+	if behavior_metrics.is_empty():
+		return "Kepuasan per tipe pelanggan: belum ada data."
+	var parts: Array[String] = []
+	for behavior_id in ["normal", "patient", "impatient", "food_enthusiast"]:
+		if not behavior_metrics.has(behavior_id):
+			continue
+		var metric_value: Variant = behavior_metrics.get(behavior_id, {})
+		if typeof(metric_value) != TYPE_DICTIONARY:
+			continue
+		var metric: Dictionary = metric_value
+		var completed_count: int = int(metric.get("completed", 0))
+		var average_score: int = int(metric.get("average_satisfaction", -1))
+		if completed_count <= 0 or average_score < 0:
+			continue
+		parts.append("%s %d/100" % [str(BEHAVIOR_LABELS.get(behavior_id, behavior_id)), average_score])
+	if parts.is_empty():
+		return "Kepuasan per tipe pelanggan: menunggu pesanan selesai."
+	return "Kepuasan per tipe: " + "  •  ".join(PackedStringArray(parts))
 
 
 func _build_behavior_section(parent: VBoxContainer) -> void:
