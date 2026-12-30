@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://bpmjqwbdydri0"
+
+[deps]
+
+files=["res://data/station_product_economy.product.translation", "res://data/station_product_economy.mean.translation", "res://data/station_product_economy.mean.translation", "res://data/station_product_economy.mean.translation", "res://data/station_product_economy.min.translation", "res://data/station_product_economy.max.translation"]
+
+source_file="res://data/station_product_economy.csv"
+dest_files=["res://data/station_product_economy.product.translation", "res://data/station_product_economy.mean.translation", "res://data/station_product_economy.mean.translation", "res://data/station_product_economy.mean.translation", "res://data/station_product_economy.min.translation", "res://data/station_product_economy.max.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

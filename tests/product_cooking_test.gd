@@ -115,6 +115,7 @@ func _ready() -> void:
 	assert(product != null)
 
 	var money_before_first_sale: int = GameState.get_money()
+	var net_sale_value: int = product.sale_price - product.get_ingredient_cost()
 
 	# Test 1: Starting cooking assigns the front customer a product order.
 	assert(_cooking_system.try_start_cooking())
@@ -158,13 +159,14 @@ func _ready() -> void:
 	var first_queue_idle: bool = await _wait_for_queue_idle()
 	assert(first_queue_idle)
 
-	# Test 4: The sale uses the order snapshot's actual product price.
+	# Test 4: The sale credits the order snapshot's net value while lifetime
+	# earnings continue to record the gross product price.
 	assert(
 		GameState.get_money()
-		== money_before_first_sale + product.sale_price
+		== money_before_first_sale + net_sale_value
 	)
 	assert(_sale_amounts.size() == 1)
-	assert(_sale_amounts[0] == product.sale_price)
+	assert(_sale_amounts[0] == net_sale_value)
 
 	print("[PASS] Product-specific sales transaction")
 
@@ -208,10 +210,10 @@ func _ready() -> void:
 
 	assert(
 		GameState.get_money()
-		== money_before_first_sale + product.sale_price * 2
+		== money_before_first_sale + net_sale_value * 2
 	)
 	assert(_sale_amounts.size() == 2)
-	assert(_sale_amounts[1] == product.sale_price)
+	assert(_sale_amounts[1] == net_sale_value)
 
 	print("[PASS] Automatic product cooking and sale")
 
@@ -255,7 +257,7 @@ func _ready() -> void:
 	assert(_sale_amounts.size() == 3)
 	assert(
 		GameState.get_money()
-		== money_before_first_sale + product.sale_price * 3
+		== money_before_first_sale + net_sale_value * 3
 	)
 
 	print("[PASS] Production station recovery and order retry")

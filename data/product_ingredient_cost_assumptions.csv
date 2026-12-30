@@ -1,0 +1,61 @@
+﻿product_id,display_name,sale_price_idr,ingredient_cost_ratio,estimated_ingredient_cost_idr,contribution_after_ingredients_idr
+arsik_ikan_mas,Arsik Ikan Mas,32000,0.40,12800,19200
+ayam_betutu,Ayam Betutu,35000,0.40,14000,21000
+ayam_rarang,Ayam Rarang,35000,0.40,14000,21000
+ayam_taliwang,Ayam Taliwang,32000,0.40,12800,19200
+ayam_woku,Ayam Woku,28000,0.40,11200,16800
+bakso,Bakso,20000,0.40,8000,12000
+bakwan_sayur,Bakwan Sayur,10000,0.40,4000,6000
+bebalung,Bebalung,32000,0.40,12800,19200
+binte_biluhuta,Binte Biluhuta,19000,0.40,7600,11400
+bubur_pedas_sambas,Bubur Pedas Sambas,22000,0.40,8800,13200
+coto_makassar,Coto Makassar,30000,0.40,12000,18000
+es_cendol,Es Cendol,12000,0.40,4800,7200
+es_doger,Es Doger,14000,0.40,5600,8400
+es_jeruk,Es Jeruk,8000,0.40,3200,4800
+es_lidah_buaya,Es Lidah Buaya,13000,0.40,5200,7800
+es_teh,Es Teh Manis,5000,0.40,2000,3000
+gado_gado,Gado-gado,16000,0.40,6400,9600
+gudeg,Gudeg,25000,0.40,10000,15000
+gulai_ikan_patin,Gulai Ikan Patin,28000,0.40,11200,16800
+ikan_kuah_pala_banda,Ikan Kuah Pala Banda,33000,0.40,13200,19800
+jaje_laklak,Jaje Laklak,11000,0.40,4400,6600
+juhu_umbut_rotan,Juhu Umbut Rotan,27000,0.40,10800,16200
+kapurung,Kapurung,22000,0.40,8800,13200
+karedok,Karedok,15000,0.40,6000,9000
+ketupat_kandangan,Ketupat Kandangan,28000,0.40,11200,16800
+klepon,Klepon,9000,0.40,3600,5400
+kohu_kohu,Kohu-Kohu,19000,0.40,7600,11400
+kopi_tubruk,Kopi Tubruk,10000,0.40,4000,6000
+lemper,Lemper,12000,0.40,4800,7200
+lontong_sayur,Lontong Sayur,18000,0.40,7200,10800
+lumpia_semarang,Lumpia Semarang,16000,0.40,6400,9600
+mandai_goreng,Mandai Goreng,16000,0.40,6400,9600
+mie_aceh,Mie Aceh,24000,0.40,9600,14400
+mie_ayam,Mie Ayam,20000,0.40,8000,12000
+mie_gomak,Mie Gomak,23000,0.40,9200,13800
+nasi_bekepor,Nasi Bekepor,32000,0.40,12800,19200
+nasi_goreng,Nasi Goreng,18000,0.40,7200,10800
+nasi_lapola,Nasi Lapola,23000,0.40,9200,13800
+nasi_liwet_solo,Nasi Liwet Solo,26000,0.40,10400,15600
+nasi_padang,Nasi Padang,35000,0.40,14000,21000
+nasi_uduk,Nasi Uduk,18000,0.40,7200,10800
+panada,Panada,15000,0.40,6000,9000
+papeda_ikan_kuah_kuning,Papeda Ikan Kuah Kuning,32000,0.40,12800,19200
+pempek,Pempek,18000,0.40,7200,10800
+pisang_goreng,Pisang Goreng,12000,0.40,4800,7200
+rawon,Rawon,28000,0.40,11200,16800
+rendang,Rendang,30000,0.40,12000,18000
+sarabba,Sarabba,12000,0.40,4800,7200
+sate_ayam,Sate Ayam,22000,0.40,8800,13200
+sate_lilit,Sate Lilit,25000,0.40,10000,15000
+sop_konro,Sop Konro,38000,0.40,15200,22800
+soto_ayam,Soto Ayam,22000,0.40,8800,13200
+soto_banjar,Soto Banjar,23000,0.40,9200,13800
+soto_betawi,Soto Betawi,27000,0.40,10800,16200
+tahu_tek_surabaya,Tahu Tek Surabaya,22000,0.40,8800,13200
+teh_talua,Teh Talua,14000,0.40,5600,8400
+tempe_mendoan,Tempe Mendoan,11000,0.40,4400,6600
+tinutuan_bubur_manado,Tinutuan (Bubur Manado),19000,0.40,7600,11400
+udang_selingkuh,Udang Selingkuh,45000,0.40,18000,27000
+wedang_uwuh,Wedang Uwuh,12000,0.40,4800,7200

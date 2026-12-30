@@ -162,6 +162,8 @@ func generate_order(
 		"product_id": product.product_id,
 		"product_name": product.display_name,
 		"sale_price": product.sale_price,
+		"ingredient_cost": product.get_ingredient_cost(),
+		"ingredient_cost_ratio": product.ingredient_cost_ratio,
 		"cooking_duration": product.base_cooking_duration,
 		"production_station_id": product.production_station_id,
 		"product_icon": product.icon,

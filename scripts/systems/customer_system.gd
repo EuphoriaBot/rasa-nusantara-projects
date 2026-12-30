@@ -734,6 +734,8 @@ func _matches_completed_order_snapshot(
 		"product_id",
 		"product_name",
 		"sale_price",
+		"ingredient_cost",
+		"ingredient_cost_ratio",
 		"cooking_duration",
 		"production_station_id"
 	]

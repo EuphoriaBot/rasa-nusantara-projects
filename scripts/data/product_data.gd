@@ -3,6 +3,7 @@ extends Resource
 
 # Configuration
 const MAX_CURRENCY_AMOUNT: int = 9007199254740991
+const DEFAULT_INGREDIENT_COST_RATIO: float = 0.4
 
 # Product identity
 @export_group("Identity")
@@ -20,6 +21,7 @@ const MAX_CURRENCY_AMOUNT: int = 9007199254740991
 @export_group("Economy")
 @export var sale_price: int = 0
 @export var base_cooking_duration: float = 3.0
+@export_range(0.0, 0.95, 0.01) var ingredient_cost_ratio: float = DEFAULT_INGREDIENT_COST_RATIO
 
 # Production requirements
 @export_group("Production")
@@ -70,6 +72,11 @@ func validate() -> String:
     if not is_finite(base_cooking_duration) or base_cooking_duration <= 0.0:
         return "Invalid cooking duration."
 
+    if not is_finite(ingredient_cost_ratio):
+        return "Invalid ingredient cost ratio."
+    if ingredient_cost_ratio < 0.0 or ingredient_cost_ratio > 0.95:
+        return "Ingredient cost ratio must be between 0 and 0.95."
+
     if not _is_valid_id(production_station_id):
         return "Invalid production station ID."
 
@@ -93,4 +100,14 @@ func _is_valid_id(value: String) -> bool:
         not value.is_empty()
         and value.is_valid_identifier()
         and value == value.to_lower()
+    )
+
+
+func get_ingredient_cost() -> int:
+    if sale_price <= 0 or not is_finite(ingredient_cost_ratio):
+        return 0
+    return clampi(
+        roundi(float(sale_price) * ingredient_cost_ratio),
+        0,
+        sale_price
     )

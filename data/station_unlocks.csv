@@ -1,0 +1,6 @@
+﻿station_id,display_name,starts_unlocked,unlock_cost_idr,required_business_level
+boiling_pot,Boiling Pot,False,250000,7
+drink_counter,Drink Counter,True,0,1
+fryer,Fryer,False,75000,5
+grill,Grill,False,350000,7
+stove,Stove,False,150000,5

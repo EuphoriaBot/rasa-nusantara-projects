@@ -259,6 +259,30 @@ func _ready() -> void:
 	assert(not version_ten["business"].has("automatic_expansion_level"))
 	print("[PASS] Version-10 migration adds the expansion watermark and preserves economy, owned land, and placed buildings")
 
+	# Version-11 saves receive a fresh accounting ledger. Historical lifetime
+	# earnings and balance remain intact; unknown historic ingredient costs are
+	# deliberately not fabricated.
+	var version_eleven: Dictionary = current.duplicate(true)
+	version_eleven["schema_version"] = SaveData.AUTOMATIC_RESTAURANT_EXPANSION_SCHEMA_VERSION
+	version_eleven.erase("financial_accounting")
+	version_eleven["economy"]["money"] = 7654321
+	version_eleven["economy"]["total_earnings"] = 98765432
+	version_eleven["business"]["level"] = 13
+	version_eleven["business"]["automatic_expansion_level"] = 13
+	var migrated_v11: Dictionary = SaveData.migrate(version_eleven)
+	assert(migrated_v11["error"] == OK)
+	assert(migrated_v11["migrated"])
+	assert(migrated_v11["data"]["schema_version"] == SaveData.SCHEMA_VERSION)
+	assert(migrated_v11["data"]["economy"]["money"] == 7654321)
+	assert(migrated_v11["data"]["economy"]["total_earnings"] == 98765432)
+	assert(migrated_v11["data"]["business"]["level"] == 13)
+	assert(migrated_v11["data"]["business"]["automatic_expansion_level"] == 13)
+	assert(migrated_v11["data"]["financial_accounting"]["gross_revenue"] == 0)
+	assert(migrated_v11["data"]["financial_accounting"]["ingredient_expenses"] == 0)
+	assert(version_eleven["schema_version"] == SaveData.AUTOMATIC_RESTAURANT_EXPANSION_SCHEMA_VERSION)
+	assert(not version_eleven.has("financial_accounting"))
+	print("[PASS] Version-11 migration adds financial accounting without changing legacy progress")
+
 	# Invalid reputation data is rejected rather than silently normalized.
 	var invalid_reputation: Dictionary = current.duplicate(true)
 	invalid_reputation["restaurant_reputation"]["recent_scores"] = [101]

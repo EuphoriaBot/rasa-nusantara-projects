@@ -1,0 +1,6 @@
+﻿offline_hours,estimated_orders,current_fixed_sale_price_idr,current_offline_reward_idr,illustrative_reward_at_catalog_mean_sale_price_idr
+0.5,30,5000,150000,648990
+1,60,5000,300000,1297980
+2,120,5000,600000,2595960
+4,240,5000,1200000,5191920
+8,480,5000,2400000,10383840

@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://dnlds0k6sx7xu"
+
+[deps]
+
+files=["res://data/business_progression_economy.business.translation", "res://data/business_progression_economy.upgrade.translation", "res://data/business_progression_economy.required.translation", "res://data/business_progression_economy.max.translation", "res://data/business_progression_economy.max.translation", "res://data/business_progression_economy.max.translation", "res://data/business_progression_economy.cumulative.translation"]
+
+source_file="res://data/business_progression_economy.csv"
+dest_files=["res://data/business_progression_economy.business.translation", "res://data/business_progression_economy.upgrade.translation", "res://data/business_progression_economy.required.translation", "res://data/business_progression_economy.max.translation", "res://data/business_progression_economy.max.translation", "res://data/business_progression_economy.max.translation", "res://data/business_progression_economy.cumulative.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

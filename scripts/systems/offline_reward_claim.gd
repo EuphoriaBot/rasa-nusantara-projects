@@ -118,6 +118,16 @@ func try_claim(
 		total_earnings + _reward_amount
 	)
 
+	# Existing offline reward calculations are still gross/legacy estimates.
+	# Until the dedicated offline-economy milestone, classify the reward as
+	# other income rather than inventing recipe-level ingredient expenses.
+	var accounting: Dictionary = candidate.get("financial_accounting", {}).duplicate(true)
+	var other_income: int = int(accounting.get("other_income", 0))
+	if other_income > MAX_SAFE_INTEGER - _reward_amount:
+		return _make_result(ERR_INVALID_DATA)
+	accounting["other_income"] = other_income + _reward_amount
+	candidate["financial_accounting"] = accounting
+
 	# Validate the prepared transaction.
 	if not SaveData.is_valid(candidate):
 		return _make_result(ERR_INVALID_DATA)

@@ -153,6 +153,8 @@ func _ready() -> void:
 		first_order["sale_price"]
 		== ordered_product.sale_price
 	)
+	assert(first_order["ingredient_cost"] == ordered_product.get_ingredient_cost())
+	assert(is_equal_approx(float(first_order["ingredient_cost_ratio"]), ordered_product.ingredient_cost_ratio))
 
 	assert(
 		is_equal_approx(

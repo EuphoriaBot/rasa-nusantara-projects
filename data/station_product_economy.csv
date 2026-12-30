@@ -1,0 +1,6 @@
+﻿station_id,product_count,mean_sale_price_idr,mean_cooking_seconds,mean_gross_revenue_per_base_second_idr,min_sale_price_idr,max_sale_price_idr
+boiling_pot,24,24292,9.17,2651.65,9000,38000
+drink_counter,9,11111,4.89,2237.04,5000,14000
+fryer,9,17222,6.33,2717.66,10000,35000
+grill,2,28500,10.0,2895.83,25000,32000
+stove,16,25188,9.0,2816.0,11000,45000

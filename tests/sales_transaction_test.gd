@@ -81,6 +81,34 @@ func _ready() -> void:
 	assert(SalesSystem.sell_product_order(next_session_order) == TEST_SALE_PRICE)
 	print("[PASS] Transaction identity includes session ID")
 
+	# New orders record gross revenue while crediting only the amount after
+	# ingredient costs. Legacy snapshots without the field remain compatible.
+	var accounting_order: Dictionary = _make_order(
+		"sales-test-%d-accounting" % Time.get_ticks_usec(),
+		1,
+		OrderStatus.COMPLETED
+	)
+	accounting_order["ingredient_cost"] = 5000
+	accounting_order["ingredient_cost_ratio"] = 0.4
+	var mismatched_cost_order: Dictionary = accounting_order.duplicate(true)
+	mismatched_cost_order["ingredient_cost_ratio"] = 0.3
+	assert(not SalesSystem.can_sell_product_order(mismatched_cost_order))
+	var invalid_cost_ratio_order: Dictionary = accounting_order.duplicate(true)
+	invalid_cost_ratio_order["ingredient_cost_ratio"] = 1.0
+	assert(not SalesSystem.can_sell_product_order(invalid_cost_ratio_order))
+	var accounting_money_before: int = GameState.get_money()
+	var accounting_earnings_before: int = GameState.get_total_earnings()
+	var accounting_before: Dictionary = GameState.get_financial_accounting()
+	assert(SalesSystem.sell_product_order(accounting_order) == TEST_SALE_PRICE - 5000)
+	assert(GameState.get_money() == accounting_money_before + TEST_SALE_PRICE - 5000)
+	assert(GameState.get_total_earnings() == accounting_earnings_before + TEST_SALE_PRICE)
+	var accounting_after: Dictionary = GameState.get_financial_accounting()
+	assert(int(accounting_after["gross_revenue"]) == int(accounting_before["gross_revenue"]) + TEST_SALE_PRICE)
+	assert(int(accounting_after["ingredient_expenses"]) == int(accounting_before["ingredient_expenses"]) + 5000)
+	assert(int(accounting_after["completed_orders"]) == int(accounting_before["completed_orders"]) + 1)
+	assert(not SalesSystem.can_sell_product_order(accounting_order))
+	print("[PASS] Product sale records gross revenue and nets ingredient expenses exactly once")
+
 	# Malformed snapshots cannot pass transaction validation.
 	var malformed_order: Dictionary = completed_order.duplicate(true)
 	malformed_order["session_id"] = ""

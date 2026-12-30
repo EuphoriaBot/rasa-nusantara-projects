@@ -13,13 +13,18 @@ func _ready() -> void:
 	# Test 2: Default economy
 	assert(data["economy"]["money"] == 0)
 	assert(data["economy"]["total_earnings"] == 0)
+	assert(data["financial_accounting"]["gross_revenue"] == 0)
+	assert(data["financial_accounting"]["ingredient_expenses"] == 0)
+	assert(data["financial_accounting"]["other_income"] == 0)
+	assert(data["financial_accounting"]["other_expenses"] == 0)
+	assert(data["financial_accounting"]["completed_orders"] == 0)
 
 	print("[PASS] Default economy values")
 
 	# Test 3: Default progression
 	assert(data["business"]["level"] == 1)
 	assert(data["business"]["automatic_expansion_level"] == 10)
-	assert(data["schema_version"] == SaveData.AUTOMATIC_RESTAURANT_EXPANSION_SCHEMA_VERSION)
+	assert(data["schema_version"] == SaveData.FINANCIAL_ACCOUNTING_SCHEMA_VERSION)
 
 	assert(
 		data["upgrades"]["production_equipment"] == 1
@@ -37,6 +42,17 @@ func _ready() -> void:
 	assert(data["restaurant_expansion_buildings"]["records"].is_empty())
 
 	print("[PASS] Default progression values")
+
+	var invalid_financial: Dictionary = data.duplicate(true)
+	invalid_financial["financial_accounting"]["ingredient_expenses"] = 1
+	assert(not SaveData.is_valid(invalid_financial))
+	invalid_financial = data.duplicate(true)
+	invalid_financial["financial_accounting"]["other_expenses"] = -1
+	assert(not SaveData.is_valid(invalid_financial))
+	invalid_financial = data.duplicate(true)
+	invalid_financial["financial_accounting"]["processed_order_keys"] = ["sale:1", "sale:1"]
+	assert(not SaveData.is_valid(invalid_financial))
+	print("[PASS] Financial accounting snapshot validation")
 
 	# Test 4: Independent save instances
 	var second: Dictionary = SaveData.create_default()

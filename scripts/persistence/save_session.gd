@@ -1451,6 +1451,13 @@ func _on_autosave_timeout() -> void:
 
 # Important gameplay events
 func _connect_gameplay_signals() -> void:
+	if not GameState.financial_accounting_changed.is_connected(
+		_on_financial_accounting_changed
+	):
+		GameState.financial_accounting_changed.connect(
+			_on_financial_accounting_changed
+		)
+
 	if not _upgrade_system.upgrade_purchased.is_connected(
 		_on_upgrade_purchased
 	):
@@ -1503,6 +1510,13 @@ func _connect_gameplay_signals() -> void:
 			_furniture_inventory_system.ownership_changed.connect(
 				_on_furniture_ownership_changed
 			)
+
+
+func _on_financial_accounting_changed(_summary: Dictionary) -> void:
+	# Completed sales and non-transactional income must be persisted promptly.
+	# Transactional purchases also emit this signal; their own commit remains
+	# authoritative and a deferred save is harmless/idempotent.
+	_queue_important_save()
 
 
 func _on_upgrade_purchased(

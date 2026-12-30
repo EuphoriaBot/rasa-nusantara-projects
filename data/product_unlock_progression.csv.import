@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://dvxow5jumfrnk"
+
+[deps]
+
+files=["res://data/product_unlock_progression.new.translation", "res://data/product_unlock_progression.new.translation", "res://data/product_unlock_progression.cumulative.translation", "res://data/product_unlock_progression.cumulative.translation"]
+
+source_file="res://data/product_unlock_progression.csv"
+dest_files=["res://data/product_unlock_progression.new.translation", "res://data/product_unlock_progression.new.translation", "res://data/product_unlock_progression.cumulative.translation", "res://data/product_unlock_progression.cumulative.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

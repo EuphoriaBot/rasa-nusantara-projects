@@ -199,6 +199,7 @@ func _ready() -> void:
 		_committed_snapshot["economy"]["total_earnings"]
 		== 700000
 	)
+	assert(_committed_snapshot["financial_accounting"]["other_income"] == EXPECTED_REWARD)
 
 	assert(
 		result["snapshot"]

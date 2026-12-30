@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://dn66jwoqox340"
+
+[deps]
+
+files=["res://data/active_economy_scenarios.average.translation", "res://data/active_economy_scenarios.completed.translation", "res://data/active_economy_scenarios.ingredient.translation", "res://data/active_economy_scenarios.gross.translation", "res://data/active_economy_scenarios.net.translation", "res://data/active_economy_scenarios.theoretical.translation"]
+
+source_file="res://data/active_economy_scenarios.csv"
+dest_files=["res://data/active_economy_scenarios.average.translation", "res://data/active_economy_scenarios.completed.translation", "res://data/active_economy_scenarios.ingredient.translation", "res://data/active_economy_scenarios.gross.translation", "res://data/active_economy_scenarios.net.translation", "res://data/active_economy_scenarios.theoretical.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

@@ -28,6 +28,8 @@ func _ready() -> void:
 
 	# Test 3: Product economy.
 	assert(product.sale_price == 5000)
+	assert(is_equal_approx(product.ingredient_cost_ratio, ProductData.DEFAULT_INGREDIENT_COST_RATIO))
+	assert(product.get_ingredient_cost() == 2000)
 
 	assert(
 		is_equal_approx(
@@ -36,7 +38,7 @@ func _ready() -> void:
 		)
 	)
 
-	print("[PASS] Product economy configuration")
+	print("[PASS] Product economy and ingredient cost configuration")
 
 	# Test 4: Production requirements.
 	assert(
@@ -131,6 +133,18 @@ func _ready() -> void:
 
 	print("[PASS] Invalid cooking duration rejection")
 
+	candidate = _make_candidate()
+	candidate.ingredient_cost_ratio = -0.01
+	assert(not candidate.is_valid())
+	candidate.ingredient_cost_ratio = 0.96
+	assert(not candidate.is_valid())
+	candidate.ingredient_cost_ratio = NAN
+	assert(not candidate.is_valid())
+	candidate.ingredient_cost_ratio = 0.4
+	assert(candidate.is_valid())
+	assert(candidate.get_ingredient_cost() == roundi(candidate.sale_price * 0.4))
+	print("[PASS] Ingredient cost ratio validation and calculation")
+
 	# Test 11: Invalid production station.
 	candidate = _make_candidate()
 
@@ -204,6 +218,8 @@ func _ready() -> void:
 	# Test 17: Resource isolation.
 	assert(product.product_id == "es_teh")
 	assert(product.sale_price == 5000)
+	assert(is_equal_approx(product.ingredient_cost_ratio, ProductData.DEFAULT_INGREDIENT_COST_RATIO))
+	assert(product.get_ingredient_cost() == 2000)
 	assert(product.starts_unlocked)
 	assert(product.is_valid())
 

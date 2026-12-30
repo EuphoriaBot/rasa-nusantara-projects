@@ -215,7 +215,10 @@ func _run_tests() -> void:
 	var expected_total: int = 0
 	var expected_order_ids: Dictionary = {}
 	for order in _accepted_orders:
-		expected_total += int(order["sale_price"])
+		expected_total += (
+			int(order["sale_price"])
+			- int(order.get("ingredient_cost", 0))
+		)
 		expected_order_ids[int(order["order_id"])] = true
 
 	for completed in _completed_orders:
@@ -229,7 +232,7 @@ func _run_tests() -> void:
 		)
 
 	assert(GameState.get_money() == _money_before + expected_total)
-	print("[PASS] Five product prices are paid once using their order snapshots")
+	print("[PASS] Five net sale values are credited once using their order snapshots")
 	print("[PASS] All customers and station queues are cleaned up independently")
 
 	# Replaying any completion snapshot must not create another sale.

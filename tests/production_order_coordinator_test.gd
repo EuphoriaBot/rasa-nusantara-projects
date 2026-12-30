@@ -127,7 +127,11 @@ func _run_tests() -> void:
 	assert(_completed_order_ids == [int(first_order["order_id"])])
 	assert(_prepared_order_ids.has(int(first_order["order_id"])))
 	assert(_sale_amounts.size() == 1)
-	assert(_sale_amounts[0] == int(first_order["sale_price"]))
+	var first_net_value: int = (
+		int(first_order["sale_price"])
+		- int(first_order.get("ingredient_cost", 0))
+	)
+	assert(_sale_amounts[0] == first_net_value)
 	print("[PASS] First sale completes and next queued station order starts")
 
 	# The second order may have progressed while the first customer's exit
@@ -150,11 +154,14 @@ func _run_tests() -> void:
 	assert(_customer_system.get_customers_waiting_for_food() == 0)
 	assert(_customer_system.get_waiting_customers() == 0)
 	assert(_station_manager.get_total_active_stations() == 0)
-	assert(
-		GameState.get_money()
-		== _money_before + int(first_order["sale_price"]) + int(second_order["sale_price"])
+	var expected_net_total: int = (
+		int(first_order["sale_price"])
+		- int(first_order.get("ingredient_cost", 0))
+		+ int(second_order["sale_price"])
+		- int(second_order.get("ingredient_cost", 0))
 	)
-	print("[PASS] Second sale completes with independent customer cleanup")
+	assert(GameState.get_money() == _money_before + expected_net_total)
+	print("[PASS] Second sale credits net revenue with independent customer cleanup")
 
 	# Replaying a completed station snapshot cannot sell or serve the same order again.
 	var duplicate_completed: Dictionary = first_order.duplicate(true)

@@ -1,0 +1,9 @@
+﻿employee_id,display_name,role,hire_cost_idr,required_business_level,unlocks_auto_cooking,default_station_id
+bang_budi,Bang Budi,Juru Goreng,30000,5,True,fryer
+mas_fajar,Mas Fajar,Asisten Dapur,75000,8,True,
+mas_joko,Mas Joko,Juru Masak,10000,1,True,drink_counter
+mas_wayan,Mas Wayan,Juru Panggang,50000,7,True,grill
+mbak_dewi,Mbak Dewi,Juru Rebus,70000,8,True,boiling_pot
+mbak_nia,Mbak Nia,Kepala Dapur,100000,10,True,
+mbak_rina,Mbak Rina,Juru Masak,45000,7,True,stove
+mbak_sari,Mbak Sari,Peracik Minuman,25000,5,True,drink_counter

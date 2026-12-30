@@ -13,7 +13,8 @@ const RESTAURANT_EXPANSION_SCHEMA_VERSION: int = 8
 const RESTAURANT_BUILDING_PLACEMENT_SCHEMA_VERSION: int = 9
 const BUSINESS_PROGRESSION_V2_SCHEMA_VERSION: int = 10
 const AUTOMATIC_RESTAURANT_EXPANSION_SCHEMA_VERSION: int = 11
-const SCHEMA_VERSION: int = AUTOMATIC_RESTAURANT_EXPANSION_SCHEMA_VERSION
+const FINANCIAL_ACCOUNTING_SCHEMA_VERSION: int = 12
+const SCHEMA_VERSION: int = FINANCIAL_ACCOUNTING_SCHEMA_VERSION
 const MAX_BUSINESS_LEVEL: int = 50
 const FIRST_AUTOMATIC_EXPANSION_LEVEL: int = 11
 
@@ -27,6 +28,7 @@ const MAX_FURNITURE_GRID_COORDINATE: int = 100000
 const MAX_STATION_IDS: int = 1000
 const MAX_REPUTATION_RECENT_SCORES: int = 20
 const MAX_REPUTATION_PROCESSED_ORDERS: int = 100
+const MAX_FINANCIAL_PROCESSED_ORDER_KEYS: int = 100
 const MAX_RESTAURANT_EXPANSION_CHUNKS: int = 168
 const MAX_RESTAURANT_BUILDING_PLACEMENTS: int = 2048
 const MAX_EXPANSION_BUILDING_FOOTPRINT_CELLS: int = 196
@@ -71,6 +73,11 @@ static func create_default() -> Dictionary:
 			"money": 0,
 			"total_earnings": 0
 		},
+
+		# Financial accounting starts tracking from schema v12. Historical
+		# lifetime earnings remain in economy.total_earnings and are not guessed
+		# into gross revenue or expenses during migration.		
+		"financial_accounting": _create_default_financial_accounting(),
 
 		"business": {
 			"level": 1,
@@ -136,60 +143,104 @@ static func is_valid(data: Variant) -> bool:
 static func validate(data: Variant) -> String:
 	if typeof(data) != TYPE_DICTIONARY:
 		return "Save data must be a Dictionary."
-
 	var snapshot: Dictionary = data
-
-	var core_error: String = _validate_core(
-		snapshot,
-		SCHEMA_VERSION
-	)
-
+	var core_error: String = _validate_core(snapshot, SCHEMA_VERSION)
 	if not core_error.is_empty():
 		return core_error
+	var existing_sections_error: String = _validate_existing_sections(snapshot)
+	if not existing_sections_error.is_empty():
+		return existing_sections_error
+	return _validate_financial_accounting(snapshot.get("financial_accounting"))
 
-	var products_error: String = _validate_products(
-		snapshot.get("products")
+
+static func _validate_pre_financial_accounting_snapshot(snapshot: Dictionary) -> String:
+	var core_error: String = _validate_core(
+		snapshot,
+		AUTOMATIC_RESTAURANT_EXPANSION_SCHEMA_VERSION
 	)
+	if not core_error.is_empty():
+		return core_error
+	return _validate_existing_sections(snapshot)
+
+
+static func _validate_existing_sections(snapshot: Dictionary) -> String:
+	var products_error: String = _validate_products(snapshot.get("products"))
 	if not products_error.is_empty():
 		return products_error
-
-	var furniture_error: String = _validate_furniture_inventory(
-		snapshot.get("furniture")
-	)
+	var furniture_error: String = _validate_furniture_inventory(snapshot.get("furniture"))
 	if not furniture_error.is_empty():
 		return furniture_error
-
-	var stations_error: String = _validate_stations(
-		snapshot.get("stations")
-	)
+	var stations_error: String = _validate_stations(snapshot.get("stations"))
 	if not stations_error.is_empty():
 		return stations_error
-
-	var employee_assignments_error: String = (
-		_validate_employee_station_assignments(snapshot)
-	)
+	var employee_assignments_error: String = _validate_employee_station_assignments(snapshot)
 	if not employee_assignments_error.is_empty():
 		return employee_assignments_error
-
-	var reputation_error: String = _validate_restaurant_reputation(
-		snapshot.get("restaurant_reputation")
-	)
+	var reputation_error: String = _validate_restaurant_reputation(snapshot.get("restaurant_reputation"))
 	if not reputation_error.is_empty():
 		return reputation_error
-
-	var expansion_error: String = _validate_restaurant_expansion(
-		snapshot.get("restaurant_expansion")
-	)
+	var expansion_error: String = _validate_restaurant_expansion(snapshot.get("restaurant_expansion"))
 	if not expansion_error.is_empty():
 		return expansion_error
-
 	var expansion_buildings_error: String = _validate_restaurant_expansion_buildings(
 		snapshot.get("restaurant_expansion_buildings"),
 		snapshot.get("restaurant_expansion")
 	)
 	if not expansion_buildings_error.is_empty():
 		return expansion_buildings_error
+	return ""
 
+
+static func _create_default_financial_accounting() -> Dictionary:
+	return {
+		"gross_revenue": 0,
+		"ingredient_expenses": 0,
+		"other_income": 0,
+		"other_expenses": 0,
+		"completed_orders": 0,
+		"processed_order_keys": []
+	}
+
+
+static func _validate_financial_accounting(value: Variant) -> String:
+	if typeof(value) != TYPE_DICTIONARY:
+		return "Missing or invalid financial accounting data."
+	var accounting: Dictionary = value
+	for field_name in [
+		"gross_revenue",
+		"ingredient_expenses",
+		"other_income",
+		"other_expenses",
+		"completed_orders"
+	]:
+		if not _is_valid_integer(accounting.get(field_name), 0):
+			return "Invalid financial accounting value: %s." % field_name
+	var gross_revenue: int = int(accounting["gross_revenue"])
+	var ingredient_expenses: int = int(accounting["ingredient_expenses"])
+	var other_income: int = int(accounting["other_income"])
+	var other_expenses: int = int(accounting["other_expenses"])
+	if ingredient_expenses > gross_revenue:
+		return "Ingredient expenses cannot exceed gross revenue."
+	if gross_revenue > MAX_SAFE_INTEGER - other_income:
+		return "Financial income total exceeds the safe integer limit."
+	if ingredient_expenses > MAX_SAFE_INTEGER - other_expenses:
+		return "Financial expense total exceeds the safe integer limit."
+	var keys_value: Variant = accounting.get("processed_order_keys")
+	if typeof(keys_value) != TYPE_ARRAY:
+		return "Invalid financial processed order identities."
+	var keys: Array = keys_value
+	if keys.size() > MAX_FINANCIAL_PROCESSED_ORDER_KEYS:
+		return "Too many financial processed order identities."
+	var registered: Dictionary = {}
+	for key_value in keys:
+		if typeof(key_value) != TYPE_STRING:
+			return "Invalid financial order identity type."
+		var key: String = str(key_value)
+		if key.strip_edges().is_empty() or key.length() > 320:
+			return "Malformed financial order identity."
+		if registered.has(key):
+			return "Duplicate financial order identity."
+		registered[key] = true
 	return ""
 
 
@@ -548,11 +599,24 @@ static func migrate(data: Variant) -> Dictionary:
 		v10_business["automatic_expansion_level"] = 10
 		v10_snapshot["business"] = v10_business
 		v10_snapshot["schema_version"] = AUTOMATIC_RESTAURANT_EXPANSION_SCHEMA_VERSION
-		var v10_upgrade_error: String = validate(v10_snapshot)
+		var v10_upgrade_error: String = _validate_pre_financial_accounting_snapshot(v10_snapshot)
 		if not v10_upgrade_error.is_empty():
 			return _migration_result(ERR_INVALID_DATA, {}, v10_upgrade_error, false)
 		snapshot = v10_snapshot
 		numeric_version = AUTOMATIC_RESTAURANT_EXPANSION_SCHEMA_VERSION
+
+
+	# Version 11 -> 12: add financial accounting without guessing historical
+	# ingredient costs or reclassifying old lifetime earnings.
+	if numeric_version == AUTOMATIC_RESTAURANT_EXPANSION_SCHEMA_VERSION:
+		var v11_validation_error: String = _validate_pre_financial_accounting_snapshot(snapshot)
+		if not v11_validation_error.is_empty():
+			return _migration_result(ERR_INVALID_DATA, {}, v11_validation_error, false)
+		var v11_snapshot: Dictionary = snapshot.duplicate(true)
+		v11_snapshot["financial_accounting"] = _create_default_financial_accounting()
+		v11_snapshot["schema_version"] = FINANCIAL_ACCOUNTING_SCHEMA_VERSION
+		snapshot = v11_snapshot
+		numeric_version = FINANCIAL_ACCOUNTING_SCHEMA_VERSION
 
 	var migrated_error: String = validate(snapshot)
 	if not migrated_error.is_empty():

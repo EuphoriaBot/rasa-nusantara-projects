@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://cy0hvydrv40qi"
+
+[deps]
+
+files=["res://data/product_ingredient_cost_assumptions.display.translation", "res://data/product_ingredient_cost_assumptions.sale.translation", "res://data/product_ingredient_cost_assumptions.ingredient.translation", "res://data/product_ingredient_cost_assumptions.estimated.translation", "res://data/product_ingredient_cost_assumptions.contribution.translation"]
+
+source_file="res://data/product_ingredient_cost_assumptions.csv"
+dest_files=["res://data/product_ingredient_cost_assumptions.display.translation", "res://data/product_ingredient_cost_assumptions.sale.translation", "res://data/product_ingredient_cost_assumptions.ingredient.translation", "res://data/product_ingredient_cost_assumptions.estimated.translation", "res://data/product_ingredient_cost_assumptions.contribution.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

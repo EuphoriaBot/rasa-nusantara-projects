@@ -111,12 +111,14 @@ func _run_tests() -> void:
 
 	# Returned snapshots must not expose the internal mutable Dictionary.
 	first_by_customer["sale_price"] = 1
+	first_by_customer["ingredient_cost"] = 0
 	first_by_customer["status"] = OrderStatus.COMPLETED
 
 	var unchanged_first: Dictionary = (
 		customer_system.get_order_for_customer(101)
 	)
 	assert(unchanged_first["sale_price"] == first_order["sale_price"])
+	assert(unchanged_first["ingredient_cost"] == first_order["ingredient_cost"])
 	assert(unchanged_first["status"] == OrderStatus.WAITING)
 
 	var snapshot_list: Array[Dictionary] = (
@@ -238,7 +240,10 @@ func _run_tests() -> void:
 	var balance_before: int = GameState.get_money()
 	assert(customer_system.try_begin_service())
 	var sale_order: Dictionary = customer_system.get_active_order()
-	var expected_sale: int = int(sale_order["sale_price"])
+	var expected_sale: int = (
+		int(sale_order["sale_price"])
+		- int(sale_order.get("ingredient_cost", 0))
+	)
 	var served: bool = customer_system.try_serve_customer()
 
 	assert(served)
