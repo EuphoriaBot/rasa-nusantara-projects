@@ -126,6 +126,20 @@ func try_claim(
 	if other_income > MAX_SAFE_INTEGER - _reward_amount:
 		return _make_result(ERR_INVALID_DATA)
 	accounting["other_income"] = other_income + _reward_amount
+	var recent_transactions: Array = accounting.get("recent_transactions", []).duplicate(true)
+	recent_transactions.push_front({
+		"type": "other_income",
+		"label": "Pendapatan offline",
+		"amount": _reward_amount,
+		"ingredient_cost": 0,
+		"cash_delta": _reward_amount,
+		"timestamp": int(Time.get_unix_time_from_system()),
+		"product_id": "",
+		"order_key": ""
+	})
+	while recent_transactions.size() > SaveData.MAX_FINANCIAL_RECENT_TRANSACTIONS:
+		recent_transactions.pop_back()
+	accounting["recent_transactions"] = recent_transactions
 	candidate["financial_accounting"] = accounting
 
 	# Validate the prepared transaction.

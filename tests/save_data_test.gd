@@ -24,7 +24,7 @@ func _ready() -> void:
 	# Test 3: Default progression
 	assert(data["business"]["level"] == 1)
 	assert(data["business"]["automatic_expansion_level"] == 10)
-	assert(data["schema_version"] == SaveData.FINANCIAL_ACCOUNTING_SCHEMA_VERSION)
+	assert(data["schema_version"] == SaveData.FINANCIAL_ANALYTICS_SCHEMA_VERSION)
 
 	assert(
 		data["upgrades"]["production_equipment"] == 1

@@ -29,6 +29,7 @@
 [ext_resource type="Script" uid="uid://dtyvaeqqfc8mv" path="res://scripts/systems/restaurant_expansion_building_renderer.gd" id="23_expansion_building_renderer"]
 [ext_resource type="PackedScene" path="res://scenes/ui/restaurant_expansion_building_panel.tscn" id="24_expansion_building_panel"]
 [ext_resource type="Script" uid="uid://di14f8r6gkfii" path="res://scripts/systems/automatic_restaurant_expansion_renderer.gd" id="25_automatic_expansion_renderer"]
+[ext_resource type="PackedScene" path="res://scenes/ui/financial_analytics_panel.tscn" id="26_financial_analytics"]
 
 [node name="Main" type="Node" unique_id=989391573]
 script = ExtResource("1_6q06x")
@@ -242,8 +243,7 @@ tooltip_text = "Tampilkan peta properti dan area pengembangan otomatis."
 focus_mode = 0
 text = "PETA"
 
-[node name="ExpansionBuildingButton" type="Button" parent="UI" unique_id=1972109322]
-visible = false
+[node name="FinancialAnalyticsButton" type="Button" parent="UI" unique_id=1972109322]
 anchors_preset = 3
 anchor_left = 1.0
 anchor_top = 1.0
@@ -256,7 +256,7 @@ offset_bottom = -16.0
 grow_horizontal = 0
 grow_vertical = 0
 focus_mode = 0
-text = "BANGUN"
+text = "KEUANGAN"
 
 [node name="CustomerAnalyticsButton" type="Button" parent="UI" unique_id=1900741151]
 anchors_preset = 3
@@ -274,6 +274,8 @@ focus_mode = 0
 text = "PELANGGAN"
 
 [node name="CustomerAnalyticsPanel" parent="UI" unique_id=780193683 instance=ExtResource("19_customer_analytics")]
+
+[node name="FinancialAnalyticsPanel" parent="UI" unique_id=1852106173 instance=ExtResource("26_financial_analytics")]
 
 [node name="ExpansionPurchasePanel" parent="UI" unique_id=2116868525 instance=ExtResource("22_expansion_purchase_panel")]
 

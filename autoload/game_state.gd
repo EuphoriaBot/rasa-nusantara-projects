@@ -8,6 +8,7 @@ const STARTING_MONEY: int = 0
 const STARTING_LEVEL: int = 1
 const MAX_SAFE_INTEGER: int = 9007199254740991
 const MAX_FINANCIAL_PROCESSED_ORDER_KEYS: int = 100
+const MAX_FINANCIAL_RECENT_TRANSACTIONS: int = 50
 
 var _money: int = STARTING_MONEY
 var _total_earnings: int = 0
@@ -18,7 +19,9 @@ var _financial_accounting: Dictionary = {
 	"other_income": 0,
 	"other_expenses": 0,
 	"completed_orders": 0,
-	"processed_order_keys": []
+	"processed_order_keys": [],
+	"recent_transactions": [],
+	"product_totals": {}
 }
 
 
@@ -85,10 +88,13 @@ func try_advance_business_level(
 
 # Generic non-sale income (for example, furniture resale and legacy income).
 # Product sales must use record_product_sale so ingredient cost is accounted for.
-func add_money(amount: int) -> void:
+func add_money(
+	amount: int,
+	source_label: String = "Pendapatan lainnya"
+) -> void:
 	if amount <= 0:
 		return
-
+	var safe_label: String = _sanitize_transaction_label(source_label, "Pendapatan lainnya")
 	var other_income: int = int(_financial_accounting.get("other_income", 0))
 	var gross_revenue: int = int(_financial_accounting.get("gross_revenue", 0))
 	if (
@@ -102,6 +108,9 @@ func add_money(amount: int) -> void:
 	_money += amount
 	_total_earnings += amount
 	_financial_accounting["other_income"] = other_income + amount
+	_append_financial_transaction(
+		"other_income", safe_label, amount, 0, amount, "", ""
+	)
 	money_changed.emit(_money)
 	financial_accounting_changed.emit(get_financial_accounting())
 
@@ -111,8 +120,16 @@ func add_money(amount: int) -> void:
 func record_product_sale(
 	gross_revenue: int,
 	ingredient_cost: int,
-	order_key: String
+	order_key: String,
+	product_id: String = "unknown_product",
+	product_name: String = "Produk"
 ) -> bool:
+	var safe_product_id: String = product_id.strip_edges().to_lower()
+	var safe_product_name: String = _sanitize_transaction_label(product_name, "Produk")
+	if safe_product_id.is_empty():
+		safe_product_id = "unknown_product"
+	if safe_product_id.length() > 64:
+		return false
 	if (
 		gross_revenue <= 0
 		or gross_revenue > MAX_SAFE_INTEGER
@@ -130,12 +147,33 @@ func record_product_sale(
 	var current_orders: int = int(_financial_accounting.get("completed_orders", 0))
 	var current_other_income: int = int(_financial_accounting.get("other_income", 0))
 	var current_other_expenses: int = int(_financial_accounting.get("other_expenses", 0))
+	var product_totals_value: Variant = _financial_accounting.get("product_totals", {})
+	if typeof(product_totals_value) != TYPE_DICTIONARY:
+		product_totals_value = {}
+	var product_totals: Dictionary = product_totals_value.duplicate(true)
+	var product_total_value: Variant = product_totals.get(safe_product_id, {
+		"product_name": safe_product_name,
+		"completed_orders": 0,
+		"gross_revenue": 0,
+		"ingredient_expenses": 0
+	})
+	if typeof(product_total_value) != TYPE_DICTIONARY:
+		product_total_value = {
+			"product_name": safe_product_name,
+			"completed_orders": 0,
+			"gross_revenue": 0,
+			"ingredient_expenses": 0
+		}
+	var product_total: Dictionary = product_total_value.duplicate(true)
 	if (
 		_money > MAX_SAFE_INTEGER - net_credit
 		or _total_earnings > MAX_SAFE_INTEGER - gross_revenue
 		or current_other_income > MAX_SAFE_INTEGER - current_gross - gross_revenue
 		or current_other_expenses > MAX_SAFE_INTEGER - current_ingredients - ingredient_cost
 		or current_orders >= MAX_SAFE_INTEGER
+		or int(product_total.get("completed_orders", 0)) >= MAX_SAFE_INTEGER
+		or int(product_total.get("gross_revenue", 0)) > MAX_SAFE_INTEGER - gross_revenue
+		or int(product_total.get("ingredient_expenses", 0)) > MAX_SAFE_INTEGER - ingredient_cost
 	):
 		return false
 
@@ -152,16 +190,36 @@ func record_product_sale(
 	_financial_accounting["ingredient_expenses"] = current_ingredients + ingredient_cost
 	_financial_accounting["completed_orders"] = current_orders + 1
 	_financial_accounting["processed_order_keys"] = processed_keys
+	product_total["product_name"] = safe_product_name
+	product_total["completed_orders"] = int(product_total.get("completed_orders", 0)) + 1
+	product_total["gross_revenue"] = int(product_total.get("gross_revenue", 0)) + gross_revenue
+	product_total["ingredient_expenses"] = int(product_total.get("ingredient_expenses", 0)) + ingredient_cost
+	product_totals[safe_product_id] = product_total
+	_financial_accounting["product_totals"] = product_totals
+	_append_financial_transaction(
+		"sale",
+		safe_product_name,
+		gross_revenue,
+		ingredient_cost,
+		net_credit,
+		safe_product_id,
+		order_key
+	)
 	money_changed.emit(_money)
 	financial_accounting_changed.emit(get_financial_accounting())
 	return true
+
+
 
 
 func can_afford(amount: int) -> bool:
 	return amount > 0 and _money >= amount
 
 
-func spend_money(amount: int) -> bool:
+func spend_money(
+	amount: int,
+	expense_label: String = "Pengeluaran bisnis"
+) -> bool:
 	if not can_afford(amount):
 		return false
 
@@ -172,9 +230,55 @@ func spend_money(amount: int) -> bool:
 
 	_money -= amount
 	_financial_accounting["other_expenses"] = other_expenses + amount
+	_append_financial_transaction(
+		"other_expense",
+		_sanitize_transaction_label(expense_label, "Pengeluaran bisnis"),
+		amount,
+		0,
+		-amount,
+		"",
+		""
+	)
 	money_changed.emit(_money)
 	financial_accounting_changed.emit(get_financial_accounting())
 	return true
+
+
+func _append_financial_transaction(
+	transaction_type: String,
+	label: String,
+	amount: int,
+	ingredient_cost: int,
+	cash_delta: int,
+	product_id: String,
+	order_key: String
+) -> void:
+	var transactions_value: Variant = _financial_accounting.get("recent_transactions", [])
+	if typeof(transactions_value) != TYPE_ARRAY:
+		transactions_value = []
+	var transactions: Array = transactions_value.duplicate(true)
+	transactions.push_front({
+		"type": transaction_type,
+		"label": label,
+		"amount": amount,
+		"ingredient_cost": ingredient_cost,
+		"cash_delta": cash_delta,
+		"timestamp": int(Time.get_unix_time_from_system()),
+		"product_id": product_id,
+		"order_key": order_key
+	})
+	while transactions.size() > MAX_FINANCIAL_RECENT_TRANSACTIONS:
+		transactions.pop_back()
+	_financial_accounting["recent_transactions"] = transactions
+
+
+func _sanitize_transaction_label(value: String, fallback: String) -> String:
+	var normalized: String = value.strip_edges()
+	if normalized.is_empty():
+		normalized = fallback
+	if normalized.length() > 120:
+		normalized = normalized.left(120)
+	return normalized
 
 
 # Persistence operations.

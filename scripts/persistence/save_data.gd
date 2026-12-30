@@ -14,7 +14,8 @@ const RESTAURANT_BUILDING_PLACEMENT_SCHEMA_VERSION: int = 9
 const BUSINESS_PROGRESSION_V2_SCHEMA_VERSION: int = 10
 const AUTOMATIC_RESTAURANT_EXPANSION_SCHEMA_VERSION: int = 11
 const FINANCIAL_ACCOUNTING_SCHEMA_VERSION: int = 12
-const SCHEMA_VERSION: int = FINANCIAL_ACCOUNTING_SCHEMA_VERSION
+const FINANCIAL_ANALYTICS_SCHEMA_VERSION: int = 13
+const SCHEMA_VERSION: int = FINANCIAL_ANALYTICS_SCHEMA_VERSION
 const MAX_BUSINESS_LEVEL: int = 50
 const FIRST_AUTOMATIC_EXPANSION_LEVEL: int = 11
 
@@ -29,6 +30,7 @@ const MAX_STATION_IDS: int = 1000
 const MAX_REPUTATION_RECENT_SCORES: int = 20
 const MAX_REPUTATION_PROCESSED_ORDERS: int = 100
 const MAX_FINANCIAL_PROCESSED_ORDER_KEYS: int = 100
+const MAX_FINANCIAL_RECENT_TRANSACTIONS: int = 50
 const MAX_RESTAURANT_EXPANSION_CHUNKS: int = 168
 const MAX_RESTAURANT_BUILDING_PLACEMENTS: int = 2048
 const MAX_EXPANSION_BUILDING_FOOTPRINT_CELLS: int = 196
@@ -191,7 +193,7 @@ static func _validate_existing_sections(snapshot: Dictionary) -> String:
 	return ""
 
 
-static func _create_default_financial_accounting() -> Dictionary:
+static func _create_default_financial_accounting_v12() -> Dictionary:
 	return {
 		"gross_revenue": 0,
 		"ingredient_expenses": 0,
@@ -202,7 +204,14 @@ static func _create_default_financial_accounting() -> Dictionary:
 	}
 
 
-static func _validate_financial_accounting(value: Variant) -> String:
+static func _create_default_financial_accounting() -> Dictionary:
+	var accounting: Dictionary = _create_default_financial_accounting_v12()
+	accounting["recent_transactions"] = []
+	accounting["product_totals"] = {}
+	return accounting
+
+
+static func _validate_financial_accounting_v12(value: Variant) -> String:
 	if typeof(value) != TYPE_DICTIONARY:
 		return "Missing or invalid financial accounting data."
 	var accounting: Dictionary = value
@@ -241,6 +250,95 @@ static func _validate_financial_accounting(value: Variant) -> String:
 		if registered.has(key):
 			return "Duplicate financial order identity."
 		registered[key] = true
+	return ""
+
+
+static func _validate_financial_accounting(value: Variant) -> String:
+	var base_error: String = _validate_financial_accounting_v12(value)
+	if not base_error.is_empty():
+		return base_error
+	var accounting: Dictionary = value
+	var transactions_value: Variant = accounting.get("recent_transactions")
+	if typeof(transactions_value) != TYPE_ARRAY:
+		return "Invalid recent financial transactions."
+	var transactions: Array = transactions_value
+	if transactions.size() > MAX_FINANCIAL_RECENT_TRANSACTIONS:
+		return "Too many recent financial transactions."
+	for transaction_value in transactions:
+		if typeof(transaction_value) != TYPE_DICTIONARY:
+			return "Invalid financial transaction record."
+		var transaction: Dictionary = transaction_value
+		var transaction_type: String = str(transaction.get("type", ""))
+		if transaction_type not in ["sale", "other_income", "other_expense"]:
+			return "Unsupported financial transaction type."
+		var label_value: Variant = transaction.get("label")
+		if typeof(label_value) != TYPE_STRING or str(label_value).strip_edges().is_empty() or str(label_value).length() > 120:
+			return "Invalid financial transaction label."
+		for amount_field in ["amount", "ingredient_cost", "timestamp"]:
+			if not _is_valid_integer(transaction.get(amount_field), 0):
+				return "Invalid financial transaction value: %s." % amount_field
+		var amount: int = int(transaction["amount"])
+		var ingredient_cost: int = int(transaction["ingredient_cost"])
+		if amount <= 0 or ingredient_cost > amount:
+			return "Financial transaction amounts are inconsistent."
+		var cash_delta_value: Variant = transaction.get("cash_delta")
+		# JSON parsing may represent integral numbers as floats. Accept only
+		# exact integers in the safe range, matching the other save validators.
+		if not is_valid_json_integer(
+			cash_delta_value,
+			-MAX_SAFE_INTEGER,
+			MAX_SAFE_INTEGER
+		):
+			return "Invalid financial transaction cash delta."
+		var cash_delta: int = int(cash_delta_value)
+		if cash_delta < -MAX_SAFE_INTEGER or cash_delta > MAX_SAFE_INTEGER:
+			return "Financial transaction cash delta exceeds the safe integer limit."
+		var product_id_value: Variant = transaction.get("product_id", "")
+		var order_key_value: Variant = transaction.get("order_key", "")
+		if typeof(product_id_value) != TYPE_STRING or typeof(order_key_value) != TYPE_STRING:
+			return "Invalid financial transaction identity."
+		var product_id: String = str(product_id_value)
+		var order_key: String = str(order_key_value)
+		match transaction_type:
+			"sale":
+				if product_id.strip_edges().is_empty() or product_id.length() > 64:
+					return "Sale transaction requires a valid product ID."
+				if order_key.strip_edges().is_empty() or order_key.length() > 320:
+					return "Sale transaction requires an order identity."
+				if cash_delta != amount - ingredient_cost:
+					return "Sale cash delta does not match net proceeds."
+			"other_income":
+				if not product_id.is_empty() or not order_key.is_empty() or ingredient_cost != 0 or cash_delta != amount:
+					return "Other income transaction fields are inconsistent."
+			"other_expense":
+				if not product_id.is_empty() or not order_key.is_empty() or ingredient_cost != 0 or cash_delta != -amount:
+					return "Other expense transaction fields are inconsistent."
+	var product_totals_value: Variant = accounting.get("product_totals")
+	if typeof(product_totals_value) != TYPE_DICTIONARY:
+		return "Invalid financial product totals."
+	var product_totals: Dictionary = product_totals_value
+	if product_totals.size() > MAX_PRODUCT_IDS:
+		return "Too many financial product totals."
+	for product_total_id_value in product_totals.keys():
+		if typeof(product_total_id_value) != TYPE_STRING:
+			return "Invalid financial product total ID."
+		var product_total_id: String = str(product_total_id_value)
+		if product_total_id.strip_edges().is_empty() or product_total_id.length() > 64:
+			return "Malformed financial product total ID."
+		var total_value: Variant = product_totals[product_total_id_value]
+		if typeof(total_value) != TYPE_DICTIONARY:
+			return "Invalid financial product total record."
+		var total: Dictionary = total_value
+		var product_name_value: Variant = total.get("product_name")
+		if typeof(product_name_value) != TYPE_STRING or str(product_name_value).strip_edges().is_empty() or str(product_name_value).length() > 120:
+			return "Invalid financial product name."
+		for amount_field in ["completed_orders", "gross_revenue", "ingredient_expenses"]:
+			if not _is_valid_integer(total.get(amount_field), 0):
+				return "Invalid financial product total: %s." % amount_field
+		if int(total["completed_orders"]) <= 0 or int(total["gross_revenue"]) <= 0:
+			return "Financial product totals must contain completed sales."
+		if int(total["ingredient_expenses"]) > int(total["gross_revenue"]):
+			return "Product ingredient costs cannot exceed gross revenue."
 	return ""
 
 
@@ -613,10 +711,35 @@ static func migrate(data: Variant) -> Dictionary:
 		if not v11_validation_error.is_empty():
 			return _migration_result(ERR_INVALID_DATA, {}, v11_validation_error, false)
 		var v11_snapshot: Dictionary = snapshot.duplicate(true)
-		v11_snapshot["financial_accounting"] = _create_default_financial_accounting()
+		v11_snapshot["financial_accounting"] = _create_default_financial_accounting_v12()
 		v11_snapshot["schema_version"] = FINANCIAL_ACCOUNTING_SCHEMA_VERSION
 		snapshot = v11_snapshot
 		numeric_version = FINANCIAL_ACCOUNTING_SCHEMA_VERSION
+
+	# Version 12 -> 13: persist a bounded transaction history and cumulative
+	# per-product totals for the new financial analytics dashboard. Historical
+	# transactions cannot be reconstructed, so these start empty while all
+	# existing lifetime accounting aggregates remain untouched.
+	if numeric_version == FINANCIAL_ACCOUNTING_SCHEMA_VERSION:
+		var v12_core_error: String = _validate_core(snapshot, FINANCIAL_ACCOUNTING_SCHEMA_VERSION)
+		if not v12_core_error.is_empty():
+			return _migration_result(ERR_INVALID_DATA, {}, v12_core_error, false)
+		var v12_sections_error: String = _validate_existing_sections(snapshot)
+		if not v12_sections_error.is_empty():
+			return _migration_result(ERR_INVALID_DATA, {}, v12_sections_error, false)
+		var v12_accounting_error: String = _validate_financial_accounting_v12(
+			snapshot.get("financial_accounting")
+		)
+		if not v12_accounting_error.is_empty():
+			return _migration_result(ERR_INVALID_DATA, {}, v12_accounting_error, false)
+		var v12_snapshot: Dictionary = snapshot.duplicate(true)
+		var v12_accounting: Dictionary = v12_snapshot["financial_accounting"]
+		v12_accounting["recent_transactions"] = []
+		v12_accounting["product_totals"] = {}
+		v12_snapshot["financial_accounting"] = v12_accounting
+		v12_snapshot["schema_version"] = FINANCIAL_ANALYTICS_SCHEMA_VERSION
+		snapshot = v12_snapshot
+		numeric_version = FINANCIAL_ANALYTICS_SCHEMA_VERSION
 
 	var migrated_error: String = validate(snapshot)
 	if not migrated_error.is_empty():

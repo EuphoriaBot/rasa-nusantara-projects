@@ -19,7 +19,7 @@ func _ready() -> void:
 	print("[PASS] Starting product exposes configurable 40% ingredient cost estimate")
 
 	var sale_key: String = "financial-test:%d" % Time.get_ticks_usec()
-	assert(GameState.record_product_sale(25000, 10000, sale_key))
+	assert(GameState.record_product_sale(25000, 10000, sale_key, "test_sate_lilit", "Sate Lilit"))
 	var after_sale: Dictionary = GameState.get_financial_accounting()
 	assert(GameState.get_money() == 15000)
 	assert(GameState.get_total_earnings() == 25000)
@@ -28,6 +28,12 @@ func _ready() -> void:
 	assert(int(after_sale["total_expenses"]) == 10000)
 	assert(int(after_sale["net_profit"]) == 15000)
 	assert(int(after_sale["completed_orders"]) == 1)
+	assert(after_sale["recent_transactions"].size() == 1)
+	assert(after_sale["recent_transactions"][0]["label"] == "Sate Lilit")
+	assert(int(after_sale["recent_transactions"][0]["cash_delta"]) == 15000)
+	assert(after_sale["product_totals"].has("test_sate_lilit"))
+	assert(int(after_sale["product_totals"]["test_sate_lilit"]["gross_revenue"]) == 25000)
+	assert(int(after_sale["product_totals"]["test_sate_lilit"]["ingredient_expenses"]) == 10000)
 	print("[PASS] Sale accounting separates gross revenue, ingredients, and net profit")
 
 	assert(not GameState.record_product_sale(25000, 10000, sale_key))
@@ -46,6 +52,9 @@ func _ready() -> void:
 	var after_income: Dictionary = GameState.get_financial_accounting()
 	assert(int(after_income["other_income"]) == 2000)
 	assert(int(after_income["net_profit"]) == 14000)
+	assert(after_income["recent_transactions"].size() == 3)
+	assert(after_income["recent_transactions"][0]["type"] == "other_income")
+	assert(after_income["recent_transactions"][1]["type"] == "other_expense")
 	print("[PASS] Non-sale credits are classified as other income")
 
 	var captured: Dictionary = GameState.capture_economy_progress(defaults)
@@ -61,6 +70,8 @@ func _ready() -> void:
 	assert(int(restored["other_income"]) == 2000)
 	assert(int(restored["other_expenses"]) == 3000)
 	assert(int(restored["net_profit"]) == 14000)
+	assert(restored["recent_transactions"].size() == 3)
+	assert(restored["product_totals"].has("test_sate_lilit"))
 	assert(GameState.has_processed_financial_order(sale_key))
 	print("[PASS] Financial accounting survives save snapshot JSON round trip")
 
@@ -70,7 +81,10 @@ func _ready() -> void:
 	invalid = captured.duplicate(true)
 	invalid["financial_accounting"]["processed_order_keys"] = ["duplicate", "duplicate"]
 	assert(not SaveData.is_valid(invalid))
-	print("[PASS] Invalid financial snapshots are rejected")
+	invalid = captured.duplicate(true)
+	invalid["financial_accounting"]["recent_transactions"][0]["cash_delta"] = 2000.5
+	assert(not SaveData.is_valid(invalid))
+	print("[PASS] Invalid financial snapshots and fractional cash deltas are rejected")
 
 	assert(GameState.restore_economy_progress(original))
 	print("[PASS] Original runtime economy restored")

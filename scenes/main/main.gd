@@ -96,7 +96,7 @@ const GRILL_STATION_VISUAL_SCENE: PackedScene = preload(
 @onready var _expansion_purchase_panel: RestaurantExpansionPurchasePanel = (
 	$UI/ExpansionPurchasePanel
 )
-@onready var _expansion_building_button: Button = $UI/ExpansionBuildingButton
+@onready var _financial_analytics_button: Button = $UI/FinancialAnalyticsButton
 @onready var _expansion_building_panel: RestaurantExpansionBuildingPanel = (
 	$UI/ExpansionBuildingPanel
 )
@@ -145,6 +145,9 @@ var _employee_visual_slot_indices: Dictionary = {}
 @onready var _customer_analytics_button: Button = $UI/CustomerAnalyticsButton
 @onready var _customer_analytics_panel: CustomerAnalyticsPanel = (
 	$UI/CustomerAnalyticsPanel
+)
+@onready var _financial_analytics_panel: FinancialAnalyticsPanel = (
+	$UI/FinancialAnalyticsPanel
 )
 
 # Visual effects
@@ -209,8 +212,6 @@ func _ready() -> void:
 		_expansion_purchase_panel.hide()
 	if is_instance_valid(_expansion_building_panel):
 		_expansion_building_panel.hide()
-	if is_instance_valid(_expansion_building_button):
-		_expansion_building_button.hide()
 
 	if not _employee_system.configure_employee_catalog(
 		EMPLOYEE_CATALOG,
@@ -644,6 +645,8 @@ func _ready() -> void:
 
 	if not _initialize_customer_analytics_panel():
 		push_warning("Customer analytics panel could not be initialized; gameplay will continue without the panel.")
+	if not _initialize_financial_analytics_panel():
+		push_warning("Financial analytics panel could not be initialized; gameplay will continue without the panel.")
 
 	# Offline reward UI integration.
 	_welcome_back_panel.claim_requested.connect(
@@ -652,7 +655,6 @@ func _ready() -> void:
 
 	_expansion_button.pressed.connect(_on_expansion_button_pressed)
 	_configure_expansion_button_style()
-	_expansion_building_button.hide()
 
 	_connect_furniture_input_gate_signals()
 	_refresh_furniture_placement_input_state()
@@ -1406,7 +1408,8 @@ func _connect_furniture_input_gate_signals() -> void:
 		_furniture_store_panel,
 		_furniture_management_panel,
 		_production_station_panel,
-		_customer_analytics_panel
+		_customer_analytics_panel,
+		_financial_analytics_panel
 	]
 	for panel in blocking_panels:
 		if is_instance_valid(panel) and not panel.visibility_changed.is_connected(
@@ -1455,6 +1458,8 @@ func _is_furniture_placement_blocked_by_ui() -> bool:
 	if is_instance_valid(_employee_recruitment_panel) and _employee_recruitment_panel.visible:
 		return true
 	if is_instance_valid(_customer_analytics_panel) and _customer_analytics_panel.visible:
+		return true
+	if is_instance_valid(_financial_analytics_panel) and _financial_analytics_panel.visible:
 		return true
 	if is_instance_valid(_expansion_purchase_panel) and _expansion_purchase_panel.visible:
 		return true
@@ -1539,6 +1544,8 @@ func _on_employee_panel_opened() -> void:
 func _on_furniture_button_pressed() -> void:
 	if _is_furniture_gameplay_suspended():
 		return
+	if is_instance_valid(_financial_analytics_panel) and _financial_analytics_panel.visible:
+		_financial_analytics_panel.close_panel()
 	if is_instance_valid(_employee_recruitment_panel) and _employee_recruitment_panel.visible:
 		_employee_recruitment_panel.hide()
 
@@ -1560,6 +1567,8 @@ func _on_furniture_button_pressed() -> void:
 func _on_furniture_management_button_pressed() -> void:
 	if _is_furniture_gameplay_suspended():
 		return
+	if is_instance_valid(_financial_analytics_panel) and _financial_analytics_panel.visible:
+		_financial_analytics_panel.close_panel()
 	if is_instance_valid(_employee_recruitment_panel) and _employee_recruitment_panel.visible:
 		_employee_recruitment_panel.hide()
 
@@ -1670,6 +1679,8 @@ func _configure_furniture_button_style() -> void:
 func _on_business_button_pressed() -> void:
 	if _offline_modal_open or _background_suspended or _business_visual_transition_running:
 		return
+	if is_instance_valid(_financial_analytics_panel) and _financial_analytics_panel.visible:
+		_financial_analytics_panel.close_panel()
 	if is_instance_valid(_employee_recruitment_panel) and _employee_recruitment_panel.visible:
 		_employee_recruitment_panel.hide()
 
@@ -1688,6 +1699,8 @@ func _on_business_button_pressed() -> void:
 func _on_production_station_button_pressed() -> void:
 	if _is_furniture_gameplay_suspended():
 		return
+	if is_instance_valid(_financial_analytics_panel) and _financial_analytics_panel.visible:
+		_financial_analytics_panel.close_panel()
 	if not is_instance_valid(_production_station_panel):
 		return
 
@@ -2011,6 +2024,80 @@ func _initialize_customer_analytics_panel() -> bool:
 	return true
 
 
+func _initialize_financial_analytics_panel() -> bool:
+	if not is_instance_valid(_financial_analytics_panel):
+		return false
+	if not _financial_analytics_panel.setup():
+		return false
+	if not _financial_analytics_button.pressed.is_connected(
+		_on_financial_analytics_button_pressed
+	):
+		_financial_analytics_button.pressed.connect(
+			_on_financial_analytics_button_pressed
+		)
+	_configure_financial_analytics_button_style()
+	print("[UI] Financial analytics panel initialized.")
+	return true
+
+
+func _on_financial_analytics_button_pressed() -> void:
+	if _offline_modal_open or _background_suspended or _business_visual_transition_running:
+		return
+	if _financial_analytics_panel.visible:
+		_financial_analytics_panel.close_panel()
+		_refresh_furniture_placement_input_state()
+		return
+	if is_instance_valid(_employee_recruitment_panel) and _employee_recruitment_panel.visible:
+		_employee_recruitment_panel.hide()
+	if is_instance_valid(_production_station_panel) and _production_station_panel.visible:
+		_production_station_panel.close_panel()
+	if is_instance_valid(_menu_management_panel) and _menu_management_panel.visible:
+		_menu_management_panel.close_panel()
+	if is_instance_valid(_business_upgrade_panel) and _business_upgrade_panel.visible:
+		_business_upgrade_panel.close_panel()
+	if is_instance_valid(_furniture_store_panel) and _furniture_store_panel.visible:
+		_furniture_store_panel.close_panel()
+	if is_instance_valid(_furniture_management_panel) and _furniture_management_panel.visible:
+		_furniture_management_panel.close_panel()
+	if is_instance_valid(_customer_analytics_panel) and _customer_analytics_panel.visible:
+		_customer_analytics_panel.close_panel()
+	if is_instance_valid(_upgrade_panel) and _upgrade_panel.visible:
+		_upgrade_panel.hide()
+	cancel_furniture_placement()
+	_close_expansion_purchase_panel_for_modal()
+	_financial_analytics_panel.open_panel()
+	_refresh_furniture_placement_input_state()
+
+
+func _configure_financial_analytics_button_style() -> void:
+	_financial_analytics_button.visible = true
+	_financial_analytics_button.disabled = false
+	_financial_analytics_button.custom_minimum_size = Vector2(136, 36)
+	_financial_analytics_button.focus_mode = Control.FOCUS_NONE
+	_financial_analytics_button.text = "KEUANGAN"
+	_financial_analytics_button.tooltip_text = "Lihat pendapatan, biaya bahan baku, laba, riwayat transaksi, dan performa produk."
+	_financial_analytics_button.add_theme_font_size_override("font_size", 12)
+	var normal_style := StyleBoxFlat.new()
+	normal_style.bg_color = Color("#65432D")
+	normal_style.border_color = Color("#D6B477")
+	normal_style.set_border_width_all(2)
+	normal_style.set_corner_radius_all(0)
+	normal_style.content_margin_left = 9.0
+	normal_style.content_margin_right = 9.0
+	normal_style.content_margin_top = 5.0
+	normal_style.content_margin_bottom = 5.0
+	var hover_style := normal_style.duplicate() as StyleBoxFlat
+	hover_style.bg_color = Color("#795638")
+	hover_style.border_color = Color("#E8CB8D")
+	var pressed_style := normal_style.duplicate() as StyleBoxFlat
+	pressed_style.bg_color = Color("#493023")
+	_financial_analytics_button.add_theme_stylebox_override("normal", normal_style)
+	_financial_analytics_button.add_theme_stylebox_override("hover", hover_style)
+	_financial_analytics_button.add_theme_stylebox_override("pressed", pressed_style)
+	_financial_analytics_button.add_theme_color_override("font_color", Color("#F1E2BF"))
+	_financial_analytics_button.add_theme_color_override("font_hover_color", Color("#FFF1CD"))
+
+
 func _close_expansion_purchase_panel_for_modal() -> void:
 	# Kept as a shared modal hook for existing UI flows. Manual expansion panels
 	# are intentionally not initialized in the upgrade-driven progression.
@@ -2044,6 +2131,8 @@ func _on_expansion_button_pressed() -> void:
 			_furniture_management_panel.close_panel()
 		if is_instance_valid(_customer_analytics_panel) and _customer_analytics_panel.visible:
 			_customer_analytics_panel.close_panel()
+		if is_instance_valid(_financial_analytics_panel) and _financial_analytics_panel.visible:
+			_financial_analytics_panel.close_panel()
 		if is_instance_valid(_upgrade_panel) and _upgrade_panel.visible:
 			_upgrade_panel.hide()
 		cancel_furniture_placement()
@@ -2103,6 +2192,8 @@ func _on_customer_analytics_button_pressed() -> void:
 
 	if is_instance_valid(_employee_recruitment_panel) and _employee_recruitment_panel.visible:
 		_employee_recruitment_panel.hide()
+	if is_instance_valid(_financial_analytics_panel) and _financial_analytics_panel.visible:
+		_financial_analytics_panel.close_panel()
 	if is_instance_valid(_production_station_panel) and _production_station_panel.visible:
 		_production_station_panel.close_panel()
 	if is_instance_valid(_menu_management_panel) and _menu_management_panel.visible:
@@ -2466,6 +2557,8 @@ func _on_food_cart_interaction_requested() -> void:
 
 
 func _on_upgrade_requested() -> void:
+	if is_instance_valid(_financial_analytics_panel) and _financial_analytics_panel.visible:
+		_financial_analytics_panel.close_panel()
 	if _upgrade_panel.visible:
 		_upgrade_panel.hide()
 	else:
@@ -2476,6 +2569,8 @@ func _on_upgrade_requested() -> void:
 func _on_menu_button_pressed() -> void:
 	if _offline_modal_open or _background_suspended:
 		return
+	if is_instance_valid(_financial_analytics_panel) and _financial_analytics_panel.visible:
+		_financial_analytics_panel.close_panel()
 	if is_instance_valid(_employee_recruitment_panel) and _employee_recruitment_panel.visible:
 		_employee_recruitment_panel.hide()
 

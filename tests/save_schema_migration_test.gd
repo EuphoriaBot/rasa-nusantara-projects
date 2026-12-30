@@ -281,7 +281,51 @@ func _ready() -> void:
 	assert(migrated_v11["data"]["financial_accounting"]["ingredient_expenses"] == 0)
 	assert(version_eleven["schema_version"] == SaveData.AUTOMATIC_RESTAURANT_EXPANSION_SCHEMA_VERSION)
 	assert(not version_eleven.has("financial_accounting"))
+	assert(migrated_v11["data"]["financial_accounting"]["recent_transactions"].is_empty())
+	assert(migrated_v11["data"]["financial_accounting"]["product_totals"].is_empty())
 	print("[PASS] Version-11 migration adds financial accounting without changing legacy progress")
+
+	# Version-12 saves keep all accounting aggregates and gain an initially empty
+	# recent-transaction history and product totals. Historical detail is not guessed.
+	var version_twelve: Dictionary = current.duplicate(true)
+	version_twelve["schema_version"] = SaveData.FINANCIAL_ACCOUNTING_SCHEMA_VERSION
+	version_twelve["financial_accounting"].erase("recent_transactions")
+	version_twelve["financial_accounting"].erase("product_totals")
+	version_twelve["financial_accounting"]["gross_revenue"] = 125000
+	version_twelve["financial_accounting"]["ingredient_expenses"] = 50000
+	version_twelve["financial_accounting"]["other_income"] = 7500
+	version_twelve["financial_accounting"]["other_expenses"] = 12000
+	version_twelve["financial_accounting"]["completed_orders"] = 5
+	version_twelve["financial_accounting"]["processed_order_keys"] = ["legacy-sale:1"]
+	var migrated_v12: Dictionary = SaveData.migrate(version_twelve)
+	assert(migrated_v12["error"] == OK)
+	assert(migrated_v12["migrated"])
+	assert(migrated_v12["data"]["schema_version"] == SaveData.SCHEMA_VERSION)
+	assert(migrated_v12["data"]["financial_accounting"]["gross_revenue"] == 125000)
+	assert(migrated_v12["data"]["financial_accounting"]["ingredient_expenses"] == 50000)
+	assert(migrated_v12["data"]["financial_accounting"]["other_income"] == 7500)
+	assert(migrated_v12["data"]["financial_accounting"]["other_expenses"] == 12000)
+	assert(migrated_v12["data"]["financial_accounting"]["completed_orders"] == 5)
+	assert(migrated_v12["data"]["financial_accounting"]["processed_order_keys"] == ["legacy-sale:1"])
+	assert(migrated_v12["data"]["financial_accounting"]["recent_transactions"].is_empty())
+	assert(migrated_v12["data"]["financial_accounting"]["product_totals"].is_empty())
+	assert(not version_twelve["financial_accounting"].has("recent_transactions"))
+	print("[PASS] Version-12 migration preserves accounting totals and adds empty analytics history")
+
+	# Invalid analytics transactions are rejected.
+	var invalid_financial_analytics: Dictionary = current.duplicate(true)
+	invalid_financial_analytics["financial_accounting"]["recent_transactions"] = [{
+		"type": "sale",
+		"label": "Sate Lilit",
+		"amount": 25000,
+		"ingredient_cost": 10000,
+		"cash_delta": 123,
+		"timestamp": 1,
+		"product_id": "sate_lilit",
+		"order_key": "session:1"
+	}]
+	assert(not SaveData.is_valid(invalid_financial_analytics))
+	print("[PASS] Invalid financial transaction analytics are rejected")
 
 	# Invalid reputation data is rejected rather than silently normalized.
 	var invalid_reputation: Dictionary = current.duplicate(true)

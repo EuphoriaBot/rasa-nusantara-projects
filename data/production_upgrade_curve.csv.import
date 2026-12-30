@@ -1,19 +1,3 @@
 [remap]
 
-importer="csv_translation"
-type="Translation"
-uid="uid://blv0l7wgmfllb"
-
-[deps]
-
-files=["res://data/production_upgrade_curve.speed.translation", "res://data/production_upgrade_curve.cumulative.translation", "res://data/production_upgrade_curve.next.translation"]
-
-source_file="res://data/production_upgrade_curve.csv"
-dest_files=["res://data/production_upgrade_curve.speed.translation", "res://data/production_upgrade_curve.cumulative.translation", "res://data/production_upgrade_curve.next.translation"]
-
-[params]
-
-compress=1
-delimiter=0
-unescape_keys=false
-unescape_translations=true
+importer="keep"

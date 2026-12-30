@@ -104,7 +104,13 @@ static func sell_product_order(order: Dictionary) -> int:
 	# Record gross revenue and ingredient cost together. The player receives
 	# only the contribution after ingredient cost; legacy lifetime earnings
 	# continue to increase by gross revenue for progression compatibility.
-	if not GameState.record_product_sale(amount, ingredient_cost, order_key):
+	if not GameState.record_product_sale(
+		amount,
+		ingredient_cost,
+		order_key,
+		str(order.get("product_id", "unknown_product")),
+		str(order.get("product_name", "Produk"))
+	):
 		return 0
 	_processed_order_keys[order_key] = true
 

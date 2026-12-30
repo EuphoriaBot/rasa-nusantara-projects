@@ -200,6 +200,9 @@ func _ready() -> void:
 		== 700000
 	)
 	assert(_committed_snapshot["financial_accounting"]["other_income"] == EXPECTED_REWARD)
+	assert(_committed_snapshot["financial_accounting"]["recent_transactions"].size() == 1)
+	assert(_committed_snapshot["financial_accounting"]["recent_transactions"][0]["label"] == "Pendapatan offline")
+	assert(_committed_snapshot["financial_accounting"]["recent_transactions"][0]["cash_delta"] == EXPECTED_REWARD)
 
 	assert(
 		result["snapshot"]

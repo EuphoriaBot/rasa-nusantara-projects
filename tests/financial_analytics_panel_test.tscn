@@ -1,0 +1,9 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://tests/financial_analytics_panel_test.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/ui/financial_analytics_panel.tscn" id="2"]
+
+[node name="FinancialAnalyticsPanelTest" type="Node"]
+script = ExtResource("1")
+
+[node name="FinancialAnalyticsPanel" parent="." instance=ExtResource("2")]
