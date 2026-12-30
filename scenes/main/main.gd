@@ -607,6 +607,11 @@ func _ready() -> void:
 			"Efek fasilitas restoran gagal diinisialisasi."
 		)
 		return
+	if not _production_station_panel.configure_facility_analytics(
+		_restaurant_facility_effect_system,
+		_automatic_restaurant_expansion_system
+	):
+		push_warning("Facility analytics overview could not be configured; production station management remains available.")
 	_apply_production_upgrade_to_stations()
 
 	if not _initialize_restaurant_reputation_system():

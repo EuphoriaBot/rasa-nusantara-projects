@@ -6,6 +6,7 @@ extends Node
 ## its state whenever a saved session is loaded.
 
 const MIN_BUSINESS_LEVEL: int = 1
+const FIRST_AUTOMATIC_FACILITY_LEVEL: int = 11
 const MAX_BUSINESS_LEVEL: int = 50
 const MAX_PRODUCTION_SPEED_BONUS: float = 0.15
 const MAX_CUSTOMER_SATISFACTION_BONUS: int = 8
@@ -82,6 +83,29 @@ func get_customer_satisfaction_bonus() -> int:
 
 func get_effect_snapshot() -> Dictionary:
 	return _effect_snapshot.duplicate(true)
+
+
+static func get_milestone_effect_for_level(business_level: int) -> Dictionary:
+	if business_level < FIRST_AUTOMATIC_FACILITY_LEVEL or business_level > MAX_BUSINESS_LEVEL:
+		return {
+			"production_bonus_percent": 0,
+			"customer_satisfaction_bonus": 0
+		}
+
+	var production_bonus: float = 0.0
+	for milestone in PRODUCTION_MILESTONES:
+		if int(milestone.get("level", 0)) == business_level:
+			production_bonus += float(milestone.get("bonus", 0.0))
+
+	var satisfaction_bonus: int = 0
+	for milestone in GUEST_EXPERIENCE_MILESTONES:
+		if int(milestone.get("level", 0)) == business_level:
+			satisfaction_bonus += int(milestone.get("bonus", 0))
+
+	return {
+		"production_bonus_percent": roundi(production_bonus * 100.0),
+		"customer_satisfaction_bonus": satisfaction_bonus
+	}
 
 
 static func calculate_effects_for_level(business_level: int) -> Dictionary:

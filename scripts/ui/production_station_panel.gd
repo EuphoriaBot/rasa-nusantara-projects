@@ -13,13 +13,30 @@ const COLOR_MUTED := Color("#927654")
 const COLOR_GREEN := Color("#667B4D")
 const COLOR_RED := Color("#A54D3C")
 
+const FIRST_AUTOMATIC_FACILITY_LEVEL: int = 11
+const LAST_AUTOMATIC_FACILITY_LEVEL: int = 50
+const TOTAL_AUTOMATIC_FACILITIES: int = 40
+
 signal close_requested
 
 var _unlock_system: ProductionStationUnlockSystem
+var _facility_effect_system: RestaurantFacilityEffectSystem
+var _automatic_expansion_source: Node
+
+var _station_page: VBoxContainer
+var _facility_page: VBoxContainer
 var _station_list: VBoxContainer
+var _facility_list: VBoxContainer
 var _status_label: Label
+var _facility_summary_label: Label
+var _facility_production_label: Label
+var _facility_satisfaction_label: Label
+var _facility_next_label: Label
 var _close_button: Button
+var _station_tab_button: Button
+var _facility_tab_button: Button
 var _row_nodes: Dictionary = {}
+var _facility_row_nodes: Dictionary = {}
 
 
 func _ready() -> void:
@@ -48,8 +65,42 @@ func configure(unlock_system: ProductionStationUnlockSystem) -> bool:
 	return true
 
 
+func configure_facility_analytics(
+	effect_system: RestaurantFacilityEffectSystem,
+	automatic_expansion_source: Node
+) -> bool:
+	if _facility_effect_system != null or _automatic_expansion_source != null:
+		return false
+	if not is_instance_valid(effect_system) or not effect_system.is_initialized():
+		return false
+	if (
+		not is_instance_valid(automatic_expansion_source)
+		or not automatic_expansion_source.has_method("get_automatic_expansion_chunks")
+	):
+		return false
+
+	_facility_effect_system = effect_system
+	_automatic_expansion_source = automatic_expansion_source
+	if not GameState.business_level_changed.is_connected(_on_runtime_state_changed):
+		GameState.business_level_changed.connect(_on_runtime_state_changed)
+
+	if automatic_expansion_source.has_signal("expansion_level_completed"):
+		var expansion_callback := Callable(self, "_on_automatic_expansion_completed")
+		if not automatic_expansion_source.is_connected(
+			"expansion_level_completed",
+			expansion_callback
+		):
+			automatic_expansion_source.connect(
+				"expansion_level_completed",
+				expansion_callback
+			)
+
+	_refresh_facility_page()
+	return true
+
+
 func open_panel() -> void:
-	if not is_instance_valid(_unlock_system):
+	if _unlock_system == null and _facility_effect_system == null:
 		return
 	_refresh()
 	show()
@@ -60,6 +111,17 @@ func close_panel() -> void:
 		return
 	hide()
 	close_requested.emit()
+
+
+func show_station_page() -> void:
+	_set_active_page("stations")
+
+
+func show_facility_analytics_page() -> void:
+	if _facility_effect_system == null:
+		return
+	_set_active_page("facilities")
+	_refresh_facility_page()
 
 
 func get_station_row_count() -> int:
@@ -77,6 +139,46 @@ func get_status_text() -> String:
 	return _status_label.text if _status_label != null else ""
 
 
+func get_facility_row_count() -> int:
+	return _facility_row_nodes.size()
+
+
+func get_facility_row_status(business_level: int) -> String:
+	if not _facility_row_nodes.has(business_level):
+		return ""
+	return str(_facility_row_nodes[business_level].get("status", ""))
+
+
+func get_facility_row_effect_text(business_level: int) -> String:
+	if not _facility_row_nodes.has(business_level):
+		return ""
+	return str(_facility_row_nodes[business_level].get("effect_text", ""))
+
+
+func get_facility_summary_text() -> String:
+	return _facility_summary_label.text if _facility_summary_label != null else ""
+
+
+func get_facility_satisfaction_total_text() -> String:
+	return _facility_satisfaction_label.text if _facility_satisfaction_label != null else ""
+
+
+func get_facility_unlocked_count() -> int:
+	var count: int = 0
+	for row_value in _facility_row_nodes.values():
+		if str(row_value.get("status", "")) == "AKTIF":
+			count += 1
+	return count
+
+
+func is_facility_page_visible() -> bool:
+	return _facility_page != null and _facility_page.visible
+
+
+func refresh_facility_analytics() -> void:
+	_refresh_facility_page()
+
+
 func _build_interface() -> void:
 	var backdrop := ColorRect.new()
 	backdrop.name = "Backdrop"
@@ -86,20 +188,18 @@ func _build_interface() -> void:
 	add_child(backdrop)
 
 	var book := PanelContainer.new()
-	book.name = "StationBook"
+	book.name = "FacilityBook"
 	book.set_anchors_preset(Control.PRESET_CENTER)
-	book.offset_left = -330.0
-	book.offset_top = -270.0
-	book.offset_right = 330.0
-	book.offset_bottom = 270.0
+	book.offset_left = -390.0
+	book.offset_top = -310.0
+	book.offset_right = 390.0
+	book.offset_bottom = 310.0
 	book.add_theme_stylebox_override("panel", _make_stylebox(COLOR_WOOD, COLOR_GOLD, 4, 8))
 	add_child(book)
 
 	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 12)
-	margin.add_theme_constant_override("margin_right", 12)
-	margin.add_theme_constant_override("margin_top", 10)
-	margin.add_theme_constant_override("margin_bottom", 10)
+	for side in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
+		margin.add_theme_constant_override(side, 12)
 	book.add_child(margin)
 
 	var column := VBoxContainer.new()
@@ -111,9 +211,9 @@ func _build_interface() -> void:
 	var title_column := VBoxContainer.new()
 	title_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title_column)
-	title_column.add_child(_make_label("FASILITAS PRODUKSI", 18, COLOR_GOLD))
+	title_column.add_child(_make_label("PENGELOLAAN FASILITAS", 18, COLOR_GOLD))
 	title_column.add_child(_make_label(
-		"Beli fasilitas baru untuk memperluas kemampuan dapur.",
+		"Kelola stasiun produksi dan pantau kontribusi kompleks restoran.",
 		10,
 		COLOR_PAPER
 	))
@@ -125,12 +225,30 @@ func _build_interface() -> void:
 	separator.add_theme_color_override("separator", COLOR_GOLD)
 	column.add_child(separator)
 
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 8)
+	column.add_child(tabs)
+	_station_tab_button = _make_button("STASIUN PRODUKSI", Vector2(190, 36))
+	_station_tab_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_station_tab_button.pressed.connect(show_station_page)
+	tabs.add_child(_station_tab_button)
+	_facility_tab_button = _make_button("EKSPANSI & ANALITIK", Vector2(190, 36))
+	_facility_tab_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_facility_tab_button.pressed.connect(show_facility_analytics_page)
+	tabs.add_child(_facility_tab_button)
+
+	_station_page = VBoxContainer.new()
+	_station_page.name = "StationPage"
+	_station_page.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_station_page.add_theme_constant_override("separation", 8)
+	column.add_child(_station_page)
+
 	var balance_panel := PanelContainer.new()
 	balance_panel.add_theme_stylebox_override(
 		"panel",
 		_make_stylebox(COLOR_PAPER_DARK, COLOR_WOOD_LIGHT, 1, 4)
 	)
-	column.add_child(balance_panel)
+	_station_page.add_child(balance_panel)
 	var balance_margin := MarginContainer.new()
 	for side in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
 		balance_margin.add_theme_constant_override(side, 6)
@@ -138,31 +256,114 @@ func _build_interface() -> void:
 	_status_label = _make_label("Saldo dan akses bisnis akan ditampilkan di sini.", 10, COLOR_TEXT)
 	balance_margin.add_child(_status_label)
 
-	var scroll := ScrollContainer.new()
-	scroll.name = "StationScroll"
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.custom_minimum_size = Vector2(0, 360)
-	column.add_child(scroll)
+	var station_scroll := ScrollContainer.new()
+	station_scroll.name = "StationScroll"
+	station_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	station_scroll.custom_minimum_size = Vector2(0, 405)
+	_station_page.add_child(station_scroll)
 	_station_list = VBoxContainer.new()
 	_station_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_station_list.add_theme_constant_override("separation", 7)
-	scroll.add_child(_station_list)
+	station_scroll.add_child(_station_list)
 
-	var footer := _make_label(
-		"FASILITAS YANG DIBELI AKAN TERSIMPAN PADA PROGRES BISNIS.",
+	_station_page.add_child(_make_label(
+		"FASILITAS PRODUKSI YANG DIBELI AKAN TERSIMPAN PADA PROGRES BISNIS.",
 		8,
 		COLOR_GOLD,
 		HORIZONTAL_ALIGNMENT_CENTER
+	))
+
+	_facility_page = VBoxContainer.new()
+	_facility_page.name = "FacilityAnalyticsPage"
+	_facility_page.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_facility_page.add_theme_constant_override("separation", 7)
+	column.add_child(_facility_page)
+
+	_facility_summary_label = _make_label("Analitik fasilitas belum tersedia.", 11, COLOR_PAPER)
+	_facility_page.add_child(_facility_summary_label)
+
+	var metrics := HBoxContainer.new()
+	metrics.add_theme_constant_override("separation", 8)
+	_facility_page.add_child(metrics)
+	_facility_production_label = _make_metric_card(metrics, "BONUS PRODUKSI", "+0%")
+	_facility_satisfaction_label = _make_metric_card(metrics, "BONUS KEPUASAN", "+0 poin")
+
+	var next_panel := PanelContainer.new()
+	next_panel.add_theme_stylebox_override(
+		"panel",
+		_make_stylebox(COLOR_PAPER_DARK, COLOR_WOOD_LIGHT, 1, 4)
 	)
-	column.add_child(footer)
+	_facility_page.add_child(next_panel)
+	var next_margin := MarginContainer.new()
+	for side in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
+		next_margin.add_theme_constant_override(side, 7)
+	next_panel.add_child(next_margin)
+	_facility_next_label = _make_label("Fasilitas berikutnya akan ditampilkan di sini.", 10, COLOR_TEXT)
+	_facility_next_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	next_margin.add_child(_facility_next_label)
+
+	var facility_scroll := ScrollContainer.new()
+	facility_scroll.name = "FacilityScroll"
+	facility_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	facility_scroll.custom_minimum_size = Vector2(0, 300)
+	_facility_page.add_child(facility_scroll)
+	_facility_list = VBoxContainer.new()
+	_facility_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_facility_list.add_theme_constant_override("separation", 5)
+	facility_scroll.add_child(_facility_list)
+
+	_facility_page.add_child(_make_label(
+		"STATUS AKTIF DIBACA DARI CATATAN EKSPANSI YANG TERSIMPAN.",
+		8,
+		COLOR_GOLD,
+		HORIZONTAL_ALIGNMENT_CENTER
+	))
+
+	_set_active_page("stations")
+
+
+func _make_metric_card(parent: HBoxContainer, title_text: String, value_text: String) -> Label:
+	var panel := PanelContainer.new()
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.add_theme_stylebox_override("panel", _make_stylebox(COLOR_PAPER, COLOR_GOLD, 1, 4))
+	parent.add_child(panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 2)
+	panel.add_child(column)
+	column.add_child(_make_label(title_text, 8, COLOR_MUTED, HORIZONTAL_ALIGNMENT_CENTER))
+	var value_label := _make_label(value_text, 19, COLOR_GREEN, HORIZONTAL_ALIGNMENT_CENTER)
+	column.add_child(value_label)
+	return value_label
+
+
+func _set_active_page(page_id: String) -> void:
+	if _station_page != null:
+		_station_page.visible = page_id == "stations"
+	if _facility_page != null:
+		_facility_page.visible = page_id == "facilities"
+	if _station_tab_button != null:
+		_station_tab_button.modulate = Color.WHITE if page_id == "stations" else Color(0.78, 0.72, 0.62)
+	if _facility_tab_button != null:
+		_facility_tab_button.modulate = Color.WHITE if page_id == "facilities" else Color(0.78, 0.72, 0.62)
 
 
 func _refresh() -> void:
-	if not is_instance_valid(_unlock_system) or _station_list == null:
+	if _unlock_system != null and is_instance_valid(_unlock_system) and _station_list != null:
+		_refresh_station_page()
+	if _facility_effect_system != null and is_instance_valid(_facility_effect_system):
+		_refresh_facility_page()
+
+
+func _refresh_station_page() -> void:
+	if _station_list == null:
 		return
 	for child in _station_list.get_children():
 		child.queue_free()
 	_row_nodes.clear()
+
+	if not is_instance_valid(_unlock_system) or not _unlock_system.is_initialized():
+		_status_label.text = "Data stasiun produksi belum tersedia."
+		return
 
 	_status_label.text = "LEVEL BISNIS %d  |  SALDO %s" % [
 		GameState.get_warung_level(),
@@ -172,6 +373,167 @@ func _refresh() -> void:
 	for station_id in _unlock_system.get_station_ids():
 		var preview: Dictionary = _unlock_system.get_station_preview(station_id)
 		_station_list.add_child(_create_station_row(station_id, preview))
+
+
+func _refresh_facility_page() -> void:
+	if (
+		_facility_effect_system == null
+		or not is_instance_valid(_facility_effect_system)
+		or _facility_list == null
+	):
+		return
+
+	for child in _facility_list.get_children():
+		child.queue_free()
+	_facility_row_nodes.clear()
+
+	var current_level: int = _facility_effect_system.get_current_business_level()
+	var active_levels: Dictionary = {}
+	var chunks_value: Variant = _automatic_expansion_source.call(
+		"get_automatic_expansion_chunks"
+	) if is_instance_valid(_automatic_expansion_source) else []
+	if typeof(chunks_value) == TYPE_ARRAY:
+		for record_value in chunks_value:
+			if typeof(record_value) != TYPE_DICTIONARY:
+				continue
+			var record: Dictionary = record_value
+			var level_value: Variant = record.get("business_level", 0)
+			if typeof(level_value) == TYPE_INT:
+				var level_number: int = int(level_value)
+				if level_number >= FIRST_AUTOMATIC_FACILITY_LEVEL and level_number <= LAST_AUTOMATIC_FACILITY_LEVEL:
+					active_levels[level_number] = true
+
+	var active_count: int = active_levels.size()
+	_facility_summary_label.text = "LEVEL BISNIS %d  |  FASILITAS EKSPANSI AKTIF %d / %d" % [
+		current_level,
+		active_count,
+		TOTAL_AUTOMATIC_FACILITIES
+	]
+	_facility_production_label.text = "+%d%%" % _facility_effect_system.get_production_speed_bonus_percent()
+	_facility_satisfaction_label.text = "+%d poin" % _facility_effect_system.get_customer_satisfaction_bonus()
+
+	var next_level: int = current_level + 1
+	if next_level < FIRST_AUTOMATIC_FACILITY_LEVEL:
+		next_level = FIRST_AUTOMATIC_FACILITY_LEVEL
+	if current_level >= LAST_AUTOMATIC_FACILITY_LEVEL:
+		_facility_next_label.text = "PUNCAK PROGRES: Grand Culinary Estate telah tercapai. Semua fasilitas ekspansi tersedia."
+	else:
+		var next_blueprint: Dictionary = AutomaticRestaurantExpansionSystem.MILESTONE_BLUEPRINTS.get(
+			next_level,
+			{}
+		)
+		_facility_next_label.text = "FASILITAS BERIKUTNYA · LEVEL %d\n%s" % [
+			next_level,
+			str(next_blueprint.get("display_name", "Fasilitas restoran berikutnya"))
+		]
+
+	for business_level in range(FIRST_AUTOMATIC_FACILITY_LEVEL, LAST_AUTOMATIC_FACILITY_LEVEL + 1):
+		var blueprint: Dictionary = AutomaticRestaurantExpansionSystem.MILESTONE_BLUEPRINTS.get(
+			business_level,
+			{}
+		)
+		var display_name: String = str(blueprint.get("display_name", "Fasilitas restoran"))
+		var chunk_type: String = str(blueprint.get("chunk_type", ""))
+		var status: String = "AKTIF" if active_levels.has(business_level) else "TERKUNCI"
+		if business_level <= current_level and not active_levels.has(business_level):
+			status = "PERLU SINKRONISASI"
+		var effect: Dictionary = RestaurantFacilityEffectSystem.get_milestone_effect_for_level(
+			business_level
+		)
+		var production_percent: int = int(effect.get("production_bonus_percent", 0))
+		var satisfaction_points: int = int(effect.get("customer_satisfaction_bonus", 0))
+		var effect_text: String
+		if production_percent > 0 or satisfaction_points > 0:
+			effect_text = "Bonus produksi +%d%%  ·  Kepuasan +%d poin" % [
+			production_percent,
+			satisfaction_points
+		]
+		else:
+			effect_text = "Kontribusi: %s" % _get_facility_category_label(chunk_type)
+
+		_facility_list.add_child(_create_facility_row(
+			business_level,
+			display_name,
+			_get_facility_category_label(chunk_type),
+			status,
+			effect_text
+		))
+
+
+func _create_facility_row(
+	business_level: int,
+	display_name: String,
+	category_label: String,
+	status: String,
+	effect_text: String
+) -> Control:
+	var row_panel := PanelContainer.new()
+	row_panel.name = "Facility_Level_%02d" % business_level
+	var row_background: Color = COLOR_PAPER if status == "AKTIF" else COLOR_PAPER_DARK
+	row_panel.add_theme_stylebox_override(
+		"panel",
+		_make_stylebox(row_background, COLOR_GOLD if status == "AKTIF" else COLOR_WOOD_LIGHT, 1, 4)
+	)
+
+	var margin := MarginContainer.new()
+	for side in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
+		margin.add_theme_constant_override(side, 7)
+	row_panel.add_child(margin)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	margin.add_child(row)
+
+	var details := VBoxContainer.new()
+	details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	details.add_theme_constant_override("separation", 2)
+	row.add_child(details)
+	details.add_child(_make_label(
+		"LEVEL %02d · %s" % [business_level, display_name],
+		11,
+		COLOR_TEXT
+	))
+	details.add_child(_make_label("%s  |  %s" % [category_label, effect_text], 8, COLOR_MUTED))
+
+	var status_label := _make_label(
+		status,
+		8,
+		COLOR_GREEN if status == "AKTIF" else COLOR_RED,
+		HORIZONTAL_ALIGNMENT_CENTER
+	)
+	status_label.custom_minimum_size = Vector2(126, 0)
+	status_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(status_label)
+
+	_facility_row_nodes[business_level] = {
+		"panel": row_panel,
+		"status": status,
+		"effect_text": effect_text,
+		"category": category_label
+	}
+	return row_panel
+
+
+func _get_facility_category_label(chunk_type: String) -> String:
+	match chunk_type:
+		"kitchen":
+			return "DAPUR & PRODUKSI"
+		"warehouse":
+			return "LOGISTIK & PENYIMPANAN"
+		"regional_pavilion":
+			return "PAVILIUN KULINER"
+		"garden":
+			return "TAMAN & REKREASI"
+		"dining_area":
+			return "RUANG MAKAN & PELAYANAN"
+		"parking":
+			return "PARKIR & TRANSPORTASI"
+		"service_area":
+			return "LAYANAN OPERASIONAL"
+		"decorative_area":
+			return "AREA PUBLIK & IKONIK"
+		_:
+			return "FASILITAS RESTORAN"
 
 
 func _create_station_row(station_id: String, preview: Dictionary) -> Control:
@@ -266,6 +628,16 @@ func _on_purchase_rejected(_station_id: String, reason: String) -> void:
 func _on_runtime_state_changed(_value: int) -> void:
 	if visible:
 		_refresh()
+
+
+func _on_automatic_expansion_completed(
+	_business_level: int,
+	_chunk_coordinate: Vector2i,
+	_chunk_type: String,
+	_display_name: String
+) -> void:
+	if visible:
+		_refresh_facility_page()
 
 
 func _get_reason_label(preview: Dictionary) -> String:
