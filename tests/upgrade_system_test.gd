@@ -113,7 +113,7 @@ func _ready() -> void:
 	print("[PASS] Production speed improvement")
 
 	# Test 6: Upgrade cost scaling
-	assert(upgrade_system.get_next_cost() == 28750)
+	assert(upgrade_system.get_next_cost() == 27500)
 
 	print("[PASS] Upgrade cost scaling")
 
@@ -145,7 +145,7 @@ func _ready() -> void:
 
 	assert(second_purchase)
 	assert(upgrade_system.get_production_level() == 3)
-	assert(GameState.get_money() == 16250)
+	assert(GameState.get_money() == 17500)
 
 	assert(is_equal_approx(
 		cooking_system.get_configured_duration(), 2.5

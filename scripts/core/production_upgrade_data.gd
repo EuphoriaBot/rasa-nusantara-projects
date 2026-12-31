@@ -4,7 +4,7 @@ extends Resource
 
 @export var display_name: String = "Peralatan Produksi"
 @export var base_cost: int = 25000
-@export var cost_growth: float = 1.15
+@export var cost_growth: float = 1.10
 @export var speed_bonus_per_level: float = 0.10
 @export var max_level: int = 100
 
