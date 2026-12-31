@@ -76,6 +76,119 @@ static func estimate(
 	)
 
 
+# Estimate offline sales from the player's persisted menu, unlocked production
+# stations, hired automation staff, equipment upgrade, and business facilities.
+# This path is used by the full gameplay session. The legacy estimate() method
+# remains available for old callers and compatibility tests.
+static func estimate_from_gameplay(
+	saved_timestamp: Variant,
+	current_timestamp: Variant,
+	employee_system: EmployeeSystem,
+	product_menu_system: ProductMenuSystem,
+	station_manager: ProductionStationManager,
+	upgrade_system: UpgradeSystem,
+	business_level: int
+) -> Dictionary:
+	if (
+		not is_instance_valid(employee_system)
+		or not is_instance_valid(product_menu_system)
+		or not is_instance_valid(station_manager)
+		or not is_instance_valid(upgrade_system)
+	):
+		return _make_gameplay_result(ERR_UNCONFIGURED)
+	if (
+		not product_menu_system.is_initialized()
+		or not station_manager.is_initialized()
+	):
+		return _make_gameplay_result(ERR_UNCONFIGURED)
+
+	var duration: Dictionary = OfflineDurationValidator.calculate(
+		saved_timestamp,
+		current_timestamp
+	)
+	if duration["error"] != OK:
+		return _make_gameplay_result(int(duration["error"]), duration)
+
+	var automation_employee_count: int = 0
+	for employee_id in employee_system.get_hired_employee_ids():
+		if employee_system.is_auto_cooking_unlocked(employee_id):
+			automation_employee_count += 1
+
+	var active_products: Array[ProductData] = product_menu_system.get_orderable_products()
+	var unlocked_station_ids: Array[String] = station_manager.get_unlocked_station_ids()
+	var unlocked_lookup: Dictionary = {}
+	for station_id in unlocked_station_ids:
+		unlocked_lookup[station_id] = true
+	var eligible_products: Array[ProductData] = []
+	for product in active_products:
+		if product == null:
+			continue
+		if unlocked_lookup.has(product.production_station_id):
+			eligible_products.append(product)
+
+	var equipment_multiplier: float = upgrade_system.get_speed_multiplier()
+	var facility_snapshot: Dictionary = RestaurantFacilityEffectSystem.calculate_effects_for_level(
+		business_level
+	)
+	if facility_snapshot.is_empty():
+		return _make_gameplay_result(ERR_INVALID_PARAMETER, duration)
+	var facility_multiplier: float = float(
+		facility_snapshot.get("production_speed_multiplier", 1.0)
+	)
+	var combined_multiplier: float = equipment_multiplier * facility_multiplier
+	if not is_finite(combined_multiplier) or combined_multiplier <= 0.0:
+		return _make_gameplay_result(ERR_INVALID_DATA, duration)
+
+	var calculation: Dictionary = OfflineEarningsCalculator.calculate_for_active_products(
+		int(duration["capped_seconds"]),
+		eligible_products,
+		automation_employee_count,
+		combined_multiplier,
+		CustomerSystem.ARRIVAL_INTERVAL
+	)
+	return _make_gameplay_result(
+		int(calculation.get("error", ERR_INVALID_DATA)),
+		duration,
+		calculation,
+		automation_employee_count,
+		eligible_products.size(),
+		combined_multiplier
+	)
+
+
+static func _make_gameplay_result(
+	error: int,
+	duration: Dictionary = {},
+	calculation: Dictionary = {},
+	automation_employee_count: int = 0,
+	active_product_count: int = 0,
+	production_speed_multiplier: float = 1.0
+) -> Dictionary:
+	return {
+		"error": error,
+		"duration_status": duration.get("status", "invalid"),
+		"elapsed_seconds": int(duration.get("elapsed_seconds", 0)),
+		"capped_seconds": int(duration.get("capped_seconds", 0)),
+		"was_capped": bool(duration.get("was_capped", false)),
+		"clock_rollback": bool(duration.get("clock_rollback", false)),
+		"has_automation": automation_employee_count > 0,
+		"automation_employee_count": automation_employee_count,
+		"active_product_count": int(calculation.get("active_product_count", active_product_count)),
+		"active_station_count": int(calculation.get("active_station_count", 0)),
+		"staffed_station_count": int(calculation.get("staffed_station_count", 0)),
+		"staffing_ratio": float(calculation.get("staffing_ratio", 0.0)),
+		"production_speed_multiplier": production_speed_multiplier,
+		"effective_interval": float(calculation.get("effective_interval", 0.0)),
+		"completed_orders": int(calculation.get("completed_orders", 0)),
+		"gross_revenue": int(calculation.get("gross_revenue", 0)),
+		"ingredient_cost": int(calculation.get("ingredient_cost", 0)),
+		"net_profit": int(calculation.get("net_profit", 0)),
+		"earnings": int(calculation.get("earnings", 0)),
+		"product_breakdown": calculation.get("product_breakdown", []).duplicate(true),
+		"accounting_mode": "offline_sales"
+	}
+
+
 # Standard offline estimate result.
 static func _make_result(
 	error: Error,

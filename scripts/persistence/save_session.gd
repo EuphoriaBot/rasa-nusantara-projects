@@ -847,15 +847,30 @@ func _stage_offline_reward(
 	if baseline < 0:
 		return _report_save_error(ERR_INVALID_DATA)
 
-	# Estimate using restored gameplay configuration.
-	var estimate: Dictionary = (
-		OfflineEarningsSystem.estimate(
+	# Use the restored menu, unlocked stations, employee roster, equipment
+	# upgrade, and business-level facility bonuses when the full gameplay
+	# dependencies are available. Legacy/test callers without those systems
+	# continue through the conservative fixed-product calculator.
+	var estimate: Dictionary
+	if _product_menu_system != null and _production_station_manager != null:
+		var business_data: Dictionary = _base_snapshot.get("business", {})
+		var saved_business_level: int = int(business_data.get("level", 1))
+		estimate = OfflineEarningsSystem.estimate_from_gameplay(
+			baseline,
+			current_timestamp,
+			_employee_system,
+			_product_menu_system,
+			_production_station_manager,
+			_upgrade_system,
+			saved_business_level
+		)
+	else:
+		estimate = OfflineEarningsSystem.estimate(
 			baseline,
 			current_timestamp,
 			_employee_system,
 			cooking_system
 		)
-	)
 
 	if estimate["error"] != OK:
 		return _report_save_error(
@@ -885,7 +900,19 @@ func _stage_offline_reward(
 		return _report_save_error(save_error)
 
 	if has_pending_offline_reward():
-		print("[OFFLINE] Pending reward saved.")
+		var pending_reward: Dictionary = get_pending_offline_reward()
+		if str(pending_reward.get("accounting_mode", "")) == "offline_sales":
+			print(
+				"[OFFLINE] Sales simulation staged | Orders ",
+				pending_reward.get("completed_orders", 0),
+				" | Gross Rp ", pending_reward.get("gross_revenue", 0),
+				" | Ingredients Rp ", pending_reward.get("ingredient_cost", 0),
+				" | Net Rp ", pending_reward.get("net_profit", 0),
+				" | Staff ", pending_reward.get("automation_employee_count", 0),
+				" | Active menu ", pending_reward.get("active_product_count", 0)
+			)
+		else:
+			print("[OFFLINE] Legacy pending reward saved.")
 
 	return OK
 

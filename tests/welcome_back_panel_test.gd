@@ -5,6 +5,8 @@ var _claim_requests: int = 0
 var _manual_mode: bool = false
 var _demo_fail_next: bool = true
 
+const ES_TEH_PRODUCT: ProductData = preload("res://data/products/es_teh.tres")
+
 @onready var _panel: WelcomeBackPanel = (
 	$WelcomeBackPanel
 )
@@ -24,6 +26,12 @@ var _demo_fail_next: bool = true
 @onready var _earnings_label: Label = (
 	_panel.get_node("%EarningsLabel")
 )
+@onready var _net_caption_label: Label = _panel.get_node("%NetCaptionLabel")
+@onready var _sales_details: VBoxContainer = _panel.get_node("%SalesDetails")
+@onready var _gross_revenue_label: Label = _panel.get_node("%GrossRevenueLabel")
+@onready var _ingredient_cost_label: Label = _panel.get_node("%IngredientCostLabel")
+@onready var _operations_label: Label = _panel.get_node("%OperationsLabel")
+@onready var _speed_label: Label = _panel.get_node("%SpeedLabel")
 
 @onready var _cap_label: Label = (
 	_panel.get_node("%CapLabel")
@@ -95,6 +103,8 @@ func _ready() -> void:
 	assert(
 		_earnings_label.text == "Rp 600.000"
 	)
+	assert(_net_caption_label.text == "Pendapatan offline")
+	assert(not _sales_details.visible)
 
 	assert(
 		_orders_label.text == "Pesanan terjual: 120"
@@ -194,7 +204,34 @@ func _ready() -> void:
 
 	print("[PASS] Maximum duration information")
 
-	# Test 12: Economy isolation.
+	# Test 12: New offline sales show gross, ingredients, net, and staffing details.
+	var menu: Array[ProductData] = [ES_TEH_PRODUCT]
+	var sales_estimate: Dictionary = OfflineEarningsCalculator.calculate_for_active_products(
+		7200, menu, 1, 1.0, CustomerSystem.ARRIVAL_INTERVAL
+	)
+	sales_estimate["error"] = OK
+	sales_estimate["elapsed_seconds"] = 7200
+	sales_estimate["accounting_mode"] = OfflineRewardPersistence.ACCOUNTING_MODE_OFFLINE_SALES
+	assert(sales_estimate["gross_revenue"] == 600000)
+	assert(sales_estimate["ingredient_cost"] == 240000)
+	assert(sales_estimate["net_profit"] == 360000)
+	opened = _panel.show_reward(sales_estimate)
+	assert(opened)
+	assert(_sales_details.visible)
+	assert(_net_caption_label.text == "Laba bersih offline")
+	assert(_earnings_label.text == "Rp 360.000")
+	assert(_orders_label.text == "Pesanan tersimulasikan: 120")
+	assert(_gross_revenue_label.text == "Pendapatan kotor: Rp 600.000")
+	assert(_ingredient_cost_label.text == "Biaya bahan baku: Rp 240.000")
+	assert(_operations_label.text == "Operasional: 1 pegawai otomatis • 1/1 stasiun • 1 menu aktif")
+	assert(_speed_label.text == "Kecepatan produksi: 1,00×")
+	_button.pressed.emit()
+	_panel.complete_claim()
+	assert(not _panel.visible)
+
+	print("[PASS] Offline sales accounting details display")
+
+	# Test 13: Economy isolation.
 	assert(GameState.get_money() == money_before)
 
 	assert(

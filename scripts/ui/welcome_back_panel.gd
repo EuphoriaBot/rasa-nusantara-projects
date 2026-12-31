@@ -14,6 +14,12 @@ var _appearance_tween: Tween
 @onready var _duration_label: Label = %DurationLabel
 @onready var _orders_label: Label = %OrdersLabel
 @onready var _earnings_label: Label = %EarningsLabel
+@onready var _net_caption_label: Label = %NetCaptionLabel
+@onready var _sales_details: VBoxContainer = %SalesDetails
+@onready var _gross_revenue_label: Label = %GrossRevenueLabel
+@onready var _ingredient_cost_label: Label = %IngredientCostLabel
+@onready var _operations_label: Label = %OperationsLabel
+@onready var _speed_label: Label = %SpeedLabel
 @onready var _cap_label: Label = %CapLabel
 @onready var _status_label: Label = %StatusLabel
 @onready var _claim_button: Button = %ClaimButton
@@ -42,6 +48,11 @@ func show_reward(estimate: Dictionary) -> bool:
 	var orders: int = estimate["completed_orders"]
 	var elapsed: int = estimate["elapsed_seconds"]
 	var capped: int = estimate["capped_seconds"]
+	var accounting_mode: String = str(estimate.get(
+		"accounting_mode",
+		OfflineRewardPersistence.ACCOUNTING_MODE_LEGACY
+	))
+	var is_offline_sales: bool = accounting_mode == OfflineRewardPersistence.ACCOUNTING_MODE_OFFLINE_SALES
 
 	_is_claiming = false
 
@@ -50,17 +61,32 @@ func show_reward(estimate: Dictionary) -> bool:
 	)
 
 	_orders_label.text = (
-		"Pesanan terjual: " + _format_number(orders)
+		("Pesanan tersimulasikan: " if is_offline_sales else "Pesanan terjual: ")
+		+ _format_number(orders)
 	)
 
-	_earnings_label.text = (
-		"Rp " + _format_number(earnings)
-	)
+	_net_caption_label.text = "Laba bersih offline" if is_offline_sales else "Pendapatan offline"
+	_earnings_label.text = "Rp " + _format_number(earnings)
+	_sales_details.visible = is_offline_sales
+	if is_offline_sales:
+		_gross_revenue_label.text = "Pendapatan kotor: Rp " + _format_number(int(estimate["gross_revenue"]))
+		_ingredient_cost_label.text = "Biaya bahan baku: Rp " + _format_number(int(estimate["ingredient_cost"]))
+		_operations_label.text = (
+			"Operasional: %d pegawai otomatis • %d/%d stasiun • %d menu aktif"
+			% [
+				int(estimate["automation_employee_count"]),
+				int(estimate["staffed_station_count"]),
+				int(estimate["active_station_count"]),
+				int(estimate["active_product_count"])
+			]
+		)
+		var multiplier_text: String = "%.2f" % float(estimate["production_speed_multiplier"])
+		_speed_label.text = "Kecepatan produksi: " + multiplier_text.replace(".", ",") + "×"
 
 	_cap_label.visible = elapsed > capped
 
 	_cap_label.text = (
-		"Pendapatan dihitung maksimal "
+		("Simulasi dihitung maksimal " if is_offline_sales else "Pendapatan dihitung maksimal ")
 		+ _format_duration(capped)
 	)
 
@@ -151,13 +177,48 @@ func _is_valid_estimate(
 	var elapsed: int = estimate["elapsed_seconds"]
 	var capped: int = estimate["capped_seconds"]
 
-	return (
+	if not (
 		earnings > 0
 		and earnings <= OfflineRewardClaim.MAX_SAFE_INTEGER
 		and orders > 0
 		and capped > 0
 		and elapsed >= capped
 		and capped <= OfflineEarningsCalculator.MAX_OFFLINE_SECONDS
+	):
+		return false
+
+	var accounting_mode: String = str(
+		estimate.get("accounting_mode", OfflineRewardPersistence.ACCOUNTING_MODE_LEGACY)
+	)
+	if accounting_mode == OfflineRewardPersistence.ACCOUNTING_MODE_LEGACY:
+		return true
+	if accounting_mode != OfflineRewardPersistence.ACCOUNTING_MODE_OFFLINE_SALES:
+		return false
+
+	for key in [
+		"gross_revenue", "ingredient_cost", "net_profit",
+		"automation_employee_count", "active_product_count",
+		"active_station_count", "staffed_station_count"
+	]:
+		if typeof(estimate.get(key)) != TYPE_INT:
+			return false
+	var gross: int = int(estimate["gross_revenue"])
+	var ingredients: int = int(estimate["ingredient_cost"])
+	var net: int = int(estimate["net_profit"])
+	var staff: int = int(estimate["automation_employee_count"])
+	var products: int = int(estimate["active_product_count"])
+	var stations: int = int(estimate["active_station_count"])
+	var staffed: int = int(estimate["staffed_station_count"])
+	var multiplier_value: Variant = estimate.get("production_speed_multiplier")
+	if typeof(multiplier_value) not in [TYPE_INT, TYPE_FLOAT]:
+		return false
+	var multiplier: float = float(multiplier_value)
+	return (
+		gross > 0 and ingredients >= 0 and gross - ingredients == net
+		and net == earnings and staff > 0 and products > 0
+		and stations > 0 and staffed > 0 and staffed <= stations
+		and is_finite(multiplier) and multiplier > 0.0
+		and typeof(estimate.get("product_breakdown")) == TYPE_ARRAY
 	)
 
 
