@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://pscfo1golj7t"
+
+[deps]
+
+files=["res://docs/economy/station_economy_summary_v26_4.product.translation", "res://docs/economy/station_economy_summary_v26_4.mean.translation", "res://docs/economy/station_economy_summary_v26_4.mean.translation", "res://docs/economy/station_economy_summary_v26_4.mean.translation", "res://docs/economy/station_economy_summary_v26_4.mean.translation", "res://docs/economy/station_economy_summary_v26_4.total.translation"]
+
+source_file="res://docs/economy/station_economy_summary_v26_4.csv"
+dest_files=["res://docs/economy/station_economy_summary_v26_4.product.translation", "res://docs/economy/station_economy_summary_v26_4.mean.translation", "res://docs/economy/station_economy_summary_v26_4.mean.translation", "res://docs/economy/station_economy_summary_v26_4.mean.translation", "res://docs/economy/station_economy_summary_v26_4.mean.translation", "res://docs/economy/station_economy_summary_v26_4.total.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

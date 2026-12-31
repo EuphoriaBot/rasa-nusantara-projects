@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://ck61kvx18wxtl"
+
+[deps]
+
+files=["res://docs/economy/production_upgrade_risk_v26_4.speed.translation", "res://docs/economy/production_upgrade_risk_v26_4.cumulative.translation", "res://docs/economy/production_upgrade_risk_v26_4.next.translation", "res://docs/economy/production_upgrade_risk_v26_4.relative.translation", "res://docs/economy/production_upgrade_risk_v26_4.cumulative.translation", "res://docs/economy/production_upgrade_risk_v26_4.speed.translation", "res://docs/economy/production_upgrade_risk_v26_4.next.translation"]
+
+source_file="res://docs/economy/production_upgrade_risk_v26_4.csv"
+dest_files=["res://docs/economy/production_upgrade_risk_v26_4.speed.translation", "res://docs/economy/production_upgrade_risk_v26_4.cumulative.translation", "res://docs/economy/production_upgrade_risk_v26_4.next.translation", "res://docs/economy/production_upgrade_risk_v26_4.relative.translation", "res://docs/economy/production_upgrade_risk_v26_4.cumulative.translation", "res://docs/economy/production_upgrade_risk_v26_4.speed.translation", "res://docs/economy/production_upgrade_risk_v26_4.next.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

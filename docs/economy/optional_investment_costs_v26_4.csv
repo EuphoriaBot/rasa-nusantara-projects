@@ -1,0 +1,7 @@
+investment,cost_idr,classification
+All business upgrades Level 2-50,743705000,Core progression
+All optional product unlocks (59),25605000,Optional; assumes every catalog product is purchased
+All non-starting production stations,825000,Optional/feature access
+Hire all 8 employees,405000,One-time hiring costs; no recurring wages in current data
+Production equipment cumulative spend to Level 50,156885136,Optional; not required by business level
+Production equipment cumulative spend to Level 100,170190188505,Optional; extreme long-run upgrade curve

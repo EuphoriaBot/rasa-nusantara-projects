@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://cirdf2wufdx4s"
+
+[deps]
+
+files=["res://docs/economy/offline_reward_scenarios_v26_4.assumed.translation", "res://docs/economy/offline_reward_scenarios_v26_4.orders.translation", "res://docs/economy/offline_reward_scenarios_v26_4.gross.translation", "res://docs/economy/offline_reward_scenarios_v26_4.ingredient.translation", "res://docs/economy/offline_reward_scenarios_v26_4.contribution.translation"]
+
+source_file="res://docs/economy/offline_reward_scenarios_v26_4.csv"
+dest_files=["res://docs/economy/offline_reward_scenarios_v26_4.assumed.translation", "res://docs/economy/offline_reward_scenarios_v26_4.orders.translation", "res://docs/economy/offline_reward_scenarios_v26_4.gross.translation", "res://docs/economy/offline_reward_scenarios_v26_4.ingredient.translation", "res://docs/economy/offline_reward_scenarios_v26_4.contribution.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

@@ -1,0 +1,7 @@
+cost_growth_factor,speed_bonus_per_level_unchanged,cumulative_cost_to_equipment_level_50_idr,cumulative_cost_to_equipment_level_100_idr,next_cost_from_level_50_to_51_idr,next_cost_from_level_99_to_100_idr,status
+1.15,0.1,156885136,170190188505,23557770,22198741979,sensitivity_only_not_applied
+1.12,0.1,53549514,15535927407,6450942,1664585972,sensitivity_only_not_applied
+1.1,0.1,26429741,3131707346,2667974,284723395,sensitivity_only_not_applied
+1.08,0.1,13258569,636192491,1085685,47148518,sensitivity_only_not_applied
+1.06,0.1,6823960,132956795,434438,7549441,sensitivity_only_not_applied
+1.05,0.1,4960665,62119647,273033,2981888,sensitivity_only_not_applied

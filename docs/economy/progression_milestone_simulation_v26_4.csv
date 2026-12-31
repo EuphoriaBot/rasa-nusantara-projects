@@ -1,0 +1,19 @@
+level,business_name,scenario,cumulative_business_upgrade_spend_idr,required_lifetime_earnings_idr,hours_cash_gate,hours_lifetime_gate,hours_to_milestone
+1,Gerobak Dorong,Starter Es Teh 20 orders/min,0,0,0.0,0.0,0.0
+1,Gerobak Dorong,Catalog mean 10 orders/min,0,0,0.0,0.0,0.0
+1,Gerobak Dorong,Catalog mean 20 orders/min,0,0,0.0,0.0,0.0
+10,Restoran Nusantara,Starter Es Teh 20 orders/min,10705000,12500000,2.97,2.08,2.97
+10,Restoran Nusantara,Catalog mean 10 orders/min,10705000,12500000,1.37,0.96,1.37
+10,Restoran Nusantara,Catalog mean 20 orders/min,10705000,12500000,0.69,0.48,0.69
+20,Restoran Nusantara,Starter Es Teh 20 orders/min,96455000,37500000,26.79,6.25,26.79
+20,Restoran Nusantara,Catalog mean 10 orders/min,96455000,37500000,12.39,2.89,12.39
+20,Restoran Nusantara,Catalog mean 20 orders/min,96455000,37500000,6.19,1.44,6.19
+30,Restoran Nusantara,Starter Es Teh 20 orders/min,247205000,62500000,68.67,10.42,68.67
+30,Restoran Nusantara,Catalog mean 10 orders/min,247205000,62500000,31.74,4.82,31.74
+30,Restoran Nusantara,Catalog mean 20 orders/min,247205000,62500000,15.87,2.41,15.87
+40,Restoran Nusantara,Starter Es Teh 20 orders/min,462955000,87500000,128.6,14.58,128.6
+40,Restoran Nusantara,Catalog mean 10 orders/min,462955000,87500000,59.44,6.74,59.44
+40,Restoran Nusantara,Catalog mean 20 orders/min,462955000,87500000,29.72,3.37,29.72
+50,Restoran Nusantara,Starter Es Teh 20 orders/min,743705000,112500000,206.58,18.75,206.58
+50,Restoran Nusantara,Catalog mean 10 orders/min,743705000,112500000,95.49,8.67,95.49
+50,Restoran Nusantara,Catalog mean 20 orders/min,743705000,112500000,47.75,4.33,47.75

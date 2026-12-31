@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://bdtwoksa32y15"
+
+[deps]
+
+files=["res://docs/economy/progression_milestone_simulation_v26_4.business.translation", "res://docs/economy/progression_milestone_simulation_v26_4.scenario.translation", "res://docs/economy/progression_milestone_simulation_v26_4.cumulative.translation", "res://docs/economy/progression_milestone_simulation_v26_4.required.translation", "res://docs/economy/progression_milestone_simulation_v26_4.hours.translation", "res://docs/economy/progression_milestone_simulation_v26_4.hours.translation", "res://docs/economy/progression_milestone_simulation_v26_4.hours.translation"]
+
+source_file="res://docs/economy/progression_milestone_simulation_v26_4.csv"
+dest_files=["res://docs/economy/progression_milestone_simulation_v26_4.business.translation", "res://docs/economy/progression_milestone_simulation_v26_4.scenario.translation", "res://docs/economy/progression_milestone_simulation_v26_4.cumulative.translation", "res://docs/economy/progression_milestone_simulation_v26_4.required.translation", "res://docs/economy/progression_milestone_simulation_v26_4.hours.translation", "res://docs/economy/progression_milestone_simulation_v26_4.hours.translation", "res://docs/economy/progression_milestone_simulation_v26_4.hours.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

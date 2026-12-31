@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://dd0iwccra2ksc"
+
+[deps]
+
+files=["res://docs/economy/economy_rate_scenarios_v26_4.assumed.translation", "res://docs/economy/economy_rate_scenarios_v26_4.average.translation", "res://docs/economy/economy_rate_scenarios_v26_4.ingredient.translation", "res://docs/economy/economy_rate_scenarios_v26_4.gross.translation", "res://docs/economy/economy_rate_scenarios_v26_4.ingredient.translation", "res://docs/economy/economy_rate_scenarios_v26_4.contribution.translation", "res://docs/economy/economy_rate_scenarios_v26_4.hours.translation", "res://docs/economy/economy_rate_scenarios_v26_4.hours.translation", "res://docs/economy/economy_rate_scenarios_v26_4.dominant.translation"]
+
+source_file="res://docs/economy/economy_rate_scenarios_v26_4.csv"
+dest_files=["res://docs/economy/economy_rate_scenarios_v26_4.assumed.translation", "res://docs/economy/economy_rate_scenarios_v26_4.average.translation", "res://docs/economy/economy_rate_scenarios_v26_4.ingredient.translation", "res://docs/economy/economy_rate_scenarios_v26_4.gross.translation", "res://docs/economy/economy_rate_scenarios_v26_4.ingredient.translation", "res://docs/economy/economy_rate_scenarios_v26_4.contribution.translation", "res://docs/economy/economy_rate_scenarios_v26_4.hours.translation", "res://docs/economy/economy_rate_scenarios_v26_4.hours.translation", "res://docs/economy/economy_rate_scenarios_v26_4.dominant.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

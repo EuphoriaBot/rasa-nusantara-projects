@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://bp00kbmn75ik"]
+
+[ext_resource type="Script" uid="uid://bukkfcjpdio7w" path="res://tests/economy_balance_simulation_test.gd" id="1"]
+
+[node name="EconomyBalanceSimulationTest" type="Node" unique_id=761858057]
+script = ExtResource("1")

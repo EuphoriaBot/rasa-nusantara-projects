@@ -1,0 +1,4 @@
+scenario,assumed_average_sale_price_idr,orders_at_8h_cap,gross_revenue_idr,ingredient_cost_40pct_idr,contribution_after_ingredients_idr
+Starting Es Teh,5000,480,2400000,960000,1440000
+Catalog mean,21633,480,10384000,4153600,6230400
+Current observed example average,18667,480,8960000,3584000,5376000

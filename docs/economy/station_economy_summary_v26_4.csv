@@ -1,0 +1,6 @@
+production_station_id,product_count,mean_sale_price_idr,mean_cooking_seconds,mean_contribution_per_order_idr,mean_contribution_per_base_second_idr,total_unlock_cost_idr
+boiling_pot,24,24291.67,9.17,14575.0,1590.99,12800000
+drink_counter,9,11111.11,4.89,6666.67,1342.22,1155000
+fryer,9,17222.22,6.33,10333.33,1630.6,2525000
+grill,2,28500.0,10.0,17100.0,1737.5,1380000
+stove,16,25187.5,9.0,15112.5,1689.6,7745000

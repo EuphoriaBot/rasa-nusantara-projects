@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://8uj6g3vsb2xb"
+
+[deps]
+
+files=["res://docs/economy/production_upgrade_growth_sensitivity_v26_4.speed.translation", "res://docs/economy/production_upgrade_growth_sensitivity_v26_4.cumulative.translation", "res://docs/economy/production_upgrade_growth_sensitivity_v26_4.cumulative.translation", "res://docs/economy/production_upgrade_growth_sensitivity_v26_4.next.translation", "res://docs/economy/production_upgrade_growth_sensitivity_v26_4.next.translation", "res://docs/economy/production_upgrade_growth_sensitivity_v26_4.status.translation"]
+
+source_file="res://docs/economy/production_upgrade_growth_sensitivity_v26_4.csv"
+dest_files=["res://docs/economy/production_upgrade_growth_sensitivity_v26_4.speed.translation", "res://docs/economy/production_upgrade_growth_sensitivity_v26_4.cumulative.translation", "res://docs/economy/production_upgrade_growth_sensitivity_v26_4.cumulative.translation", "res://docs/economy/production_upgrade_growth_sensitivity_v26_4.next.translation", "res://docs/economy/production_upgrade_growth_sensitivity_v26_4.next.translation", "res://docs/economy/production_upgrade_growth_sensitivity_v26_4.status.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

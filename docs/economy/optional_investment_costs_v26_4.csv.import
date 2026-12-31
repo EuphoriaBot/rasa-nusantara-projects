@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://bpn0id1s44n6c"
+
+[deps]
+
+files=["res://docs/economy/optional_investment_costs_v26_4.cost.translation", "res://docs/economy/optional_investment_costs_v26_4.classification.translation"]
+
+source_file="res://docs/economy/optional_investment_costs_v26_4.csv"
+dest_files=["res://docs/economy/optional_investment_costs_v26_4.cost.translation", "res://docs/economy/optional_investment_costs_v26_4.classification.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true
