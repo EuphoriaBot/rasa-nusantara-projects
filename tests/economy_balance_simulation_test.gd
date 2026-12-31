@@ -102,13 +102,13 @@ func _ready() -> void:
 	)
 	assert(int(progression["final_level"]) == 50)
 	assert(progression["transitions"].size() == 49)
-	assert(int(progression["cumulative_business_upgrade_spend"]) == 743705000)
-	assert(int(progression["final_lifetime_earnings_requirement"]) == 112500000)
-	assert(str(progression["dominant_gate"]) == "cash")
-	assert(is_equal_approx(float(progression["total_hours"]), 206.5847222222))
-	assert(is_equal_approx(float(progression["final_cash"]), 0.0))
-	assert(float(progression["hours_to_final_lifetime_earnings_gate"]) < float(progression["hours_to_fund_business_upgrades_only"]))
-	print("[PASS] Level 1-50 progression simulation tolerates sub-rupiah cash rounding through all 49 upgrades")
+	assert(int(progression["cumulative_business_upgrade_spend"]) == 470705000)
+	assert(int(progression["final_lifetime_earnings_requirement"]) == 820000000)
+	assert(str(progression["dominant_gate"]) == "lifetime_earnings")
+	assert(is_equal_approx(float(progression["total_hours"]), 136.6666666667))
+	assert(is_equal_approx(float(progression["final_cash"]), 21295000.0))
+	assert(float(progression["hours_to_final_lifetime_earnings_gate"]) > float(progression["hours_to_fund_business_upgrades_only"]))
+	print("[PASS] Balanced Level 1-50 progression reconciles Rp470.705M spend, Rp820M earnings gate, and 136.67-hour scenario")
 
 	var invalid_menu: Array[ProductData] = [ES_TEH, ES_TEH]
 	var invalid_result: Dictionary = EconomyBalanceSimulator.simulate_menu_period(

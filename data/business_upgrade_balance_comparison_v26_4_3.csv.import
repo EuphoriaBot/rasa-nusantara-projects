@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://c8afa3ord3cg5"
+
+[deps]
+
+files=["res://data/business_upgrade_balance_comparison_v26_4_3.old.translation", "res://data/business_upgrade_balance_comparison_v26_4_3.new.translation", "res://data/business_upgrade_balance_comparison_v26_4_3.old.translation", "res://data/business_upgrade_balance_comparison_v26_4_3.new.translation", "res://data/business_upgrade_balance_comparison_v26_4_3.new.translation"]
+
+source_file="res://data/business_upgrade_balance_comparison_v26_4_3.csv"
+dest_files=["res://data/business_upgrade_balance_comparison_v26_4_3.old.translation", "res://data/business_upgrade_balance_comparison_v26_4_3.new.translation", "res://data/business_upgrade_balance_comparison_v26_4_3.old.translation", "res://data/business_upgrade_balance_comparison_v26_4_3.new.translation", "res://data/business_upgrade_balance_comparison_v26_4_3.new.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

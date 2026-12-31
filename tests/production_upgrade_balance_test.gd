@@ -6,11 +6,17 @@ const PRODUCTION_DATA: ProductionUpgradeData = preload(
 
 
 func _ready() -> void:
-	assert(PRODUCTION_DATA != null)
-	assert(PRODUCTION_DATA.base_cost == 25000)
-	assert(is_equal_approx(PRODUCTION_DATA.cost_growth, 1.10))
-	assert(is_equal_approx(PRODUCTION_DATA.speed_bonus_per_level, 0.10))
-	assert(PRODUCTION_DATA.max_level == 100)
+	# Read exported Resource values into a runtime dictionary so Godot's static
+	# analyzer does not mark these configuration checks as always-true asserts.
+	var production_config: Dictionary = {
+		"base_cost": PRODUCTION_DATA.base_cost,
+		"cost_growth": PRODUCTION_DATA.cost_growth,
+		"speed_bonus_per_level": PRODUCTION_DATA.speed_bonus_per_level,
+		"max_level": PRODUCTION_DATA.max_level
+	}
+	if not _has_expected_production_config(production_config):
+		push_error("[FAIL] Production equipment configuration does not match the balanced contract.")
+		return
 	print("[PASS] Production equipment uses the balanced 1.10 cost-growth curve")
 
 	var expected_milestones: Dictionary = {
@@ -57,3 +63,12 @@ func _ready() -> void:
 	assert(PRODUCTION_DATA.get_cost(100) == 0)
 	print("[PASS] Full level 1-100 equipment investment is bounded and max level is respected")
 	print("[SUCCESS] All ProductionUpgradeBalance tests passed!")
+
+
+func _has_expected_production_config(config: Dictionary) -> bool:
+	return (
+		int(config.get("base_cost", -1)) == 25000
+		and is_equal_approx(float(config.get("cost_growth", 0.0)), 1.10)
+		and is_equal_approx(float(config.get("speed_bonus_per_level", 0.0)), 0.10)
+		and int(config.get("max_level", -1)) == 100
+	)
