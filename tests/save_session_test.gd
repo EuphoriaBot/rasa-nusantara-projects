@@ -118,6 +118,9 @@ func _ready() -> void:
 	progression["employees"]["hired_ids"] = [
 		employee_id
 	]
+	progression["employees"]["employee_progress"] = {
+		employee_id: {"total_experience": 0}
+	}
 
 	restored = _upgrade.restore_upgrade_progress(
 		progression
@@ -387,6 +390,9 @@ func _ready() -> void:
 	invalid["employees"]["hired_ids"] = [
 		"unknown_employee"
 	]
+	invalid["employees"]["employee_progress"] = {
+		"unknown_employee": {"total_experience": 0}
+	}
 
 	error = SaveManager.save_game(
 		invalid,

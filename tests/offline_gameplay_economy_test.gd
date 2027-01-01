@@ -105,6 +105,9 @@ func _ready() -> void:
 	assert(mixed["error"] == OK)
 	assert(mixed["completed_orders"] == 40)
 	assert(mixed["product_breakdown"].size() == 2)
+	for item in mixed["product_breakdown"]:
+		assert(item.has("production_station_id"))
+		assert(str(item["production_station_id"]) in SaveData.PRODUCTION_STATION_UPGRADE_IDS)
 	var breakdown_orders: int = 0
 	var breakdown_gross: int = 0
 	var breakdown_cost: int = 0
@@ -165,6 +168,7 @@ func _ready() -> void:
 	assert(persisted["pending"]["ingredient_cost"] == 120000)
 	assert(persisted["pending"]["net_profit"] == 180000)
 	for item in persisted["pending"]["product_breakdown"]:
+		assert(item.has("production_station_id"))
 		for field in ["completed_orders", "sale_price", "ingredient_cost_per_order", "gross_revenue", "ingredient_cost", "net_profit"]:
 			assert(typeof(item[field]) == TYPE_INT)
 	print("[PASS] Offline sales breakdown normalizes JSON integers before claim validation")

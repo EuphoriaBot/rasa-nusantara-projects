@@ -987,6 +987,16 @@ func _execute_offline_claim() -> Error:
 	if prepared["error"] != OK:
 		return prepared["error"]
 
+	# Employee offline experience is part of the exact same candidate snapshot
+	# as the cash reward. Failed claims therefore cannot award XP independently.
+	var employee_snapshot: Dictionary = _employee_system.apply_offline_experience_to_snapshot(
+		prepared["snapshot"],
+		prepared["estimate"]
+	)
+	if employee_snapshot.is_empty():
+		return ERR_INVALID_DATA
+	prepared["snapshot"] = employee_snapshot
+
 	var claim := OfflineRewardClaim.new()
 
 	var configure_error: Error = claim.configure(
@@ -1006,7 +1016,17 @@ func _execute_offline_claim() -> Error:
 	if result["error"] != OK:
 		return result["error"]
 
-	# The disk transaction has committed.
+	# The disk transaction has committed. Mirror the XP committed above into
+	# the live employee roster without replaying assignments or awarding twice.
+	if not _employee_system.restore_employee_development_snapshot(_base_snapshot):
+		_active = false
+		if is_instance_valid(_autosave_timer):
+			_autosave_timer.stop()
+		push_error(
+			"Committed offline reward could not restore employee development. Restart the game."
+		)
+		return ERR_INVALID_DATA
+
 	# Synchronize runtime economy without adding money twice.
 	if not GameState.restore_economy_progress(
 		_base_snapshot
@@ -1536,6 +1556,13 @@ func _connect_gameplay_signals() -> void:
 			_on_employee_assignment_changed
 		)
 
+	if not _employee_system.employee_progress_changed.is_connected(
+		_on_employee_progress_changed
+	):
+		_employee_system.employee_progress_changed.connect(
+			_on_employee_progress_changed
+		)
+
 	if _product_unlock_system != null:
 		if not _product_unlock_system.product_unlocked.is_connected(
 			_on_product_unlocked
@@ -1591,6 +1618,14 @@ func _on_employee_assignment_changed(
 	_employee_id: String,
 	_previous_station_id: String,
 	_new_station_id: String
+) -> void:
+	_queue_important_save()
+
+
+func _on_employee_progress_changed(
+	_employee_id: String,
+	_new_level: int,
+	_total_experience: int
 ) -> void:
 	_queue_important_save()
 

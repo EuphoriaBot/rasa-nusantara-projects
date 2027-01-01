@@ -104,6 +104,40 @@ theme_override_colors/font_color = Color(0.32, 0.48, 0.27, 1)
 theme_override_font_sizes/font_size = 15
 text = "Auto Cooking: Terkunci"
 
+[node name="DevelopmentSection" type="VBoxContainer" parent="Panel/MarginContainer/Content"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="DevelopmentLevelLabel" type="Label" parent="Panel/MarginContainer/Content/DevelopmentSection"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+theme_override_colors/font_color = Color(0.27, 0.20, 0.14, 1)
+text = "Level 1 · Pemula"
+
+[node name="DevelopmentExperienceLabel" type="Label" parent="Panel/MarginContainer/Content/DevelopmentSection"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+theme_override_colors/font_color = Color(0.43, 0.36, 0.28, 1)
+text = "EXP 0 / 100 menuju Level 2"
+
+[node name="DevelopmentExperienceBar" type="ProgressBar" parent="Panel/MarginContainer/Content/DevelopmentSection"]
+custom_minimum_size = Vector2(0, 10)
+layout_mode = 2
+show_percentage = false
+
+[node name="DevelopmentSpecializationLabel" type="Label" parent="Panel/MarginContainer/Content/DevelopmentSection"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+theme_override_colors/font_color = Color(0.38, 0.29, 0.21, 1)
+text = "Spesialisasi: Meja Minuman"
+
+[node name="DevelopmentEfficiencyLabel" type="Label" parent="Panel/MarginContainer/Content/DevelopmentSection"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+theme_override_colors/font_color = Color(0.32, 0.48, 0.27, 1)
+text = "Bonus efisiensi saat ini: +3%"
+
 [node name="CandidateSection" type="VBoxContainer" parent="Panel/MarginContainer/Content"]
 layout_mode = 2
 mouse_filter = 2

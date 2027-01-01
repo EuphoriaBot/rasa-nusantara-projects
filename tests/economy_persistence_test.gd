@@ -75,6 +75,7 @@ func _ready() -> void:
 
 	extended["upgrades"]["production_equipment"] = 4
 	extended["employees"]["hired_ids"] = ["mas_joko"]
+	extended["employees"]["employee_progress"] = {"mas_joko": {"total_experience": 0}}
 
 	extended["furniture"]["custom_extension"] = {
 		"legacy_label": "wooden_table"

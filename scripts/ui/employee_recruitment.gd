@@ -29,6 +29,12 @@ var _selected_employee_id: String = ""
 @onready var _role_label: Label = $Panel/MarginContainer/Content/RoleLabel
 @onready var _description_label: Label = $Panel/MarginContainer/Content/DescriptionLabel
 @onready var _automation_label: Label = $Panel/MarginContainer/Content/AutomationLabel
+@onready var _development_section: Control = $Panel/MarginContainer/Content/DevelopmentSection
+@onready var _development_level_label: Label = $Panel/MarginContainer/Content/DevelopmentSection/DevelopmentLevelLabel
+@onready var _development_experience_label: Label = $Panel/MarginContainer/Content/DevelopmentSection/DevelopmentExperienceLabel
+@onready var _development_experience_bar: ProgressBar = $Panel/MarginContainer/Content/DevelopmentSection/DevelopmentExperienceBar
+@onready var _development_specialization_label: Label = $Panel/MarginContainer/Content/DevelopmentSection/DevelopmentSpecializationLabel
+@onready var _development_efficiency_label: Label = $Panel/MarginContainer/Content/DevelopmentSection/DevelopmentEfficiencyLabel
 @onready var _candidate_section: Control = $Panel/MarginContainer/Content/CandidateSection
 @onready var _candidate_list: VBoxContainer = $Panel/MarginContainer/Content/CandidateSection/CandidateScroll/CandidateList
 @onready var _assignment_section: VBoxContainer = $Panel/MarginContainer/Content/AssignmentSection
@@ -70,6 +76,13 @@ func setup(
 	):
 		_employee_system.employee_assignment_changed.connect(
 			_on_employee_assignment_changed
+		)
+
+	if not _employee_system.employee_progress_changed.is_connected(
+		_on_employee_progress_changed
+	):
+		_employee_system.employee_progress_changed.connect(
+			_on_employee_progress_changed
 		)
 	if is_instance_valid(_station_manager):
 		if not _station_manager.station_availability_changed.is_connected(
@@ -150,6 +163,15 @@ func _on_employee_roster_changed() -> void:
 	_refresh()
 
 
+func _on_employee_progress_changed(
+	employee_id: String,
+	_new_level: int,
+	_total_experience: int
+) -> void:
+	if employee_id == _selected_employee_id:
+		_refresh_selected_employee()
+
+
 func _on_business_level_changed(_new_level: int) -> void:
 	_refresh()
 
@@ -177,10 +199,11 @@ func _refresh() -> void:
 	var hired_count: int = hired_ids.size()
 	var capacity: int = _employee_system.get_employee_capacity()
 	_open_button.text = "Pegawai (%d/%d)" % [hired_count, capacity]
-	_panel.offset_top = -350.0
-	_panel.offset_bottom = 350.0
+	_panel.offset_top = -380.0
+	_panel.offset_bottom = 380.0
 	_candidate_section.visible = true
 	_assignment_section.visible = hired_count > 0
+	_development_section.visible = hired_count > 0
 	_balance_label.visible = true
 	_balance_label.text = "Saldo: %s" % CurrencyFormatter.format_rupiah(GameState.get_money())
 	_hire_button.visible = false
@@ -198,6 +221,11 @@ func _refresh() -> void:
 		_role_label.text = "Bangun tim untuk memperluas operasional."
 		_description_label.text = "Kandidat terbuka mengikuti Business Level. Setiap pegawai dapat ditugaskan ke satu fasilitas produksi."
 		_automation_label.text = "Kapasitas: %d pegawai" % capacity
+		_development_level_label.text = "Belum ada perkembangan pegawai."
+		_development_experience_label.text = "Rekrut pegawai untuk mulai mengumpulkan EXP."
+		_development_experience_bar.value = 0.0
+		_development_specialization_label.text = "Spesialisasi: -"
+		_development_efficiency_label.text = "Bonus efisiensi: -"
 		_employee_select.clear()
 		_current_assignment_label.text = "Belum ada pegawai yang direkrut."
 		_assignment_status_label.text = "Rekrut pegawai untuk mengatur tugas fasilitas."
@@ -240,6 +268,34 @@ func _refresh_selected_employee() -> void:
 		if _employee_system.is_auto_cooking_unlocked(_selected_employee_id)
 		else "Auto Cooking: Terkunci"
 	)
+	var progress: Dictionary = _employee_system.get_employee_experience_summary(
+		_selected_employee_id
+	)
+	var level: int = int(progress.get("level", 1))
+	var title: String = str(progress.get("title", "Pemula"))
+	_development_level_label.text = "Level %d · %s" % [level, title]
+	if bool(progress.get("is_max_level", false)):
+		_development_experience_label.text = "EXP %d / 1.000 · Level maksimum" % int(progress.get("total_experience", 0))
+	else:
+		_development_experience_label.text = "EXP %d / %d menuju Level %d" % [
+			int(progress.get("experience_in_level", 0)),
+			int(progress.get("experience_needed", 0)),
+			level + 1
+		]
+	_development_experience_bar.value = float(progress.get("progress", 0.0)) * 100.0
+	var employee_record: EmployeeData = _employee_system.get_employee_data(_selected_employee_id)
+	var assigned_station: String = _employee_system.get_assigned_station_id(_selected_employee_id)
+	var specialization: String = "Umum"
+	if employee_record != null and not employee_record.default_station_id.is_empty():
+		specialization = _get_localized_station_name(employee_record.default_station_id)
+		if assigned_station != employee_record.default_station_id:
+			specialization += " · tidak aktif di tugas sekarang"
+	_development_specialization_label.text = "Spesialisasi: %s" % specialization
+	var efficiency_bonus: float = _employee_system.get_employee_efficiency_bonus(
+		_selected_employee_id,
+		assigned_station
+	)
+	_development_efficiency_label.text = "Bonus efisiensi saat ini: +%d%%" % roundi(efficiency_bonus * 100.0)
 
 
 func _refresh_candidate_rows() -> void:

@@ -231,6 +231,7 @@ static func calculate_for_active_products(
 		product_breakdown.append({
 			"product_id": product.product_id,
 			"product_name": product.display_name,
+			"production_station_id": product.production_station_id,
 			"completed_orders": product_orders,
 			"sale_price": product.sale_price,
 			"ingredient_cost_per_order": ingredient_cost_per_order,

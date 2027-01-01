@@ -1860,6 +1860,14 @@ func _initialize_production_order_coordinator() -> bool:
 		_production_order_coordinator = null
 		return false
 
+	if not _employee_system.setup_production_progression(
+		_production_order_coordinator
+	):
+		push_error("Failed to connect employee development to completed production orders.")
+		_production_order_coordinator.queue_free()
+		_production_order_coordinator = null
+		return false
+
 	_automation_system.production_order_coordinator = (
 		_production_order_coordinator
 	)

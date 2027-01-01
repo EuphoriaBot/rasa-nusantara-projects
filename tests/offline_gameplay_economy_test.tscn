@@ -1,6 +1,6 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://csbyex74uhv7h"]
 
-[ext_resource type="Script" path="res://tests/offline_gameplay_economy_test.gd" id="1"]
+[ext_resource type="Script" uid="uid://c1t43hxucrgbt" path="res://tests/offline_gameplay_economy_test.gd" id="1"]
 
-[node name="OfflineGameplayEconomyTest" type="Node"]
+[node name="OfflineGameplayEconomyTest" type="Node" unique_id=1953381646]
 script = ExtResource("1")

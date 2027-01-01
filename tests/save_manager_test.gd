@@ -37,6 +37,7 @@ func _ready() -> void:
 	data["business"]["level"] = 2
 	data["upgrades"]["production_equipment"] = 4
 	data["employees"]["hired_ids"] = ["mas_joko"]
+	data["employees"]["employee_progress"] = {"mas_joko": {"total_experience": 0}}
 
 	# Test 3: Initial save creation
 	var save_error: Error = SaveManager.save_game(

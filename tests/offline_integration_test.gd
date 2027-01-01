@@ -62,6 +62,9 @@ func _ready() -> void:
 	snapshot["employees"]["hired_ids"] = [
 		employee_id
 	]
+	snapshot["employees"]["employee_progress"] = {
+		employee_id: {"total_experience": 0}
+	}
 
 	var restored: bool = (
 		_employee.restore_employee_progress(

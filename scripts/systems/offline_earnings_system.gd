@@ -156,7 +156,12 @@ static func estimate_from_gameplay(
 		var equipment_multiplier: float = upgrade_system.get_station_speed_multiplier(
 			station_id
 		)
-		var station_combined_multiplier: float = equipment_multiplier * facility_multiplier
+		var employee_multiplier: float = employee_system.get_station_employee_efficiency_multiplier(
+			station_id
+		)
+		var station_combined_multiplier: float = (
+			equipment_multiplier * facility_multiplier * employee_multiplier
+		)
 		if not is_finite(station_combined_multiplier) or station_combined_multiplier <= 0.0:
 			return _make_gameplay_result(ERR_INVALID_DATA, duration)
 		station_speed_multipliers[station_id] = station_combined_multiplier

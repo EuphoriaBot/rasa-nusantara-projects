@@ -40,6 +40,7 @@ var _active_order_key: String = ""
 var _elapsed_time: float = 0.0
 var _cooking_duration: float = 0.0
 var _production_speed_multiplier: float = 1.0
+var _employee_efficiency_multiplier: float = 1.0
 var _is_cooking: bool = false
 var _is_completing: bool = false
 
@@ -168,7 +169,7 @@ func get_configured_duration(base_duration: float) -> float:
 	if not is_finite(base_duration) or base_duration <= 0.0:
 		return 0.0
 
-	return base_duration / _production_speed_multiplier
+	return base_duration / (_production_speed_multiplier * _employee_efficiency_multiplier)
 
 
 func set_production_speed_multiplier(multiplier: float) -> bool:
@@ -181,6 +182,17 @@ func set_production_speed_multiplier(multiplier: float) -> bool:
 
 func get_production_speed_multiplier() -> float:
 	return _production_speed_multiplier
+
+
+func set_employee_efficiency_multiplier(multiplier: float) -> bool:
+	if not is_finite(multiplier) or multiplier < 1.0 or multiplier > 1.25:
+		return false
+	_employee_efficiency_multiplier = multiplier
+	return true
+
+
+func get_employee_efficiency_multiplier() -> float:
+	return _employee_efficiency_multiplier
 
 
 # --------------------------------------------------

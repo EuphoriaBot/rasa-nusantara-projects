@@ -202,7 +202,8 @@ func get_station_status(station_id: String) -> Dictionary:
 		"active_order": station.get_active_order(),
 		"queue_size": station.get_queue_size(),
 		"progress": station.get_progress(),
-		"production_speed_multiplier": station.get_production_speed_multiplier()
+		"production_speed_multiplier": station.get_production_speed_multiplier(),
+		"employee_efficiency_multiplier": station.get_employee_efficiency_multiplier()
 	}
 
 
@@ -276,6 +277,23 @@ func set_station_production_speed_multiplier(
 		return false
 
 	return station.set_production_speed_multiplier(multiplier)
+
+
+func set_station_employee_efficiency_multiplier(
+	station_id: String,
+	multiplier: float
+) -> bool:
+	var station: ProductionStation = get_station(station_id)
+	if station == null:
+		return false
+	return station.set_employee_efficiency_multiplier(multiplier)
+
+
+func get_station_employee_efficiency_multiplier(station_id: String) -> float:
+	var station: ProductionStation = get_station(station_id)
+	if station == null:
+		return 1.0
+	return station.get_employee_efficiency_multiplier()
 
 
 func get_total_active_stations() -> int:

@@ -48,6 +48,7 @@ func _run_tests() -> void:
 
 	var hired_snapshot: Dictionary = SaveData.create_default()
 	hired_snapshot["employees"]["hired_ids"] = ["mas_joko"]
+	hired_snapshot["employees"]["employee_progress"] = {"mas_joko": {"total_experience": 0}}
 	assert(employee.restore_employee_progress(hired_snapshot))
 	assert(employee.setup_station_assignments(station_manager))
 	employee.employee_assignment_changed.connect(

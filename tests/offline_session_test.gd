@@ -477,6 +477,9 @@ func _make_seed(
 		snapshot["employees"]["hired_ids"] = [
 			str(EMPLOYEE_DATA.employee_id)
 		]
+		snapshot["employees"]["employee_progress"] = {
+			str(EMPLOYEE_DATA.employee_id): {"total_experience": 0}
+		}
 
 	return snapshot
 

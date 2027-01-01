@@ -9,6 +9,7 @@ const CUSTOMER_PATH_SCENE = preload(
 const PRODUCT_CATALOG = preload(
 	"res://data/products/product_catalog.tres"
 )
+const EMPLOYEE_DATA = preload("res://data/employees/mas_joko.tres")
 const STATION_RESOURCES: Array[ProductionStationData] = [
 	preload("res://data/stations/drink_counter.tres"),
 	preload("res://data/stations/fryer.tres"),
@@ -22,6 +23,7 @@ var _queue: CustomerQueueController
 var _customer_system: CustomerSystem
 var _station_manager: ProductionStationManager
 var _coordinator
+var _employee_system: EmployeeSystem
 var _sale_amounts: Array[int] = []
 var _completed_order_ids: Array[int] = []
 var _prepared_order_ids: Array[int] = []
@@ -88,6 +90,21 @@ func _run_tests() -> void:
 	_coordinator = coordinator_script.new()
 	add_child(_coordinator)
 	assert(_coordinator.setup(_customer_system, _station_manager))
+
+	var employee_snapshot: Dictionary = SaveData.create_default()
+	employee_snapshot["employees"]["hired_ids"] = ["mas_joko"]
+	employee_snapshot["employees"]["station_assignments"] = {
+		"mas_joko": "drink_counter"
+	}
+	employee_snapshot["employees"]["employee_progress"] = {
+		"mas_joko": {"total_experience": 0}
+	}
+	_employee_system = EmployeeSystem.new()
+	_employee_system.employee_data = EMPLOYEE_DATA
+	add_child(_employee_system)
+	assert(_employee_system.restore_employee_progress(employee_snapshot))
+	assert(_employee_system.setup_station_assignments(_station_manager))
+	assert(_employee_system.setup_production_progression(_coordinator))
 
 	_customer_system.sale_completed.connect(_on_sale_completed)
 	_coordinator.order_prepared.connect(_on_order_prepared)
@@ -161,6 +178,8 @@ func _run_tests() -> void:
 		- int(second_order.get("ingredient_cost", 0))
 	)
 	assert(GameState.get_money() == _money_before + expected_net_total)
+	assert(_employee_system.get_employee_experience("mas_joko") == 20)
+	print("[PASS] Successful served orders award employee EXP through the production coordinator")
 	print("[PASS] Second sale credits net revenue with independent customer cleanup")
 
 	# Replaying a completed station snapshot cannot sell or serve the same order again.

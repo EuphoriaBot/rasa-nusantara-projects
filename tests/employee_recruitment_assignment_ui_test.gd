@@ -27,6 +27,7 @@ func _run_tests() -> void:
 
 	var saved_progress: Dictionary = SaveData.create_default()
 	saved_progress["employees"]["hired_ids"] = ["mas_joko"]
+	saved_progress["employees"]["employee_progress"] = {"mas_joko": {"total_experience": 0}}
 	saved_progress["employees"]["station_assignments"] = {
 		"mas_joko": "drink_counter"
 	}
@@ -47,7 +48,24 @@ func _run_tests() -> void:
 	assert(panel.is_panel_open())
 	assert((panel.get_node("Panel/MarginContainer/Content/AssignmentSection") as Control).visible)
 	assert((panel.get_node("Panel/MarginContainer/Content/AssignmentSection/CurrentAssignmentLabel") as Label).text == "Tugas saat ini: Meja Minuman")
-	print("[PASS] Hired employee opens the station assignment panel")
+	var development_section: Control = panel.get_node("Panel/MarginContainer/Content/DevelopmentSection") as Control
+	assert(development_section.visible)
+	assert((development_section.get_node("DevelopmentLevelLabel") as Label).text == "Level 1 · Pemula")
+	assert((development_section.get_node("DevelopmentExperienceLabel") as Label).text == "EXP 0 / 100 menuju Level 2")
+	assert(is_equal_approx((development_section.get_node("DevelopmentExperienceBar") as ProgressBar).value, 0.0))
+	assert((development_section.get_node("DevelopmentSpecializationLabel") as Label).text == "Spesialisasi: Meja Minuman")
+	assert((development_section.get_node("DevelopmentEfficiencyLabel") as Label).text == "Bonus efisiensi saat ini: +3%")
+	print("[PASS] Employee panel displays level, EXP progress, specialization, and current efficiency")
+
+	var completed_order: Dictionary = {
+		"session_id": "employee_ui_development_session",
+		"order_id": 1,
+		"production_station_id": "drink_counter"
+	}
+	assert(employee.award_station_experience("drink_counter", completed_order))
+	assert((development_section.get_node("DevelopmentExperienceLabel") as Label).text == "EXP 10 / 100 menuju Level 2")
+	assert(is_equal_approx((development_section.get_node("DevelopmentExperienceBar") as ProgressBar).value, 10.0))
+	print("[PASS] Employee development UI refreshes immediately when completed orders award EXP")
 
 	var grill_button: Button = _get_station_assign_button(panel, "grill")
 	assert(is_instance_valid(grill_button))

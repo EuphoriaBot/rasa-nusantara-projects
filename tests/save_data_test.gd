@@ -39,6 +39,8 @@ func _ready() -> void:
 
 	assert(data["employees"]["hired_ids"].is_empty())
 	assert(data["employees"]["station_assignments"].is_empty())
+	assert(data["employees"]["employee_progress"].is_empty())
+	assert(data["employees"]["processed_order_keys"].is_empty())
 	assert(data["stations"]["unlocked_ids"] == ["drink_counter"])
 	assert(data["restaurant_reputation"]["recent_scores"].is_empty())
 	assert(data["restaurant_reputation"]["total_reviews"] == 0)
@@ -77,6 +79,7 @@ func _ready() -> void:
 	data["upgrades"]["production_equipment"] = 4
 	data["upgrades"]["production_stations"]["drink_counter"] = 4
 	data["employees"]["hired_ids"] = ["mas_joko"]
+	data["employees"]["employee_progress"] = {"mas_joko": {"total_experience": 0}}
 	data["employees"]["station_assignments"] = {"mas_joko": "drink_counter"}
 	data["saved_at_unix"] = 1796450000
 

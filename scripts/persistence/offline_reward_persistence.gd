@@ -370,6 +370,13 @@ static func _is_valid_product_breakdown(
 		if registered_ids.has(product_id):
 			return false
 		registered_ids[product_id] = true
+		if item.has("production_station_id"):
+			var station_id_value: Variant = item.get("production_station_id")
+			if (
+				typeof(station_id_value) != TYPE_STRING
+				or str(station_id_value) not in SaveData.PRODUCTION_STATION_UPGRADE_IDS
+			):
+				return false
 		var orders: int = _safe_int(item.get("completed_orders"))
 		var sale_price: int = _safe_int(item.get("sale_price"))
 		var ingredient_per_order: int = _safe_int(item.get("ingredient_cost_per_order"))

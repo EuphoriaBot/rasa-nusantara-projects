@@ -16,7 +16,8 @@ const AUTOMATIC_RESTAURANT_EXPANSION_SCHEMA_VERSION: int = 11
 const FINANCIAL_ACCOUNTING_SCHEMA_VERSION: int = 12
 const FINANCIAL_ANALYTICS_SCHEMA_VERSION: int = 13
 const INDIVIDUAL_PRODUCTION_UPGRADE_SCHEMA_VERSION: int = 14
-const SCHEMA_VERSION: int = INDIVIDUAL_PRODUCTION_UPGRADE_SCHEMA_VERSION
+const EMPLOYEE_DEVELOPMENT_SCHEMA_VERSION: int = 15
+const SCHEMA_VERSION: int = EMPLOYEE_DEVELOPMENT_SCHEMA_VERSION
 const MAX_BUSINESS_LEVEL: int = 50
 const FIRST_AUTOMATIC_EXPANSION_LEVEL: int = 11
 
@@ -32,6 +33,8 @@ const PRODUCTION_STATION_UPGRADE_IDS: Array[String] = [
 	"drink_counter", "fryer", "stove", "boiling_pot", "grill"
 ]
 const MAX_PRODUCTION_UPGRADE_LEVEL: int = 100
+const MAX_EMPLOYEE_EXPERIENCE: int = 1000
+const MAX_EMPLOYEE_PROCESSED_ORDER_KEYS: int = 100
 const MAX_REPUTATION_RECENT_SCORES: int = 20
 const MAX_REPUTATION_PROCESSED_ORDERS: int = 100
 const MAX_FINANCIAL_PROCESSED_ORDER_KEYS: int = 100
@@ -107,7 +110,9 @@ static func create_default() -> Dictionary:
 
 		"employees": {
 			"hired_ids": [],
-			"station_assignments": {}
+			"station_assignments": {},
+			"employee_progress": {},
+			"processed_order_keys": []
 		},
 
 		# Empty product arrays are intentional. Product systems
@@ -792,6 +797,38 @@ static func migrate(data: Variant) -> Dictionary:
 		snapshot = v14_snapshot
 		numeric_version = INDIVIDUAL_PRODUCTION_UPGRADE_SCHEMA_VERSION
 
+	# Version 14 -> 15: add employee experience records and bounded order
+	# identities. Existing hired staff start at Level 1 without losing roster
+	# assignments or any other progression.
+	if numeric_version == INDIVIDUAL_PRODUCTION_UPGRADE_SCHEMA_VERSION:
+		var v14_core_error: String = _validate_core(
+			snapshot,
+			INDIVIDUAL_PRODUCTION_UPGRADE_SCHEMA_VERSION
+		)
+		if not v14_core_error.is_empty():
+			return _migration_result(ERR_INVALID_DATA, {}, v14_core_error, false)
+		var v14_sections_error: String = _validate_existing_sections(snapshot)
+		if not v14_sections_error.is_empty():
+			return _migration_result(ERR_INVALID_DATA, {}, v14_sections_error, false)
+		var v14_accounting_error: String = _validate_financial_accounting(
+			snapshot.get("financial_accounting")
+		)
+		if not v14_accounting_error.is_empty():
+			return _migration_result(ERR_INVALID_DATA, {}, v14_accounting_error, false)
+		var v15_snapshot: Dictionary = snapshot.duplicate(true)
+		var v15_employees: Dictionary = v15_snapshot.get("employees", {}).duplicate(true)
+		var migrated_employee_progress: Dictionary = {}
+		for employee_id_variant in v15_employees.get("hired_ids", []):
+			migrated_employee_progress[str(employee_id_variant)] = {
+				"total_experience": 0
+			}
+		v15_employees["employee_progress"] = migrated_employee_progress
+		v15_employees["processed_order_keys"] = []
+		v15_snapshot["employees"] = v15_employees
+		v15_snapshot["schema_version"] = EMPLOYEE_DEVELOPMENT_SCHEMA_VERSION
+		snapshot = v15_snapshot
+		numeric_version = EMPLOYEE_DEVELOPMENT_SCHEMA_VERSION
+
 	var migrated_error: String = validate(snapshot)
 	if not migrated_error.is_empty():
 		return _migration_result(ERR_INVALID_DATA, {}, migrated_error, false)
@@ -894,6 +931,59 @@ static func _validate_core(
 			return "Duplicate employee ID."
 		registered_ids[id] = true
 
+	if expected_version >= EMPLOYEE_DEVELOPMENT_SCHEMA_VERSION:
+		var employee_development_error: String = _validate_employee_development(
+			employees,
+			registered_ids
+		)
+		if not employee_development_error.is_empty():
+			return employee_development_error
+
+	return ""
+
+
+static func _validate_employee_development(
+	employees: Dictionary,
+	hired_lookup: Dictionary
+) -> String:
+	var progress_value: Variant = employees.get("employee_progress")
+	if typeof(progress_value) != TYPE_DICTIONARY:
+		return "Missing or invalid employee development data."
+	var progress_map: Dictionary = progress_value
+	if progress_map.size() != hired_lookup.size():
+		return "Employee development data must match the hired roster."
+	for employee_id_variant in progress_map.keys():
+		if typeof(employee_id_variant) != TYPE_STRING:
+			return "Invalid employee development ID type."
+		var employee_id: String = str(employee_id_variant)
+		if not hired_lookup.has(employee_id):
+			return "Employee development references an unknown or unhired employee."
+		var progress_value_for_employee: Variant = progress_map[employee_id_variant]
+		if typeof(progress_value_for_employee) != TYPE_DICTIONARY:
+			return "Invalid employee development record."
+		var progress: Dictionary = progress_value_for_employee
+		if not is_valid_json_integer(
+			progress.get("total_experience"),
+			0,
+			MAX_EMPLOYEE_EXPERIENCE
+		):
+			return "Invalid employee experience value."
+	var processed_value: Variant = employees.get("processed_order_keys")
+	if typeof(processed_value) != TYPE_ARRAY:
+		return "Invalid employee processed order identities."
+	var processed_keys: Array = processed_value
+	if processed_keys.size() > MAX_EMPLOYEE_PROCESSED_ORDER_KEYS:
+		return "Too many employee processed order identities."
+	var processed_lookup: Dictionary = {}
+	for key_value in processed_keys:
+		if typeof(key_value) != TYPE_STRING:
+			return "Invalid employee processed order identity type."
+		var order_key: String = str(key_value)
+		if order_key.strip_edges().is_empty() or order_key.length() > 320:
+			return "Malformed employee processed order identity."
+		if processed_lookup.has(order_key):
+			return "Duplicate employee processed order identity."
+		processed_lookup[order_key] = true
 	return ""
 
 

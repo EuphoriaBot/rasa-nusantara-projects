@@ -106,6 +106,9 @@ func _ready() -> void:
 
 	# Test 4: Employee restoration
 	data["employees"]["hired_ids"] = [employee_id]
+	data["employees"]["employee_progress"] = {
+		employee_id: {"total_experience": 0}
+	}
 
 	restored = _employee.restore_employee_progress(
 		data

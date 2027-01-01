@@ -310,6 +310,13 @@ func _is_valid_offline_sales_estimate(
 			return false
 		if product_name.strip_edges().is_empty() or product_name.length() > 120:
 			return false
+		if item.has("production_station_id"):
+			var station_id_value: Variant = item.get("production_station_id")
+			if (
+				typeof(station_id_value) != TYPE_STRING
+				or str(station_id_value) not in SaveData.PRODUCTION_STATION_UPGRADE_IDS
+			):
+				return false
 		for field in ["completed_orders", "sale_price", "ingredient_cost_per_order", "gross_revenue", "ingredient_cost", "net_profit"]:
 			var field_value: Variant = item.get(field)
 			if typeof(field_value) != TYPE_INT or int(field_value) < 0 or int(field_value) > MAX_SAFE_INTEGER:

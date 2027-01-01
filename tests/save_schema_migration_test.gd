@@ -328,6 +328,39 @@ func _ready() -> void:
 	assert(not version_thirteen["upgrades"].has("production_stations"))
 	print("[PASS] Version-13 migration carries the legacy equipment level to all five independent stations")
 
+	# Version-14 saves preserve current employee assignments and initialize
+	# individual development progress at Level 1 without inventing experience.
+	var version_fourteen: Dictionary = current.duplicate(true)
+	version_fourteen["schema_version"] = SaveData.INDIVIDUAL_PRODUCTION_UPGRADE_SCHEMA_VERSION
+	version_fourteen["employees"]["hired_ids"] = ["mas_joko"]
+	version_fourteen["employees"]["station_assignments"] = {"mas_joko": "drink_counter"}
+	version_fourteen["employees"].erase("employee_progress")
+	version_fourteen["employees"].erase("processed_order_keys")
+	version_fourteen["economy"]["money"] = 654321
+	var migrated_v14: Dictionary = SaveData.migrate(version_fourteen)
+	assert(migrated_v14["error"] == OK)
+	assert(migrated_v14["migrated"])
+	assert(migrated_v14["data"]["schema_version"] == SaveData.SCHEMA_VERSION)
+	assert(migrated_v14["data"]["employees"]["hired_ids"] == ["mas_joko"])
+	assert(migrated_v14["data"]["employees"]["station_assignments"]["mas_joko"] == "drink_counter")
+	assert(migrated_v14["data"]["employees"]["employee_progress"]["mas_joko"]["total_experience"] == 0)
+	assert(migrated_v14["data"]["employees"]["processed_order_keys"].is_empty())
+	assert(migrated_v14["data"]["economy"]["money"] == 654321)
+	print("[PASS] Version-14 migration adds employee experience while preserving roster, assignments, and economy")
+
+	var invalid_employee_development: Dictionary = current.duplicate(true)
+	invalid_employee_development["employees"]["hired_ids"] = ["mas_joko"]
+	invalid_employee_development["employees"]["employee_progress"] = {"mas_joko": {"total_experience": -1}}
+	assert(not SaveData.is_valid(invalid_employee_development))
+	invalid_employee_development = current.duplicate(true)
+	invalid_employee_development["employees"]["hired_ids"] = ["mas_joko"]
+	invalid_employee_development["employees"]["employee_progress"] = {}
+	assert(not SaveData.is_valid(invalid_employee_development))
+	invalid_employee_development = current.duplicate(true)
+	invalid_employee_development["employees"]["processed_order_keys"] = ["session:1", "session:1"]
+	assert(not SaveData.is_valid(invalid_employee_development))
+	print("[PASS] Invalid employee experience maps and duplicate processed-order keys are rejected")
+
 	var invalid_station_upgrades: Dictionary = current.duplicate(true)
 	invalid_station_upgrades["upgrades"]["production_stations"]["grill"] = 0
 	assert(not SaveData.is_valid(invalid_station_upgrades))
