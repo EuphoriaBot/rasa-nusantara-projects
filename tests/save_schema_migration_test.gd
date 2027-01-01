@@ -312,6 +312,33 @@ func _ready() -> void:
 	assert(not version_twelve["financial_accounting"].has("recent_transactions"))
 	print("[PASS] Version-12 migration preserves accounting totals and adds empty analytics history")
 
+	# Version-13 saves migrate the former shared equipment level to every station.
+	# This preserves the same production multiplier after the upgrade system splits.
+	var version_thirteen: Dictionary = current.duplicate(true)
+	version_thirteen["schema_version"] = SaveData.FINANCIAL_ANALYTICS_SCHEMA_VERSION
+	version_thirteen["upgrades"]["production_equipment"] = 42
+	version_thirteen["upgrades"].erase("production_stations")
+	var migrated_v13: Dictionary = SaveData.migrate(version_thirteen)
+	assert(migrated_v13["error"] == OK)
+	assert(migrated_v13["migrated"])
+	assert(migrated_v13["data"]["schema_version"] == SaveData.SCHEMA_VERSION)
+	assert(migrated_v13["data"]["upgrades"]["production_equipment"] == 42)
+	for station_id in SaveData.PRODUCTION_STATION_UPGRADE_IDS:
+		assert(migrated_v13["data"]["upgrades"]["production_stations"][station_id] == 42)
+	assert(not version_thirteen["upgrades"].has("production_stations"))
+	print("[PASS] Version-13 migration carries the legacy equipment level to all five independent stations")
+
+	var invalid_station_upgrades: Dictionary = current.duplicate(true)
+	invalid_station_upgrades["upgrades"]["production_stations"]["grill"] = 0
+	assert(not SaveData.is_valid(invalid_station_upgrades))
+	invalid_station_upgrades = current.duplicate(true)
+	invalid_station_upgrades["upgrades"]["production_stations"].erase("stove")
+	assert(not SaveData.is_valid(invalid_station_upgrades))
+	invalid_station_upgrades = current.duplicate(true)
+	invalid_station_upgrades["upgrades"]["production_stations"]["unknown_station"] = 2
+	assert(not SaveData.is_valid(invalid_station_upgrades))
+	print("[PASS] Invalid or incomplete individual station upgrade maps are rejected")
+
 	# Invalid analytics transactions are rejected.
 	var invalid_financial_analytics: Dictionary = current.duplicate(true)
 	invalid_financial_analytics["financial_accounting"]["recent_transactions"] = [{

@@ -56,6 +56,30 @@ func _ready() -> void:
 	assert(upgraded_result["net_profit"] > slow_result["net_profit"])
 	print("[PASS] Production upgrade multiplier increases offline output within demand limits")
 
+	# Each production lane can provide its own offline speed multiplier. The
+	# legacy scalar remains the fallback for callers that do not provide a map.
+	var fryer_only_multipliers: Dictionary = {"fryer": 2.0}
+	var grill_only_multipliers: Dictionary = {"grill": 2.0}
+	var fryer_specific: Dictionary = OfflineEarningsCalculator.calculate_for_active_products(
+		OFFLINE_SECONDS, slow_menu, 1, 1.0, 3.0,
+		OfflineEarningsCalculator.DEFAULT_EFFICIENCY,
+		fryer_only_multipliers
+	)
+	var grill_specific_product: ProductData = _make_product(
+		"grill_specific_item", "Menu Grill", 10000, 6.0, "grill"
+	)
+	var grill_specific_menu: Array[ProductData] = [grill_specific_product]
+	var grill_specific: Dictionary = OfflineEarningsCalculator.calculate_for_active_products(
+		OFFLINE_SECONDS, grill_specific_menu, 1, 1.0, 3.0,
+		OfflineEarningsCalculator.DEFAULT_EFFICIENCY,
+		grill_only_multipliers
+	)
+	assert(fryer_specific["error"] == OK)
+	assert(grill_specific["error"] == OK)
+	assert(fryer_specific["completed_orders"] == 60)
+	assert(grill_specific["completed_orders"] == 60)
+	print("[PASS] Offline production uses the multiplier assigned to each product's station")
+
 	# Test 5: More active stations require adequate staff coverage.
 	var second_product: ProductData = _make_product("second_station_item", "Menu Stasiun Dua", 10000, 6.0, "grill")
 	var multi_station_menu: Array[ProductData] = [slow_product, second_product]

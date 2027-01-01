@@ -24,11 +24,18 @@ func _ready() -> void:
 	# Test 3: Default progression
 	assert(data["business"]["level"] == 1)
 	assert(data["business"]["automatic_expansion_level"] == 10)
-	assert(data["schema_version"] == SaveData.FINANCIAL_ANALYTICS_SCHEMA_VERSION)
+	assert(data["schema_version"] == SaveData.SCHEMA_VERSION)
 
 	assert(
 		data["upgrades"]["production_equipment"] == 1
 	)
+	assert(data["upgrades"]["production_stations"] == {
+		"drink_counter": 1,
+		"fryer": 1,
+		"stove": 1,
+		"boiling_pot": 1,
+		"grill": 1
+	})
 
 	assert(data["employees"]["hired_ids"].is_empty())
 	assert(data["employees"]["station_assignments"].is_empty())
@@ -68,6 +75,7 @@ func _ready() -> void:
 	data["economy"]["total_earnings"] = 475000
 	data["business"]["level"] = 2
 	data["upgrades"]["production_equipment"] = 4
+	data["upgrades"]["production_stations"]["drink_counter"] = 4
 	data["employees"]["hired_ids"] = ["mas_joko"]
 	data["employees"]["station_assignments"] = {"mas_joko": "drink_counter"}
 	data["saved_at_unix"] = 1796450000

@@ -40,7 +40,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 mouse_filter = 2
 theme_override_font_sizes/font_size = 28
-text = "Upgrade Gerobak"
+text = "UPGRADE STASIUN"
 
 [node name="CloseButton" type="Button" parent="MarginContainer/VBoxContainer/Header"]
 custom_minimum_size = Vector2(48, 48)
@@ -57,7 +57,7 @@ mouse_filter = 2
 layout_mode = 2
 mouse_filter = 2
 theme_override_font_sizes/font_size = 26
-text = "Peralatan Produksi"
+text = "Drink Counter"
 
 [node name="LevelLabel" type="Label" parent="MarginContainer/VBoxContainer"]
 layout_mode = 2
@@ -69,14 +69,14 @@ text = "Level 1 → 2"
 layout_mode = 2
 mouse_filter = 2
 theme_override_font_sizes/font_size = 22
-text = "Durasi saat ini: 3.00 detik"
+text = "Kecepatan saat ini: x1.00"
 
 [node name="NextDurationLabel" type="Label" parent="MarginContainer/VBoxContainer"]
 layout_mode = 2
 mouse_filter = 2
 theme_override_colors/font_color = Color(0.65, 0.87, 0.68, 1)
 theme_override_font_sizes/font_size = 22
-text = "Durasi berikutnya: 2.73 detik"
+text = "Setelah upgrade: x1.10"
 
 [node name="Spacer" type="Control" parent="MarginContainer/VBoxContainer"]
 layout_mode = 2

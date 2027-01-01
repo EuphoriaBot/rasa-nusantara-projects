@@ -15,7 +15,8 @@ const BUSINESS_PROGRESSION_V2_SCHEMA_VERSION: int = 10
 const AUTOMATIC_RESTAURANT_EXPANSION_SCHEMA_VERSION: int = 11
 const FINANCIAL_ACCOUNTING_SCHEMA_VERSION: int = 12
 const FINANCIAL_ANALYTICS_SCHEMA_VERSION: int = 13
-const SCHEMA_VERSION: int = FINANCIAL_ANALYTICS_SCHEMA_VERSION
+const INDIVIDUAL_PRODUCTION_UPGRADE_SCHEMA_VERSION: int = 14
+const SCHEMA_VERSION: int = INDIVIDUAL_PRODUCTION_UPGRADE_SCHEMA_VERSION
 const MAX_BUSINESS_LEVEL: int = 50
 const FIRST_AUTOMATIC_EXPANSION_LEVEL: int = 11
 
@@ -27,6 +28,10 @@ const MAX_FURNITURE_OWNED_COUNT: int = 1000
 const MAX_FURNITURE_PLACEMENTS: int = 10000
 const MAX_FURNITURE_GRID_COORDINATE: int = 100000
 const MAX_STATION_IDS: int = 1000
+const PRODUCTION_STATION_UPGRADE_IDS: Array[String] = [
+	"drink_counter", "fryer", "stove", "boiling_pot", "grill"
+]
+const MAX_PRODUCTION_UPGRADE_LEVEL: int = 100
 const MAX_REPUTATION_RECENT_SCORES: int = 20
 const MAX_REPUTATION_PROCESSED_ORDERS: int = 100
 const MAX_FINANCIAL_PROCESSED_ORDER_KEYS: int = 100
@@ -88,7 +93,16 @@ static func create_default() -> Dictionary:
 		},
 
 		"upgrades": {
-			"production_equipment": 1
+			# Keep the original scalar as a compatibility mirror for old callers.
+			# The v14 station map is authoritative for independent equipment levels.
+			"production_equipment": 1,
+			"production_stations": {
+				"drink_counter": 1,
+				"fryer": 1,
+				"stove": 1,
+				"boiling_pot": 1,
+				"grill": 1
+			}
 		},
 
 		"employees": {
@@ -741,6 +755,43 @@ static func migrate(data: Variant) -> Dictionary:
 		snapshot = v12_snapshot
 		numeric_version = FINANCIAL_ANALYTICS_SCHEMA_VERSION
 
+	# Version 13 -> 14: replace the shared equipment level with independent
+	# station levels. Every station inherits the old global level so existing
+	# players retain exactly the production speed they had before this update.
+	if numeric_version == FINANCIAL_ANALYTICS_SCHEMA_VERSION:
+		var v13_core_error: String = _validate_core(
+			snapshot,
+			FINANCIAL_ANALYTICS_SCHEMA_VERSION
+		)
+		if not v13_core_error.is_empty():
+			return _migration_result(ERR_INVALID_DATA, {}, v13_core_error, false)
+		var v13_sections_error: String = _validate_existing_sections(snapshot)
+		if not v13_sections_error.is_empty():
+			return _migration_result(ERR_INVALID_DATA, {}, v13_sections_error, false)
+		var v13_accounting_error: String = _validate_financial_accounting(
+			snapshot.get("financial_accounting")
+		)
+		if not v13_accounting_error.is_empty():
+			return _migration_result(ERR_INVALID_DATA, {}, v13_accounting_error, false)
+		var v13_upgrades: Dictionary = snapshot.get("upgrades", {})
+		var legacy_equipment_level: int = int(
+			v13_upgrades.get("production_equipment", 1)
+		)
+		if legacy_equipment_level < 1 or legacy_equipment_level > MAX_PRODUCTION_UPGRADE_LEVEL:
+			return _migration_result(
+				ERR_INVALID_DATA, {}, "Invalid legacy production equipment level.", false
+			)
+		var v14_snapshot: Dictionary = snapshot.duplicate(true)
+		var v14_upgrades: Dictionary = v14_snapshot.get("upgrades", {}).duplicate(true)
+		var migrated_station_levels: Dictionary = {}
+		for station_id in PRODUCTION_STATION_UPGRADE_IDS:
+			migrated_station_levels[station_id] = legacy_equipment_level
+		v14_upgrades["production_stations"] = migrated_station_levels
+		v14_snapshot["upgrades"] = v14_upgrades
+		v14_snapshot["schema_version"] = INDIVIDUAL_PRODUCTION_UPGRADE_SCHEMA_VERSION
+		snapshot = v14_snapshot
+		numeric_version = INDIVIDUAL_PRODUCTION_UPGRADE_SCHEMA_VERSION
+
 	var migrated_error: String = validate(snapshot)
 	if not migrated_error.is_empty():
 		return _migration_result(ERR_INVALID_DATA, {}, migrated_error, false)
@@ -812,8 +863,18 @@ static func _validate_core(
 	var upgrades: Variant = snapshot.get("upgrades")
 	if typeof(upgrades) != TYPE_DICTIONARY:
 		return "Missing or invalid upgrade data."
-	if not _is_valid_integer(upgrades.get("production_equipment"), 1):
+	if not is_valid_json_integer(
+		upgrades.get("production_equipment"),
+		1,
+		MAX_PRODUCTION_UPGRADE_LEVEL
+	):
 		return "Invalid production equipment level."
+	if expected_version >= INDIVIDUAL_PRODUCTION_UPGRADE_SCHEMA_VERSION:
+		var station_upgrade_error: String = _validate_production_station_upgrades(
+			upgrades.get("production_stations")
+		)
+		if not station_upgrade_error.is_empty():
+			return station_upgrade_error
 
 	var employees: Variant = snapshot.get("employees")
 	if typeof(employees) != TYPE_DICTIONARY:
@@ -833,6 +894,29 @@ static func _validate_core(
 			return "Duplicate employee ID."
 		registered_ids[id] = true
 
+	return ""
+
+
+static func _validate_production_station_upgrades(value: Variant) -> String:
+	if typeof(value) != TYPE_DICTIONARY:
+		return "Missing or invalid production station upgrade levels."
+	var levels: Dictionary = value
+	if levels.size() != PRODUCTION_STATION_UPGRADE_IDS.size():
+		return "Production station upgrade map must contain every configured station."
+	for station_id in PRODUCTION_STATION_UPGRADE_IDS:
+		if not levels.has(station_id):
+			return "Missing production station upgrade level: %s." % station_id
+		if not is_valid_json_integer(
+			levels.get(station_id),
+			1,
+			MAX_PRODUCTION_UPGRADE_LEVEL
+		):
+			return "Invalid production station upgrade level: %s." % station_id
+	for station_id_variant in levels.keys():
+		if typeof(station_id_variant) != TYPE_STRING:
+			return "Invalid production station upgrade ID type."
+		if str(station_id_variant) not in PRODUCTION_STATION_UPGRADE_IDS:
+			return "Unknown production station upgrade ID: %s." % str(station_id_variant)
 	return ""
 
 

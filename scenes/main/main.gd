@@ -451,11 +451,15 @@ func _ready() -> void:
 		)
 		return
 
-	# Apply the persisted production upgrade to all configured stations.
+	# Apply each station's persisted equipment level independently. Purchases
+	# update only the selected station; shared facility bonuses are layered on top.
 	_apply_production_upgrade_to_stations()
-	_upgrade_system.upgrade_purchased.connect(
-		_on_production_upgrade_purchased
-	)
+	if not _upgrade_system.station_upgrade_purchased.is_connected(
+		_on_production_station_upgrade_purchased
+	):
+		_upgrade_system.station_upgrade_purchased.connect(
+			_on_production_station_upgrade_purchased
+		)
 
 	# Connect live customer orders after saved menu progression is restored.
 	if not _initialize_customer_order_flow():
@@ -532,14 +536,9 @@ func _ready() -> void:
 		).is_cooking()
 	)
 
-	# Upgrade signals
-	_upgrade_system.upgrade_purchased.connect(
-		_food_cart.set_production_level
-	)
-
-	# Initialize production level
+	# Initialize the Drink Counter display from its own independent upgrade level.
 	_food_cart.set_production_level(
-		_upgrade_system.get_production_level()
+		_upgrade_system.get_station_upgrade_level(PRIMARY_PRODUCTION_STATION_ID)
 	)
 
 	# Employee visual signals
@@ -966,7 +965,11 @@ func _sync_production_station_visuals() -> bool:
 func _on_production_station_visual_interaction_requested(station_id: String) -> void:
 	if _is_furniture_gameplay_suspended():
 		return
+	if is_instance_valid(_upgrade_panel):
+		_upgrade_panel.show_for_station(station_id)
 	if _production_order_coordinator == null:
+		return
+	if not is_instance_valid(_production_station_manager):
 		return
 	var station: ProductionStation = _production_station_manager.get_station(station_id)
 	if station == null or station.is_cooking():
@@ -1820,6 +1823,12 @@ func _initialize_production_station_manager() -> bool:
 		_production_station_manager = null
 		return false
 
+	if not _upgrade_system.configure_station_manager(_production_station_manager):
+		push_error("Failed to connect independent station equipment upgrades.")
+		_production_station_manager.queue_free()
+		_production_station_manager = null
+		return false
+
 	print(
 		"[PRODUCTION] Stations initialized: ",
 		_production_station_manager.get_station_ids()
@@ -2510,29 +2519,41 @@ func _resolve_employee_station_anchor(
 	return null
 
 
-func _on_production_upgrade_purchased(_new_level: int) -> void:
-	_apply_production_upgrade_to_stations()
+func _on_production_station_upgrade_purchased(
+	station_id: String,
+	new_level: int
+) -> void:
+	if station_id == PRIMARY_PRODUCTION_STATION_ID:
+		_food_cart.set_production_level(new_level)
+	_apply_production_upgrade_to_station(station_id)
 
 
 func _apply_production_upgrade_to_stations() -> void:
 	if not is_instance_valid(_production_station_manager):
 		return
+	for station_id in _production_station_manager.get_station_ids():
+		_apply_production_upgrade_to_station(station_id)
 
+
+func _apply_production_upgrade_to_station(station_id: String) -> void:
+	if not is_instance_valid(_production_station_manager):
+		return
 	if not is_instance_valid(_upgrade_system):
 		return
-	var multiplier: float = _upgrade_system.get_speed_multiplier()
+	if not _production_station_manager.has_station(station_id):
+		return
+	var multiplier: float = _upgrade_system.get_station_speed_multiplier(station_id)
 	if is_instance_valid(_restaurant_facility_effect_system):
 		multiplier *= (
 			_restaurant_facility_effect_system.get_production_speed_multiplier()
 		)
-	for station_id in _production_station_manager.get_station_ids():
-		if not _production_station_manager.set_station_production_speed_multiplier(
-			station_id,
-			multiplier
-		):
-			push_warning(
-				"Could not apply production speed to station: %s" % station_id
-			)
+	if not _production_station_manager.set_station_production_speed_multiplier(
+		station_id,
+		multiplier
+	):
+		push_warning(
+			"Could not apply production speed to station: %s" % station_id
+		)
 
 
 # Create one shared order generator and attach it to CustomerSystem.
@@ -2596,6 +2617,8 @@ func _on_customer_order_generation_failed(reason: String) -> void:
 func _on_food_cart_interaction_requested() -> void:
 	if not is_instance_valid(_production_station_manager):
 		return
+	if is_instance_valid(_upgrade_panel):
+		_upgrade_panel.show_for_station(PRIMARY_PRODUCTION_STATION_ID)
 	if _production_order_coordinator == null:
 		return
 
@@ -2621,7 +2644,7 @@ func _on_upgrade_requested() -> void:
 		_upgrade_panel.hide()
 	else:
 		_close_expansion_purchase_panel_for_modal()
-		_upgrade_panel.show_panel()
+		_upgrade_panel.show_for_station(PRIMARY_PRODUCTION_STATION_ID)
 
 
 func _on_menu_button_pressed() -> void:

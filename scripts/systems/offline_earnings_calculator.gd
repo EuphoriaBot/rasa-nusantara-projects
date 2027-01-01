@@ -111,7 +111,8 @@ static func calculate_for_active_products(
 	automation_employee_count: int,
 	production_speed_multiplier: float,
 	arrival_interval: float,
-	efficiency: float = DEFAULT_EFFICIENCY
+	efficiency: float = DEFAULT_EFFICIENCY,
+	station_speed_multipliers: Dictionary = {}
 ) -> Dictionary:
 	if offline_seconds < 0 or automation_employee_count < 0:
 		return _make_menu_result(ERR_INVALID_PARAMETER)
@@ -145,7 +146,16 @@ static func calculate_for_active_products(
 		var station_id: String = product.production_station_id
 		if station_id.strip_edges().is_empty():
 			return _make_menu_result(ERR_INVALID_DATA)
-		var adjusted_duration: float = product.base_cooking_duration / production_speed_multiplier
+		var station_multiplier_value: Variant = station_speed_multipliers.get(
+			station_id,
+			production_speed_multiplier
+		)
+		if typeof(station_multiplier_value) not in [TYPE_INT, TYPE_FLOAT]:
+			return _make_menu_result(ERR_INVALID_PARAMETER)
+		var station_multiplier: float = float(station_multiplier_value)
+		if not is_finite(station_multiplier) or station_multiplier <= 0.0:
+			return _make_menu_result(ERR_INVALID_PARAMETER)
+		var adjusted_duration: float = product.base_cooking_duration / station_multiplier
 		if not is_finite(adjusted_duration) or adjusted_duration < MIN_INTERVAL:
 			return _make_menu_result(ERR_INVALID_DATA)
 		validated_products.append(product)

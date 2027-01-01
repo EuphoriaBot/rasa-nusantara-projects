@@ -131,7 +131,6 @@ static func estimate_from_gameplay(
 		if unlocked_lookup.has(product.production_station_id):
 			eligible_products.append(product)
 
-	var equipment_multiplier: float = upgrade_system.get_speed_multiplier()
 	var facility_snapshot: Dictionary = RestaurantFacilityEffectSystem.calculate_effects_for_level(
 		business_level
 	)
@@ -143,7 +142,29 @@ static func estimate_from_gameplay(
 	var facility_satisfaction_bonus: int = int(
 		facility_snapshot.get("customer_satisfaction_bonus", 0)
 	)
-	var combined_multiplier: float = equipment_multiplier * facility_multiplier
+	if not is_finite(facility_multiplier) or facility_multiplier <= 0.0:
+		return _make_gameplay_result(ERR_INVALID_DATA, duration)
+
+	# Calculate each station lane using its own equipment level. Facilities still
+	# apply their shared bonus to every lane, matching live production behavior.
+	var station_speed_multipliers: Dictionary = {}
+	var combined_multiplier_total: float = 0.0
+	for product in eligible_products:
+		var station_id: String = product.production_station_id
+		if station_speed_multipliers.has(station_id):
+			continue
+		var equipment_multiplier: float = upgrade_system.get_station_speed_multiplier(
+			station_id
+		)
+		var station_combined_multiplier: float = equipment_multiplier * facility_multiplier
+		if not is_finite(station_combined_multiplier) or station_combined_multiplier <= 0.0:
+			return _make_gameplay_result(ERR_INVALID_DATA, duration)
+		station_speed_multipliers[station_id] = station_combined_multiplier
+		combined_multiplier_total += station_combined_multiplier
+
+	var combined_multiplier: float = upgrade_system.get_speed_multiplier() * facility_multiplier
+	if not station_speed_multipliers.is_empty():
+		combined_multiplier = combined_multiplier_total / float(station_speed_multipliers.size())
 	if not is_finite(combined_multiplier) or combined_multiplier <= 0.0:
 		return _make_gameplay_result(ERR_INVALID_DATA, duration)
 
@@ -161,7 +182,9 @@ static func estimate_from_gameplay(
 		eligible_products,
 		automation_employee_count,
 		combined_multiplier,
-		arrival_interval
+		arrival_interval,
+		OfflineEarningsCalculator.DEFAULT_EFFICIENCY,
+		station_speed_multipliers
 	)
 	return _make_gameplay_result(
 		int(calculation.get("error", ERR_INVALID_DATA)),
