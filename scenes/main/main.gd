@@ -188,6 +188,7 @@ var _customer_satisfaction_system: CustomerSatisfactionSystem
 var _customer_experience_system: CustomerExperienceSystem
 var _restaurant_facility_effect_system: RestaurantFacilityEffectSystem
 var _restaurant_reputation_system: RestaurantReputationSystem
+var _customer_demand_system: CustomerDemandSystem
 var _production_station_manager: ProductionStationManager
 var _production_station_unlock_system: ProductionStationUnlockSystem
 var _production_order_coordinator
@@ -643,6 +644,14 @@ func _ready() -> void:
 		)
 		return
 
+	if not _initialize_customer_demand_system():
+		get_tree().paused = true
+		call_deferred(
+			"_show_gameplay_initialization_issue",
+			"Sistem permintaan pelanggan gagal diinisialisasi."
+		)
+		return
+
 	if not _initialize_customer_analytics_panel():
 		push_warning("Customer analytics panel could not be initialized; gameplay will continue without the panel.")
 	if not _initialize_financial_analytics_panel():
@@ -821,6 +830,12 @@ func _on_business_level_upgraded(
 		_business_visual_transition_running = false
 		get_tree().paused = true
 		push_error("Business level %d was upgraded, but runtime capacity could not be applied." % new_level)
+		return
+
+	if is_instance_valid(_customer_demand_system) and not _customer_demand_system.set_business_level(new_level):
+		_business_visual_transition_running = false
+		get_tree().paused = true
+		push_error("Business level %d was upgraded, but customer demand could not be refreshed." % new_level)
 		return
 
 	_update_employee_working_visual()
@@ -1996,6 +2011,47 @@ func _initialize_restaurant_reputation_system() -> bool:
 	return true
 
 
+func _initialize_customer_demand_system() -> bool:
+	if is_instance_valid(_customer_demand_system):
+		return false
+	if (
+		not is_instance_valid(_customer_system)
+		or not is_instance_valid(_restaurant_reputation_system)
+		or not is_instance_valid(_restaurant_facility_effect_system)
+		or not is_instance_valid(_production_station_manager)
+		or not is_instance_valid(_employee_system)
+	):
+		return false
+
+	_customer_demand_system = CustomerDemandSystem.new()
+	_customer_demand_system.name = "CustomerDemandSystem"
+	add_child(_customer_demand_system)
+	if not _customer_demand_system.setup(
+		_customer_system,
+		GameState.get_warung_level(),
+		_restaurant_reputation_system,
+		_restaurant_facility_effect_system,
+		_production_station_manager,
+		_employee_system
+	):
+		push_error("CustomerDemandSystem rejected the current gameplay dependencies.")
+		_customer_demand_system.queue_free()
+		_customer_demand_system = null
+		return false
+
+	var demand: Dictionary = _customer_demand_system.get_demand_snapshot()
+	print(
+		"[CUSTOMER][DEMAND] Scaling active | Level ",
+		GameState.get_warung_level(),
+		" | Arrival every ",
+		snappedf(float(demand.get("arrival_interval_seconds", 0.0)), 0.01),
+		"s | Estimated ",
+		snappedf(float(demand.get("customers_per_minute", 0.0)), 0.1),
+		" customers/min"
+	)
+	return true
+
+
 func _initialize_customer_analytics_panel() -> bool:
 	if not is_instance_valid(_customer_analytics_panel):
 		return false
@@ -2283,6 +2339,8 @@ func _on_restaurant_reputation_updated(
 	_snapshot: Dictionary,
 	latest_review: Dictionary
 ) -> void:
+	if is_instance_valid(_customer_demand_system):
+		_customer_demand_system.refresh_demand()
 	if not OS.is_debug_build():
 		return
 

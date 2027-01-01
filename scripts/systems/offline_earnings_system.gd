@@ -6,6 +6,9 @@ extends RefCounted
 const SALES_SCRIPT = preload(
 	"res://scripts/systems/sales_system.gd"
 )
+const CUSTOMER_DEMAND_SYSTEM_SCRIPT = preload(
+	"res://scripts/systems/customer_demand_system.gd"
+)
 
 
 # Estimate offline earnings from gameplay systems.
@@ -87,7 +90,9 @@ static func estimate_from_gameplay(
 	product_menu_system: ProductMenuSystem,
 	station_manager: ProductionStationManager,
 	upgrade_system: UpgradeSystem,
-	business_level: int
+	business_level: int,
+	reputation_score: int = 0,
+	reputation_review_count: int = 0
 ) -> Dictionary:
 	if (
 		not is_instance_valid(employee_system)
@@ -135,16 +140,28 @@ static func estimate_from_gameplay(
 	var facility_multiplier: float = float(
 		facility_snapshot.get("production_speed_multiplier", 1.0)
 	)
+	var facility_satisfaction_bonus: int = int(
+		facility_snapshot.get("customer_satisfaction_bonus", 0)
+	)
 	var combined_multiplier: float = equipment_multiplier * facility_multiplier
 	if not is_finite(combined_multiplier) or combined_multiplier <= 0.0:
 		return _make_gameplay_result(ERR_INVALID_DATA, duration)
+
+	var arrival_interval: float = CUSTOMER_DEMAND_SYSTEM_SCRIPT.calculate_base_arrival_interval(
+		business_level,
+		reputation_score,
+		reputation_review_count,
+		facility_satisfaction_bonus
+	)
+	if arrival_interval <= 0.0:
+		return _make_gameplay_result(ERR_INVALID_PARAMETER, duration)
 
 	var calculation: Dictionary = OfflineEarningsCalculator.calculate_for_active_products(
 		int(duration["capped_seconds"]),
 		eligible_products,
 		automation_employee_count,
 		combined_multiplier,
-		CustomerSystem.ARRIVAL_INTERVAL
+		arrival_interval
 	)
 	return _make_gameplay_result(
 		int(calculation.get("error", ERR_INVALID_DATA)),
@@ -152,7 +169,8 @@ static func estimate_from_gameplay(
 		calculation,
 		automation_employee_count,
 		eligible_products.size(),
-		combined_multiplier
+		combined_multiplier,
+		arrival_interval
 	)
 
 
@@ -162,7 +180,8 @@ static func _make_gameplay_result(
 	calculation: Dictionary = {},
 	automation_employee_count: int = 0,
 	active_product_count: int = 0,
-	production_speed_multiplier: float = 1.0
+	production_speed_multiplier: float = 1.0,
+	arrival_interval: float = CustomerSystem.ARRIVAL_INTERVAL
 ) -> Dictionary:
 	return {
 		"error": error,
@@ -178,6 +197,7 @@ static func _make_gameplay_result(
 		"staffed_station_count": int(calculation.get("staffed_station_count", 0)),
 		"staffing_ratio": float(calculation.get("staffing_ratio", 0.0)),
 		"production_speed_multiplier": production_speed_multiplier,
+		"arrival_interval": arrival_interval,
 		"effective_interval": float(calculation.get("effective_interval", 0.0)),
 		"completed_orders": int(calculation.get("completed_orders", 0)),
 		"gross_revenue": int(calculation.get("gross_revenue", 0)),

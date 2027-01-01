@@ -818,6 +818,33 @@ func capture_progress() -> Dictionary:
 
 
 # Offline reward preparation
+func _get_saved_reputation_demand_context() -> Dictionary:
+	var reputation_value: Variant = _base_snapshot.get("restaurant_reputation", {})
+	if typeof(reputation_value) != TYPE_DICTIONARY:
+		return {"score": 0, "review_count": 0}
+	var reputation: Dictionary = reputation_value
+	var scores_value: Variant = reputation.get("recent_scores", [])
+	var review_count: int = int(reputation.get("total_reviews", 0))
+	if typeof(scores_value) != TYPE_ARRAY or review_count <= 0:
+		return {"score": 0, "review_count": 0}
+	var scores: Array = scores_value
+	if scores.is_empty():
+		return {"score": 0, "review_count": 0}
+	var score_total: int = 0
+	for score_value in scores:
+		if not SaveData.is_valid_json_integer(
+			score_value,
+			RestaurantReputationSystem.MIN_VALID_SCORE,
+			RestaurantReputationSystem.MAX_VALID_SCORE
+		):
+			return {"score": 0, "review_count": 0}
+		score_total += int(score_value)
+	return {
+		"score": roundi(float(score_total) / float(scores.size())),
+		"review_count": review_count
+	}
+
+
 func _stage_offline_reward(
 	cooking_system: CookingSystem
 ) -> Error:
@@ -855,6 +882,7 @@ func _stage_offline_reward(
 	if _product_menu_system != null and _production_station_manager != null:
 		var business_data: Dictionary = _base_snapshot.get("business", {})
 		var saved_business_level: int = int(business_data.get("level", 1))
+		var reputation_context: Dictionary = _get_saved_reputation_demand_context()
 		estimate = OfflineEarningsSystem.estimate_from_gameplay(
 			baseline,
 			current_timestamp,
@@ -862,7 +890,9 @@ func _stage_offline_reward(
 			_product_menu_system,
 			_production_station_manager,
 			_upgrade_system,
-			saved_business_level
+			saved_business_level,
+			int(reputation_context.get("score", 0)),
+			int(reputation_context.get("review_count", 0))
 		)
 	else:
 		estimate = OfflineEarningsSystem.estimate(

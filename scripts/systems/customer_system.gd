@@ -30,6 +30,7 @@ const STARTING_CUSTOMERS: int = 1
 # Legacy runtime state
 var _waiting_customers: int = STARTING_CUSTOMERS
 var _customer_capacity: int = MAX_QUEUE_SIZE
+var _customer_arrival_interval: float = ARRIVAL_INTERVAL
 var _next_virtual_customer_id: int = 1
 
 # Visual queue dependency
@@ -56,7 +57,7 @@ func _ready() -> void:
 	_arrival_timer.timeout.connect(
 		_on_arrival_timer_timeout
 	)
-	_arrival_timer.start(ARRIVAL_INTERVAL)
+	_arrival_timer.start(_customer_arrival_interval)
 
 
 # --------------------------------------------------
@@ -428,6 +429,23 @@ func set_customer_capacity(capacity: int) -> bool:
 	_customer_capacity = capacity
 	_notify_queue_changed()
 	return true
+
+
+func set_customer_arrival_interval(interval_seconds: float) -> bool:
+	if not is_finite(interval_seconds):
+		return false
+	if interval_seconds < 1.0 or interval_seconds > 15.0:
+		return false
+	if is_equal_approx(_customer_arrival_interval, interval_seconds):
+		return true
+	_customer_arrival_interval = interval_seconds
+	if is_node_ready() and is_instance_valid(_arrival_timer):
+		_arrival_timer.start(_customer_arrival_interval)
+	return true
+
+
+func get_customer_arrival_interval() -> float:
+	return _customer_arrival_interval
 
 
 # --------------------------------------------------
